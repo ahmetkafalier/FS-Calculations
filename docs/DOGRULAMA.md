@@ -17,6 +17,15 @@ modelleri kullanan, aynı ekibin yazılımıdır. Bu yüzden "regresyon referans
 | `braking` | 1.0.0 | Doğrulanmamış | Gate VD ile 1e-6 içinde; tutarlılık testleri (kilitlenme sırası, geçiş, ıslak) | Fren testinde kilitlenme sırası ve hat basıncı ölçümü |
 | `brake_hydraulics` | 1.0.0 | Doğrulanmamış | El hesabı; Gate VD ile birebir (duruş hızı farkı hariç) | Pedal yolu ve disk sıcaklığı ölçümü |
 | `corner_entry` | 1.0.0 | Doğrulanmamış | Gate VD ile 0,002 g içinde; ön fren payı artınca denge iyileşiyor | MF birleşik kayma ile karşılaştırma; pist verisi |
+| `steering_targets` | 1.0.0 | Referansla | Jazar 7. bölüm bağıntılarıyla el hesabı; tam ve sıfır Ackermann sınır durumları; Gate VD ile birebir | — |
+| `steering_kinematics` | 1.0.0 | Doğrulanmamış | Gate VD ile birebir (iki geometri); simetri, kol açısı–Ackermann eğilimi, çözülemeyen mekanizmada hata | CAD mekanizma ölçümü ya da Adams/Car; araç üzerinde teker açısı ölçümü |
+| `wheel_geometry` | 1.0.0 | Referansla | Milliken 19.1 ile el hesabı; direksiyon kamberinde küçük açı yaklaşımı; Gate VD ile birebir | Sert noktalı 3B kinematik (Faz 3) |
+| `steering_effort` | 1.0.0 | Doğrulanmamış | Park momentinde saf dönme kapalı formu (%1); bileşen toplamı; Gate VD ile 1e-4 içinde (K-009/4) | Simit torku ölçümü (tork sensörlü direksiyon) |
+| `mass_budget` | 1.0.0 | Referansla | El hesabı; Gate VD ile birebir | Araç tartımı ve CG yüksekliği ölçümü |
+| `powertrain` | 1.0.0 | Doğrulanmamış | Gate VD ile birebir (azami hız hariç, K-009/2); güç/devir sınırı eğilimleri | Dinamometre tork eğrisi |
+| `restrictor` | 1.0.0 | Referansla | Heywood Ek C; ψ(1,4) = 0,5787 | Akış tezgâhı |
+| `acceleration` | 1.0.0 | Doğrulanmamış | Gate VD ile birebir (aynı Euler adımı); vites süresi ve oran eğilimleri | 75 m zaman ölçümü, veri kaydı |
+| `endurance` | 1.0.0 | Doğrulanmamış | El hesabı; Gate VD ile birebir | Yarış sonrası yakıt ölçümü |
 
 ## Gate VD regresyonu (FS07C, MF 6.1)
 
@@ -55,7 +64,22 @@ kuvveti, hidrolik) göreli 1e-10 içinde aynı.
 Karar düzeyinde sonuçlar aynı: %48 LLTD'de ve %58 balansta frenle girişte arka önce bırakıyor, seçilen tasarımda
 bırakmıyor (`test_entry_decision_is_reproduced`).
 
+## Faz 1c Gate VD regresyonu (FS07C ve iki varyant)
+
+Referans: `tests/reference/gatevd_fs07c_phase1c.json` (Gate VD commit `c34b543`). Vakalar: seçilen tasarım;
+Ackermann hedefi %60 ve kremayer yolu 38 mm; son redüksiyon 3,2 ve vites süresi 0. Direksiyon hedefleri ve
+mekanizması, teker geometrisi, kilitte tork, geri tepme, park torku, kütle bütçesi, aktarma oranları, kütle
+faktörleri, hızlanma (süre, hız, vites sayısı) ve dayanıklılık göreli 1e-9 içinde aynı.
+
+| Büyüklük | Platform | Gate VD | Sebep |
+| --- | --- | --- | --- |
+| 1,5 g'de simit torku | 6,9875 N·m | 6,9875 N·m | göreli 3e-6 (K-009/4) |
+| 1,5 g'de ortalama teker açısı | 9,2897° | 9,2878° | K-006, K-009/4 |
+| Azami hız | 113,61 km/h | 113,40 km/h | K-009/2 (ızgara) |
+| Restriktör güç sınırı | 66,133 kW | 66,133 kW | göreli 6e-6 (K-009/3) |
+| 75 m süresi | 3,808 s | 3,808 s | aynı |
+
 ## Test türleri ve kapsam
 
-`pytest` → 106 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
-entegrasyonu. Satır kapsaması %94 (`pytest --cov=vep_core --cov=vep_api`).
+`pytest` → 126 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
+entegrasyonu. Satır kapsaması %95 (`pytest --cov=vep_core --cov=vep_api`).

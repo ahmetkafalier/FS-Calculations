@@ -17,18 +17,7 @@ def client(fs07c: ProjectSession, monkeypatch: pytest.MonkeyPatch) -> TestClient
 def test_health_modules_catalog(client: TestClient) -> None:
     assert client.get("/health").json()["status"] == "ok"
     ids = [m["id"] for m in client.get("/modules").json()]
-    assert set(ids) == {
-        "static_loads",
-        "roll_geometry",
-        "tire_static",
-        "steady_state_balance",
-        "roll_stiffness",
-        "chassis_torsion",
-        "aero_performance",
-        "braking",
-        "brake_hydraulics",
-        "corner_entry",
-    }
+    assert len(ids) == 19 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
     assert any(d["id"] == "targets.lltd_front" for d in client.get("/catalog").json())
 
 
