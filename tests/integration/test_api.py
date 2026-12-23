@@ -17,7 +17,18 @@ def client(fs07c: ProjectSession, monkeypatch: pytest.MonkeyPatch) -> TestClient
 def test_health_modules_catalog(client: TestClient) -> None:
     assert client.get("/health").json()["status"] == "ok"
     ids = [m["id"] for m in client.get("/modules").json()]
-    assert ids == ["static_loads", "roll_geometry", "tire_static", "steady_state_balance"]
+    assert set(ids) == {
+        "static_loads",
+        "roll_geometry",
+        "tire_static",
+        "steady_state_balance",
+        "roll_stiffness",
+        "chassis_torsion",
+        "aero_performance",
+        "braking",
+        "brake_hydraulics",
+        "corner_entry",
+    }
     assert any(d["id"] == "targets.lltd_front" for d in client.get("/catalog").json())
 
 
@@ -54,6 +65,7 @@ def test_analysis_is_saved_with_provenance(client: TestClient, fs07c: ProjectSes
     assert bal["outputs"]["steady_state_balance.limit_balance"] / 9.81 == pytest.approx(-0.022, abs=0.002)
     assert bal["equations"] and bal["assumptions"] and bal["references"]
     assert bal["input_sources"]["design_target"] == 2
+    assert all(r["status"] in ("success", "warning") for r in rec["runs"])
     assert math.isfinite(bal["outputs"]["steady_state_balance.critical_speed"])
     assert list((fs07c.folder / "runs").glob("*.json"))
 

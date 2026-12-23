@@ -35,6 +35,18 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 4. **Kayma açısı** MF 6.1 tanımına uygun α* = tan α; Gate VD α kullanıyordu.
 5. **Lastik basıncı** MF 6.1 basınç terimleriyle hesaba girer; Gate VD nominal basınçta sabitti (125 kPa'da aynı).
 
+## K-008 · Faz 1b taşımasındaki farklar (2026-12-23)
+1. **Aero kontrol hızı** hedef azami hızdır. Gate VD hedef ile hesaplanan azami hızın küçüğünü alıyordu; güç aktarma
+   modülü taşınınca bu bağ yeniden kurulacak. FS07C'de ikisi aynı (110 km/h).
+2. **Disk ısınmasında duruş hızı** hedef azami hızdır; Gate VD hesaplanan azami hızı (113,4 km/h) kullanıyordu.
+3. **Islak zemin:** azami yavaşlama μ'nün ıslak oranıyla ölçeklendiği kapasite eşitliğinden çözülür; Gate VD
+   kuru azami yavaşlamayı 0,65 ile çarpıyordu.
+4. **Sabitler parametre oldu:** hava yoğunluğu (`environment.air_density`, Gate VD 1,2) ve frenle giriş yavaşlaması
+   (`tests.corner_entry_deceleration`, Gate VD 0,5 g). İçe aktarıcı bunları Gate VD değerleriyle yazar.
+5. **Tasarım kontrolleri taşınmadı.** Gate VD'nin "hedef bandında mı" kontrolleri (gate'ler) uygulama katmanında,
+   ayrı bir gereksinim/doğrulama sistemi olarak yeniden kurulacak. Modüller yalnız fiziksel olarak uygulanamaz ya da
+   model dışı durumlar için tanılama üretir (ör. negatif ARB, sürüş katılığı ≥ lastik katılığı, önce arka kilitlenme).
+
 ## K-007 · Yerçekimi açık bir parametre (2026-12-23)
 **Bağlam:** Gate VD sabit G = 9,81 kullanıyor; standart değer 9,80665. **Karar:** `environment.gravity` proje
 parametresi. Gate VD içe aktarımı 9,81 yazar ve Gate VD'deki "°/g", "g" değerlerini 9,81 ile çevirir; böylece Gate VD

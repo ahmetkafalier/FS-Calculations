@@ -5,8 +5,8 @@ desteği varsayımıyla kabadır.
 
 | Faz | Hedef | Çıktı | Bitme ölçütü |
 | --- | --- | --- | --- |
-| **1** ✅ | Veri motoru ve hesap altyapısı | birimler, parametre kaydı, proje/senaryo/revizyon, modül standardı, DAG, run kayıtları, MF 6.1, 4 pilot modül, API, CLI | bu depo, 87 test |
-| **1b** | Gate VD'nin kalan VD hesaplarını taşı | yay/ARB/damper, direksiyon (V6–V8), aero denge, fren dağılımı ve donanım, güç aktarma ve 75 m; frenle giriş dengesi | her modül Gate VD regresyonu + el hesabı; katalog Gate VD girdilerini kapsar |
+| **1** ✅ | Veri motoru ve hesap altyapısı | birimler, parametre kaydı, proje/senaryo/revizyon, modül standardı, DAG, run kayıtları, MF 6.1, 4 pilot modül, API, CLI | bu depo |
+| **1b** ⏳ | Gate VD'nin kalan VD hesaplarını taşı (yapıldı: yay/ARB/sönüm, şasi, aero, fren, hidrolik, frenle giriş; kalan: direksiyon, kütle entegrasyonu, güç aktarma, tasarım kontrolleri) | yay/ARB/damper, direksiyon (V6–V8), aero denge, fren dağılımı ve donanım, güç aktarma ve 75 m; frenle giriş dengesi | her modül Gate VD regresyonu + el hesabı; katalog Gate VD girdilerini kapsar |
 | **2** | Arayüz | React + TS + Tailwind + shadcn; proje, parametre formları (kaynak ve doğrulama rozetleriyle), analiz sonuçları, senaryo karşılaştırma, revizyon geçmişi, rehberli mühendislik modu | ölçüt: kullanıcı FS07C'yi arayüzden açıp değiştirip analiz edebiliyor |
 | **3** | Geometri ve kinematik | sert nokta modeli, kinematik çözücü (bump/roll/steer süpürmeleri), Three.js görünüm, STEP içe aktarma | Gate VD V9 ve OptimumKinematics karşılaştırması |
 | **4** | Geçici dinamik ve tur simülasyonu | 7–14 serbestlik dereceli araç modeli, quasi-statik tur simülasyonu (OptimumLap benzeri) | skidpad/ivmelenme pist verisiyle karşılaştırma |

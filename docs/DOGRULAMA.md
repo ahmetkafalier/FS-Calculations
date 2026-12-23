@@ -11,6 +11,12 @@ modelleri kullanan, aynı ekibin yazılımıdır. Bu yüzden "regresyon referans
 | `roll_geometry` | 1.0.0 | Doğrulanmamış | El hesabı ve boyutsal test; Gate VD ile birebir aynı (regresyon) | Milliken 18. bölüm sayısal örneğiyle karşılaştırma |
 | `tire_static` / MF 6.1 | 1.0.0 | Referansla doğrulanmış (sınırlı) | Kullanıcının MF 6.1 Excel çalışma kitabı: 1000 N'da tepe yanal kuvvet 0°, ±2° kamberde 0,1 N içinde; kapalı form tepe ile sayısal eğri tutarlılığı; K_yα'nın sayısal türevle eşitliği | Excel aynı .tir ve aynı denklem kaynağını kullanıyor; bağımsız MF uygulamasıyla (ör. MFeval, Adams) karşılaştırma yok. Boyuna kuvvet için referans yok |
 | `steady_state_balance` | 1.0.0 | Doğrulanmamış | Gate VD regresyonu (aşağıda), sayısal yakınsama testleri | Bağımsız yazılım (OptimumLap, Adams/Car) ve pist verisi (skidpad direksiyon açısı–ivme eğrisi) |
+| `roll_stiffness` | 1.0.0 | Doğrulanmamış | El hesabı (`test_modules_phase1b.py`); hedefler uygulanabilirken gerçekleşen yalpa gradyanı ve LLTD hedefe eşit; Gate VD ile birebir | Milliken 18.4 sayısal örneği (s.683); yay–tekerlek ölçümü |
+| `chassis_torsion` | 1.0.0 | Doğrulanmamış | Rijit şasi limitinde LLTD kayması 0; Gate VD ile birebir | Burulma testi ölçümü |
+| `aero_performance` | 1.0.0 | Doğrulanmamış | Gate VD regresyonu; CL·A = 0'da skidpad = mekanik limit; aero dengesi öne kaydıkça limit dengesi oversteer'a gidiyor | Rüzgâr tüneli / CFD aero haritası, pist verisi |
+| `braking` | 1.0.0 | Doğrulanmamış | Gate VD ile 1e-6 içinde; tutarlılık testleri (kilitlenme sırası, geçiş, ıslak) | Fren testinde kilitlenme sırası ve hat basıncı ölçümü |
+| `brake_hydraulics` | 1.0.0 | Doğrulanmamış | El hesabı; Gate VD ile birebir (duruş hızı farkı hariç) | Pedal yolu ve disk sıcaklığı ölçümü |
+| `corner_entry` | 1.0.0 | Doğrulanmamış | Gate VD ile 0,002 g içinde; ön fren payı artınca denge iyileşiyor | MF birleşik kayma ile karşılaştırma; pist verisi |
 
 ## Gate VD regresyonu (FS07C, MF 6.1)
 
@@ -30,7 +36,26 @@ göreli 1e-12 içinde aynı. Denge modülünde bilinçli model farkları (K-006)
 Karar düzeyinde sonuç aynı: %48'de limite yakın yerel K −1 °/g'nin altında, %52'de üstünde
 (`test_lltd_decision_is_reproduced`).
 
+## Faz 1b Gate VD regresyonu (FS07C, LLTD %52, aero %43, balans %60)
+
+Referans: `tests/reference/gatevd_fs07c_phase1b.json` (Gate VD commit `c34b543`). Kapalı form çıktılar (yay, tekerlek ve
+sürüş katılıkları, sönüm, ARB ihtiyacı, gerçekleşen LLTD ve yalpa gradyanı, kamber, etkin LLTD, fren payları, pedal
+kuvveti, hidrolik) göreli 1e-10 içinde aynı.
+
+| Büyüklük | Platform | Gate VD | Sebep |
+| --- | --- | --- | --- |
+| Azami yavaşlama, ideal ön pay | 1,7566 g, %75,00 | 1,7566 g, %75,00 | aynı |
+| 110 km/h'de limit farkı | −0,0034 g | −0,0025 g | K-006 (aks limiti tanımı) |
+| 110 km/h'de K | −0,091 °/g | −0,092 °/g | K-006 (statik kamberde K_yα) |
+| Skidpad (aero dahil) | 12,973 m/s, 4,420 s | 12,979 m/s, 4,417 s | K-006 |
+| Frenle giriş farkı (0,5 g) | +0,0136 g | +0,0136 g | aynı yöntem |
+| Islak azami yavaşlama | çözülen | 0,65 × kuru | K-008 |
+| Disk ısınması, ön | 117,6 K | 125,0 K | K-008 (duruş hızı 110 km/h, Gate VD 113,4 km/h) |
+
+Karar düzeyinde sonuçlar aynı: %48 LLTD'de ve %58 balansta frenle girişte arka önce bırakıyor, seçilen tasarımda
+bırakmıyor (`test_entry_decision_is_reproduced`).
+
 ## Test türleri ve kapsam
 
-`pytest` → 87 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
+`pytest` → 106 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
 entegrasyonu. Satır kapsaması %94 (`pytest --cov=vep_core --cov=vep_api`).

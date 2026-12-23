@@ -1,11 +1,13 @@
 # Bilinen sınırlamalar (Faz 1)
 
 ## Kapsam
-- Katalogda yalnız pilot modüllerin parametreleri var (24). Gate VD'nin diğer 132 girdisi `imported_raw` altında
-  ham hâliyle duruyor; ilgili modüller taşındıkça kataloğa alınacak.
+- Katalogda 56 parametre var. Gate VD'nin 102 girdisi (direksiyon, sert noktalar, kütle dağılımı bileşenleri, güç
+  aktarma, hedef bantları) `imported_raw` altında ham hâliyle duruyor; ilgili modüller taşındıkça kataloğa alınacak.
 - Gate VD'nin doğrusal lastik modeli taşınmadı. MF 6.1 dosyası olmayan bir Gate VD projesi içe aktarılabilir, ama denge
   modülleri lastik dosyası atanana kadar çalışmaz (eksik girdi hatası verir, sessizce varsayılan kullanmaz).
-- Süspansiyon yay/ARB hesapları, direksiyon, sert noktalar ve kinematik, aero, fren, güç aktarma henüz taşınmadı.
+- Direksiyon (V6–V8), sert noktalar ve kinematik (V9), kütle entegrasyonu (S1) ve güç aktarma (P1–P3) henüz taşınmadı.
+- Gate VD'nin tasarım kontrolleri (hedef bantları, gate kilitleri) henüz yok (K-008/5).
+- Frenle giriş dengesi sürtünme elipsiyle; MF 6.1 birleşik kayma denklemleri yok.
 
 ## Model
 - Kararlı durum; yaw/yalpa dinamiği, sönüm ve geçiş davranışı yok.
