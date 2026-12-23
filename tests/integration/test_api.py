@@ -17,7 +17,7 @@ def client(fs07c: ProjectSession, monkeypatch: pytest.MonkeyPatch) -> TestClient
 def test_health_modules_catalog(client: TestClient) -> None:
     assert client.get("/health").json()["status"] == "ok"
     ids = [m["id"] for m in client.get("/modules").json()]
-    assert len(ids) == 23 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
+    assert len(ids) == 24 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
     assert any(d["id"] == "targets.lltd_front" for d in client.get("/catalog").json())
 
 
@@ -68,14 +68,19 @@ def test_analysis_is_saved_with_provenance(client: TestClient, fs07c: ProjectSes
     rec = r.json()
     # Gate VD projesinde arka sert noktalar yok: yalnız arka kinematik modülü eksik girdiyle başarısız
     assert rec["status"] == "failed"
-    assert [x["module_id"] for x in rec["runs"] if x["status"] == "failed"] == ["rear_suspension_kinematics"]
+    assert [x["module_id"] for x in rec["runs"] if x["status"] == "failed"] == [
+        "rear_suspension_kinematics",
+        "rear_link_loads",
+    ]
     assert rec["project_revision"] == 1 and len(rec["parameter_set_hash"]) == 64
     bal = next(x for x in rec["runs"] if x["module_id"] == "steady_state_balance")
     assert bal["outputs"]["steady_state_balance.limit_balance"] / 9.81 == pytest.approx(-0.022, abs=0.002)
     assert bal["equations"] and bal["assumptions"] and bal["references"]
     assert bal["input_sources"]["design_target"] == 2
     assert all(
-        r["status"] in ("success", "warning") for r in rec["runs"] if r["module_id"] != "rear_suspension_kinematics"
+        r["status"] in ("success", "warning")
+        for r in rec["runs"]
+        if r["module_id"] not in ("rear_suspension_kinematics", "rear_link_loads")
     )
     assert math.isfinite(bal["outputs"]["steady_state_balance.critical_speed"])
     assert list((fs07c.folder / "runs").glob("*.json"))
@@ -121,7 +126,7 @@ def test_ui_view_endpoints(client: TestClient) -> None:
     assert client.get("/view/summary", params={"project": "../.."}).status_code == 400
     ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
     mods = ev["analysis"]["modules"]
-    assert mods[0]["module_id"] == "static_loads" and len(mods) == 23
+    assert mods[0]["module_id"] == "static_loads" and len(mods) == 24
     k = next(o for m in mods for o in m["outputs"] if o["id"] == "steady_state_balance.understeer_gradient")
     assert k["unit_label"] == "°/g" and k["display_value"] == pytest.approx(-0.0634, abs=5e-4)
     r = next(x for x in ev["requirements"]["results"] if x["id"] == "vd.steering_wheel_angle_target")
@@ -345,3 +350,23 @@ def test_gate_endpoints(client: TestClient) -> None:
     revs = client.get("/view/revisions", params={"project": "fs07c"}).json()
     assert revs[0]["lock_changes"] == [{"gate": "V8", "name": "Dir. kinematiği", "locked": True}]
     assert "1 uyarı kabul edildi" in revs[0]["reason"]
+
+
+def test_kinematic_poses(client: TestClient, fs07c: ProjectSession) -> None:
+    d = client.post("/view/poses", json={"project": "fs07c"}).json()
+    f = d["front"]
+    assert len(d["z_mm"]) == 13 and len(f["poses"]) == 13 and d["rear"]["error"] == "10 girdi eksik"
+    mid = f["poses"][6]
+    assert mid["z_mm"] == 0 and mid["lower_ball_joint"] == pytest.approx(f["points"]["lower_ball_joint"], abs=1e-9)
+    assert mid["wheel_center"] == pytest.approx([0, 0.625, 0.23], abs=1e-9)
+    assert f["poses"][-1]["wheel_center"][2] == pytest.approx(0.26, abs=1e-6)  # +30 mm tekerlek yolu
+    # önizleme: rotu 25 mm alçaltmak bump steer üretir, projeye yazılmaz
+    rev = client.get("/view/summary", params={"project": "fs07c"}).json()["revision"]
+    p = client.post(
+        "/view/poses",
+        json={"project": "fs07c", "overrides": {"hardpoints.front_tie_rod_inner": [-0.118, 0.2, 0.15]}},
+    ).json()
+    assert abs(p["front"]["poses"][-1]["toe"]) > 10 * abs(f["poses"][-1]["toe"])
+    assert p["overrides"] == ["hardpoints.front_tie_rod_inner"]
+    assert client.get("/view/summary", params={"project": "fs07c"}).json()["revision"] == rev
+    assert client.post("/view/poses", json={"project": "fs07c", "overrides": {"yok.x": 1}}).status_code == 422

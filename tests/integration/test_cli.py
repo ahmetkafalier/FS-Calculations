@@ -51,5 +51,5 @@ def test_cli_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
 
     snap = json.loads(out_json.read_text(encoding="utf-8"))
     assert snap["schema"] == "vep.ui_snapshot/1" and len(snap["parameters"]) == 159
-    assert snap["requirements"]["counts"]["pass"] == 84 and len(snap["analysis"]["modules"]) == 23
+    assert snap["requirements"]["counts"]["pass"] == 84 and len(snap["analysis"]["modules"]) == 24
     assert snap["curves"]["rear"]["provisional"] and not snap["curves"]["front"]["provisional"]

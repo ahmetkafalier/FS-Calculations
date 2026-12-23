@@ -32,6 +32,7 @@ Sunucusuz önizleme: `vep snapshot projeler/fs07c ui/public/snapshot.json` (SI i
 | Parametreler | Girilmemiş parametreler de listelenir ("Girilmedi", kaç modülün beklediği) ve buradan girilir; "Girilmemiş" süzgeci. Gruplar, arama, değer ve birim, veri kaynağı ve doğrulama rozetleri, revizyon. Değişiklikler önce "bekleyen" listesine girer; hepsi tek revizyon olarak, zorunlu bir sebeple kaydedilir ve analiz yeniden çalışır. Kabul aralığı dışındaki değer girilemez |
 | Hesap sonuçları | Kinematik modüllerinde ön ve arka eğriler (bump steer, kamber–tekerlek yolu, yalpada yere göre kamber). Modül başına durum, doğrulama düzeyi ve kanıtı, girdi kaynakları, tanılamalar, çıktılar, denklemler (KaTeX), varsayımlar, kaynaklar |
 | Senaryo karşılaştırma | 1–6 senaryo yan yana: gereksinim sayıları, parametre farkları, durumu ya da değeri değişen gereksinimler, değişen hesap çıktıları ve referansa göre farkları (mutlak ve %) |
+| 3B sert noktalar | V9 gate sayfasında ve Parametreler → Sert noktalar grubunda. Sol ön ve sol arka köşe, sağ taraf soluk ayna. Fareyle döndür/yakınlaştır/kaydır; tekerlek yolu kaydırıcısı (−30…+30 mm) ve o konumdaki toe ve kamber; noktaya tıklayınca adı, koordinatı (mm) ve "Parametreye git". Bekleyen sert nokta değişiklikleri kaydetmeden önizlenir. Yer tutucuya dayanan aks rozetle işaretlenir |
 | Revizyonlar | Her revizyonun sebebi, yapanı, zamanı, kapsamı (temel ya da senaryo) ve parametre bazında önce → sonra |
 
 ## Rapor
@@ -101,6 +102,7 @@ sayılır.
 | `GET /view/report?project=&scenario=&units=&compare=&sweeps=&author=` | Rapor (HTML) |
 | `GET /view/derived?project=&scenario=&units=` | Sert noktalardan hesaplanan ↔ girilen değerler; yer tutucudan gelenler `provisional` |
 | `GET /view/curves?project=&scenario=` | Ön ve arka köşe eğrileri (mm, derece) |
+| `POST /view/poses` | 3B görünüm için noktalar ve −30…+30 mm tekerlek yolu konumları (m, rad); gövde: `project`, `scenario`, `overrides` (kaydedilmemiş sert noktalar, m) |
 | `GET /view/gates?project=&scenario=` | Gate durumları: kilitli, kullanılabilir, kilitlenebilir, engel sebebi, gereksinim sayıları, parametreler, açılırsa açılacaklar |
 | `POST /view/gates/lock` | `{project, gate, author, scenario, note}`: kuralları denetleyip kilitler (422 ve sebep) |
 | `POST /view/gates/unlock` | `{project, gate, author, reason, scenario}`: kilidi ve bağlıları açar |

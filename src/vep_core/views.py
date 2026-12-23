@@ -351,6 +351,7 @@ def snapshot(
         "derived": derived_updates(s, engine, scenario, units),
         "curves": kinematic_curves(s, scenario),
         "gates": _gates_for_snapshot(s, engine, scenario, rep),
+        "poses": kinematic_poses(s, scenario),
     }
 
 
@@ -673,4 +674,76 @@ def kinematic_curves(s: ProjectSession, scenario: str = "base") -> dict[str, Any
         "roll_deg": list(ROLL_DEG),
         "front": axle(CORNER_INPUTS, _corner, "vehicle.track_front"),
         "rear": axle(REAR_CORNER_INPUTS, _rear_corner, "vehicle.track_rear"),
+    }
+
+
+POSE_Z_MM = tuple(range(-30, 31, 5))
+
+
+def kinematic_poses(
+    s: ProjectSession, scenario: str = "base", overrides: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """3B görünüm için ön ve arka köşe: sabit noktalar, tekerlek yolunda hareketli noktalar, teker (SI, m).
+
+    ``overrides`` (SI değerler) bekleyen değişiklikleri kaydetmeden önizlemek içindir; projeye yazılmaz.
+    """
+    from .modules.kinematics import (
+        CORNER_INPUTS,
+        CORNER_POINTS,
+        HARDPOINTS,
+        REAR_CORNER_INPUTS,
+        REAR_HARDPOINTS,
+        _corner,
+        _rear_corner,
+        corner_poses,
+    )
+    from .params import CATALOG as CAT
+
+    params = s.resolve(scenario)
+    vals: dict[str, Any] = {}
+    for pid, pv in params.items():
+        v = pv.value
+        vals[pid] = list(v) if isinstance(v, tuple) else v
+    bad: list[str] = []
+    for pid, v in (overrides or {}).items():
+        if pid not in CAT:
+            bad.append(pid)
+            continue
+        vals[pid] = list(v) if isinstance(v, (list, tuple)) else v
+    if bad:
+        raise KeyError("Bilinmeyen parametre: " + ", ".join(bad))
+
+    def axle(ports: Any, build: Any, names: tuple[str, ...], track: str, camber: str) -> dict[str, Any]:
+        ids = [p.id for p in ports]
+        miss = [i for i in ids if i not in vals]
+        prov = sorted(
+            i for i in ids if i in params and params[i].source.value == "placeholder" and i not in (overrides or {})
+        )
+        pts = {g: vals.get(f"hardpoints.{n}") for g, n in zip(CORNER_POINTS, names, strict=True)}
+        base = {
+            "points": pts,
+            "param_ids": {g: f"hardpoints.{n}" for g, n in zip(CORNER_POINTS, names, strict=True)},
+            "provisional": prov,
+        }
+        if miss:
+            return base | {"error": f"{len(miss)} girdi eksik", "poses": []}
+        try:
+            k = build({i: vals[i] for i in ids})
+        except (ValueError, ZeroDivisionError) as e:
+            return base | {"error": str(e), "poses": []}
+        return base | {
+            "poses": corner_poses(k, POSE_Z_MM),
+            "wheel_radius": float(vals["tire.loaded_radius"]),
+            "track": float(vals[track]),
+            "static_camber": float(vals[camber]),
+        }
+
+    return {
+        "z_mm": list(POSE_Z_MM),
+        "wheelbase": vals.get("vehicle.wheelbase"),
+        "front": axle(CORNER_INPUTS, _corner, HARDPOINTS, "vehicle.track_front", "suspension.static_camber_front"),
+        "rear": axle(
+            REAR_CORNER_INPUTS, _rear_corner, REAR_HARDPOINTS, "vehicle.track_rear", "suspension.static_camber_rear"
+        ),
+        "overrides": sorted(overrides or {}),
     }

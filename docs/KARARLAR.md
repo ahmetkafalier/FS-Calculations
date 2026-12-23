@@ -209,3 +209,20 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 parametresi. Gate VD içe aktarımı 9,81 yazar ve Gate VD'deki "°/g", "g" değerlerini 9,81 ile çevirir; böylece Gate VD
 sonuçları birebir üretilir. Gösterimdeki "g" birimi her zaman g_n = 9,80665'tir; bu yüzden içe aktarılan 1,5 g hedef
 gösterimde 1,5005 g görünür.
+
+## K-019 · Arka bağlantı yükleri ve 3B sert nokta görünümü (2026-12-23)
+1. `rear_link_loads` 1.0.0 ön köşedeki `link_loads` ile aynı 6 × 6 denge çözücüsünü arka köşede kullanır (rot yerine
+   toe link). Yük durumları ön köşenin karşılığıdır:
+   - Viraj, dış arka teker: F_z = statik köşe yükü + arka aero payının yarısı + (1 − LLTD)·M'·a_y / t_r. Yanal kuvvet,
+     arka aks ihtiyacı m_r·a_y'nin dış ve iç teker kapasitesi oranındaki payı.
+   - Azami fren: F_z = (W_r − W·(D/g)·h/L)/2; fren kuvveti o yükteki lastik tepe boyuna kuvveti.
+   - Tümsek: 3 × statik köşe yükü (ön köşedeki katsayı).
+   Gate VD'de karşılığı yok; doğrulama düzeyi "tutarlılık testi". Yer tutucu arka noktalarla sonuçlar geçicidir.
+2. 3B görünüm sunucudan konumları alır (`POST /view/poses`): her aks için sabit noktalar ve −30…+30 mm (5 mm)
+   tekerlek yolunda hareketli noktalar (rotiller, rot/toe link dış ucu, pushrod dış ucu, teker merkezi, dönme ekseni,
+   toe, kamber). Geometri arayüzde yeniden hesaplanmaz; kinematikle aynı çözücüden gelir.
+3. Bekleyen (kaydedilmemiş) sert nokta değişiklikleri `overrides` olarak gönderilir ve görünümde önizlenir; hiçbir şey
+   kaydedilmez.
+4. Teker yüklü yarıçapta şematik bir halkadır, jant ve lastik genişliği temsili. Sağ köşeler sol köşenin aynasıdır
+   (K-015/1: tasarım simetrik kabul ediliyor).
+5. Three.js ayrı parça olarak yüklenir (yaklaşık 140 kB gzip); ana paket büyümez. WebGL yoksa kart açıklama gösterir.

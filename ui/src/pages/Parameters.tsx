@@ -1,6 +1,7 @@
 import { ChartNoAxesColumn, Lock, Pencil, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import HardpointsCard from '../components/HardpointsCard';
 import SweepDialog from '../components/SweepDialog';
 import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
 import { fmtValue, nf, SOURCE, VALIDATION } from '../lib/format';
@@ -72,6 +73,7 @@ export default function Parameters({ route }: { route: Route }) {
 
       <div className="min-w-0 space-y-4">
         <DerivedBanner />
+        {group === 'hardpoints' && <HardpointsCard />}
         {st.pending.length > 0 && (
           <Card className="border-accent/40">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3">

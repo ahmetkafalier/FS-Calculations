@@ -2,6 +2,7 @@
 import type {
   Curves,
   GatesView,
+  Poses,
   Advice,
   Comparison,
   Derived,
@@ -45,6 +46,8 @@ export interface Backend {
     baseRevision?: number,
   ): Promise<number | null>;
   gates(scenario: string): Promise<GatesView>;
+  /** 3B görünüm verisi; ``overrides`` (SI) bekleyen değişiklikleri kaydetmeden önizler. */
+  poses(scenario: string, overrides: Record<string, number | number[]>): Promise<Poses>;
   lockGate(
     scenario: string,
     gate: string,
@@ -153,6 +156,7 @@ export function liveBackend(project: string): Backend {
         .map(encodeURIComponent)
         .join(',')}&author=${encodeURIComponent(author)}`,
     gates: (scenario) => fetch(`view/gates?${pq}&scenario=${encodeURIComponent(scenario)}`).then((r) => json<GatesView>(r)),
+    poses: (scenario, overrides) => post('view/poses', { project, scenario, overrides }).then((r) => json<Poses>(r)),
     lockGate: (scenario, gate, author, note, base_revision) =>
       post('view/gates/lock', { project, scenario, gate, author, note, base_revision }).then((r) => json(r)),
     unlockGate: (scenario, gate, author, reason, base_revision) =>
@@ -224,6 +228,11 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
       throw new Error(READ_ONLY);
     },
     reportUrl: () => 'report.html',
+    poses: async () => {
+      const x = pick('fs_engineering').poses;
+      if (!x) throw new Error('Önizlemede 3B veri yok.');
+      return x;
+    },
     gates: async () => {
       const g = pick('fs_engineering').gates;
       if (!g) throw new Error('Önizlemede gate verisi yok.');

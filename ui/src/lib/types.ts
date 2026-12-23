@@ -149,6 +149,38 @@ export interface RevisionRow {
   lock_changes?: { gate: string; name: string; locked: boolean }[];
 }
 
+export interface Pose {
+  z_mm: number;
+  lower_ball_joint: number[];
+  upper_ball_joint: number[];
+  tie_rod_outer: number[];
+  pushrod_outer: number[];
+  wheel_center: number[];
+  spin_axis: number[];
+  toe: number;
+  camber: number;
+}
+
+/** Bir köşe (sol): sert noktalar ve tekerlek yolunda mekanizma; taşıt koordinatları (x ileri, y sola, z yukarı), m. */
+export interface AxlePoses {
+  points: Record<string, number[] | null>;
+  param_ids: Record<string, string>;
+  provisional: string[];
+  error?: string;
+  poses: Pose[];
+  wheel_radius?: number;
+  track?: number;
+  static_camber?: number;
+}
+
+export interface Poses {
+  z_mm: number[];
+  wheelbase: number | null;
+  front: AxlePoses;
+  rear: AxlePoses;
+  overrides: string[];
+}
+
 export interface GateRow {
   id: string;
   dept: string;
@@ -201,6 +233,7 @@ export interface Snapshot extends Evaluation {
   derived?: Derived;
   curves?: Curves;
   gates?: GatesView;
+  poses?: Poses;
 }
 
 export interface PendingChange {
