@@ -96,7 +96,9 @@ describe('3B kart', () => {
     });
     expect(within(dlg).getByText('1 satır alınmadı')).toBeInTheDocument();
     expect(within(dlg).getAllByText('yer tutucu')).toHaveLength(2);
-    fireEvent.click(within(dlg).getByRole('button', { name: '2 noktayı bekleyenlere ekle' }));
-    expect(await screen.findByText(/2 bekleyen değişiklik/)).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole('button', { name: /2 noktayı bekleyenlere ekle/ }));
+    expect(await screen.findByText('2 bekleyen değişiklik henüz kaydedilmedi.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydetmeye git' }));
+    expect(await screen.findByRole('button', { name: 'Kaydet ve hesapla' })).toBeInTheDocument();
   });
 });

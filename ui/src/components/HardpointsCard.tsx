@@ -51,7 +51,7 @@ function overridesFrom(pending: ReturnType<typeof useStore>['pending']): Record<
 }
 
 /** 3B sert nokta görünümü: tekerlek yolu kaydırıcısı, ayna, nokta seçimi, bekleyen değişiklik önizlemesi. */
-export default function HardpointsCard() {
+export default function HardpointsCard({ onParameters = false }: { onParameters?: boolean }) {
   const st = useStore();
   const overrides = useMemo(() => overridesFrom(st.pending), [st.pending]);
   const key = JSON.stringify(overrides);
@@ -128,6 +128,17 @@ export default function HardpointsCard() {
         </Suspense>
       )}
       <div className="space-y-3 p-4">
+        {st.pending.length > 0 && !onParameters && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-sm">
+            <span className="flex-1">
+              <span className="font-medium">{st.pending.length} bekleyen değişiklik henüz kaydedilmedi.</span>{' '}
+              <span className="text-fg-2">Görünümde önizleniyor; kaydetmek için sebep ister.</span>
+            </span>
+            <Button size="sm" variant="primary" onClick={() => go('parameters', { group: 'hardpoints' })}>
+              Kaydetmeye git
+            </Button>
+          </div>
+        )}
         <Suspense fallback={<div className="h-[440px] rounded-lg bg-panel-2" />}>
           <Hardpoints3D
             data={data}
