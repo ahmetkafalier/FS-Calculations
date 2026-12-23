@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:paket": "vite build --outDir ../src/vep_api/static --emptyOutDir"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.6",

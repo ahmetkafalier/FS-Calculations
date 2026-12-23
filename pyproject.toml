@@ -27,6 +27,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 vep_core = ["data/tires/*.tir", "data/placeholders/*.json"]
+vep_api = ["static/*", "static/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
