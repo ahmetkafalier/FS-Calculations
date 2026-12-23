@@ -101,6 +101,16 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 4. Arayüzde değiştirilen içe aktarılmış değerin kaynağı "İçe aktarılmış" olarak bırakılmaz; öneri hedeflerde
    "Tasarım hedefi", diğerlerinde "Tahmini". Kaynak hâlâ kişinin seçimidir.
 
+## K-013 · Öneri motoru (2026-12-23)
+1. Tek parametreli arama; çok parametreli optimizasyon yok. Sonuç her zaman açıklanabilir: "şu parametre şu değere,
+   şu yan etkiyle". Çok parametreli arama sonuçları kişinin anlayamayacağı kombinasyonlar verebilir.
+2. Motor kaydetmez; öneri bekleyen değişikliğe eklenir, sebep ve kaynakla kişi kaydeder.
+3. Önerilen değer gösterim biriminde yuvarlanır ve yuvarlanmış hâli yeniden doğrulanır; doğrulanamayan öneri
+   verilmez.
+4. Modül önbelleği en son kullanılan 4096 kayıtla sınırlandı (taramalar çok giriş üretir).
+5. Önizleme dosyası geçmeyen gereksinimlerin önerilerini ve dört parametrenin (LLTD, balans, c faktörü, aero dengesi)
+   taramasını önceden hesaplanmış taşır.
+
 ## K-007 · Yerçekimi açık bir parametre (2026-12-23)
 **Bağlam:** Gate VD sabit G = 9,81 kullanıyor; standart değer 9,80665. **Karar:** `environment.gravity` proje
 parametresi. Gate VD içe aktarımı 9,81 yazar ve Gate VD'deki "°/g", "g" değerlerini 9,81 ile çevirir; böylece Gate VD

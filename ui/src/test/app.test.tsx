@@ -114,3 +114,19 @@ describe('senaryo karşılaştırma', () => {
     expect(await screen.findByText('temel değere dön')).toBeInTheDocument();
   });
 });
+
+describe('öneri motoru', () => {
+  it('önizlemede kaydedilmiş öneriyi ve taramayı gösterir', async () => {
+    window.location.hash = '#/requirements?id=vd.steering_wheel_angle_realized';
+    mount(snapshotBackend({ fs_engineering: SNAP }));
+    fireEvent.click(await screen.findByRole('button', { name: /Çözüm öner/ }));
+    expect(await screen.findByText(/Pinyon devri başına kremayer yolu/)).toBeInTheDocument();
+    expect(screen.getByText(/Kötüleşen/)).toBeInTheDocument();
+    cleanup();
+    window.location.hash = '#/parameters?id=targets.lltd_front&sweep=targets.lltd_front';
+    mount(snapshotBackend({ fs_engineering: SNAP }));
+    expect(await screen.findByText('Etki analizi: Hedef ön LLTD')).toBeInTheDocument();
+    expect(await screen.findByText('Hepsi geçiyor')).toBeInTheDocument();
+    expect(screen.getByText(/Limit dengesi hedef bandında/)).toBeInTheDocument();
+  });
+});

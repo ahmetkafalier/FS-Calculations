@@ -14,6 +14,7 @@ import json
 import math
 import time
 import uuid
+from collections import OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
@@ -137,7 +138,8 @@ class Engine:
                     raise GraphError(f"{mid}: {i.id} ne parametre ne de bir modül çıktısı")
             self.deps[mid] = d
         self.order = self._toposort()
-        self._cache: dict[tuple[str, str, str], ModuleRun] = {}
+        self._cache: OrderedDict[tuple[str, str, str], ModuleRun] = OrderedDict()
+        self.cache_size = 4096  # taramalar çok giriş üretir; en eski kullanılan atılır
 
     def _toposort(self) -> list[str]:
         indeg = {m: len(d) for m, d in self.deps.items()}
@@ -304,6 +306,7 @@ class Engine:
                 )
             elif use_cache and (key := (mid, s.version, ihash)) in self._cache:
                 prev = self._cache[key]
+                self._cache.move_to_end(key)
                 run = ModuleRun(
                     **base,
                     status=prev.status,
@@ -335,6 +338,8 @@ class Engine:
                     )
                     if use_cache:
                         self._cache[(mid, s.version, ihash)] = run
+                        while len(self._cache) > self.cache_size:
+                            self._cache.popitem(last=False)
                 except Exception as e:  # modül hatası analizi durdurmaz, kayda geçer
                     diags.append(
                         Diagnostic(code="exception", severity=Severity.ERROR, message=f"{type(e).__name__}: {e}")

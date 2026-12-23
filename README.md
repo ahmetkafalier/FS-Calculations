@@ -89,6 +89,7 @@ mypy                        # strict
 - [Hesap modülü standardı](docs/MODUL_STANDARDI.md)
 - [Gereksinim sistemi](docs/GEREKSINIMLER.md)
 - [Arayüz](docs/ARAYUZ.md)
+- [Öneri motoru](docs/ONERI_MOTORU.md)
 - [Doğrulama kaydı](docs/DOGRULAMA.md)
 - [Mimari kararlar](docs/KARARLAR.md)
 - [Bilinen sınırlamalar](docs/BILINEN_SINIRLAMALAR.md)

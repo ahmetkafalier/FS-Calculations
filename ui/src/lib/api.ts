@@ -1,5 +1,6 @@
 // İki arka uç: canlı (vep serve / vite proxy) ve önizleme (snapshot JSON, salt okunur).
 import type {
+  Advice,
   Comparison,
   Evaluation,
   ParamRow,
@@ -8,6 +9,7 @@ import type {
   ScenarioRow,
   Snapshot,
   Summary,
+  Sweep,
   Units,
 } from './types';
 
@@ -28,6 +30,8 @@ export interface Backend {
   evaluate(units: Units, scenario: string): Promise<Evaluation>;
   compare(units: Units, scenarios: string[]): Promise<Comparison>;
   createScenario(s: NewScenario): Promise<ScenarioRow>;
+  suggest(units: Units, scenario: string, requirement: string): Promise<Advice>;
+  sweep(units: Units, scenario: string, param: string, range?: { lo?: number; hi?: number; points?: number }): Promise<Sweep>;
   applyChanges(reason: string, author: string, scope: string, changes: PendingChange[]): Promise<number | null>;
 }
 
@@ -65,6 +69,10 @@ export function liveBackend(project: string): Backend {
       post('view/evaluate', { project, units, scenario, save: true }).then((r) => json<Evaluation>(r)),
     compare: (units, scenarios) => post('view/compare', { project, units, scenarios }).then((r) => json<Comparison>(r)),
     createScenario: (s) => post('view/scenarios', { project, ...s }).then((r) => json<ScenarioRow>(r)),
+    suggest: (units, scenario, requirement) =>
+      post('view/suggest', { project, units, scenario, requirement }).then((r) => json<Advice>(r)),
+    sweep: (units, scenario, param, range = {}) =>
+      post('view/sweep', { project, units, scenario, param, ...range }).then((r) => json<Sweep>(r)),
     applyChanges: async (reason, author, scope, changes) => {
       const r = await post(`projects/${enc(project)}/changes`, {
         reason,
@@ -128,6 +136,17 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
     },
     createScenario: async () => {
       throw new Error(READ_ONLY);
+    },
+    suggest: async (u, _sc, req) => {
+      const a = pick(u).advice?.[req];
+      if (!a) throw new Error('Önizlemede yalnız kaydedilmiş öneriler var. Bu gereksinim için yerelde `vep serve` kullan.');
+      return a;
+    },
+    sweep: async (u, _sc, param, range = {}) => {
+      const w = pick(u).sweeps?.[param];
+      if (!w || range.lo !== undefined || range.hi !== undefined || range.points !== undefined)
+        throw new Error('Önizlemede yalnız birkaç parametrenin hazır taraması var (varsayılan aralıkla).');
+      return w;
     },
     applyChanges: async () => {
       throw new Error(READ_ONLY);
