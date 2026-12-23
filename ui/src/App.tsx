@@ -17,6 +17,7 @@ import {
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 
 import { Badge, Button, cn, Segmented } from './components/ui';
+import LoginScreen from './components/LoginScreen';
 import NewScenarioDialog from './components/NewScenarioDialog';
 import { go, useRoute, type Page } from './lib/router';
 import { storage, useStore } from './lib/store';
@@ -50,6 +51,8 @@ export default function App() {
   const page: Page = noProject ? 'projects' : route.page;
   const [newOpen, setNewOpen] = useState(false);
   const scName = st.scenarios.find((x) => x.id === st.scenario)?.name ?? 'Temel';
+
+  if (st.needsLogin) return <LoginScreen />;
 
   return (
     <div className="flex h-full">
@@ -94,7 +97,12 @@ export default function App() {
               <div>Revizyon {st.summary.revision}</div>
             </>
           )}
-          <div>{live || st.workspace ? 'Yerel sunucuya bağlı' : 'Önizleme (salt okunur)'}</div>
+          <div>{live || st.workspace ? 'Sunucuya bağlı' : 'Önizleme (salt okunur)'}</div>
+          {st.authEnabled && (
+            <button className="hover:text-accent" onClick={() => void st.logout()}>
+              Çıkış
+            </button>
+          )}
         </div>
       </aside>
 

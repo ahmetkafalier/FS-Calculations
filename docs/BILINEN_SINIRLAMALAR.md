@@ -42,6 +42,11 @@
   (K-007).
 
 ## Altyapı
-- API yerel ve tek kullanıcılı; kimlik doğrulama yok. Projeler yalnız `VEP_WORKSPACE` altından açılır.
-- Eşzamanlı yazma koruması yok (aynı projeyi iki süreç aynı anda değiştirmemeli).
+- Kullanıcı hesabı yok; tek takım şifresi (K-018). "Yapan" alanı doğrulanmaz. Projeler yalnız `VEP_WORKSPACE`
+  altından açılır.
+- Yazmalar sıraya girer ve eski revizyona dayanan kayıt reddedilir (K-018/3); iki kişi aynı anda aynı değeri
+  düzenlerse ikincisi yenileyip yeniden kaydetmelidir (birleştirme yok).
+- Docker imajı bu geliştirme ortamında derlenemedi (Docker Hub'a erişim yok); aynı paket temiz bir sanal ortamda
+  kurulup `uvicorn vep_api.asgi:app` ile, cPanel giriş noktası da WSGI çağrısıyla denendi. İlk gerçek kurulumda
+  `docker build` çıktısına bak.
 - Önbellek bellek içi; süreç kapanınca sıfırlanır (kayıtlar diskte kalır).

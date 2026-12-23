@@ -91,6 +91,11 @@ ruff check src tests && ruff format --check src tests
 mypy                        # strict
 ```
 
+## Sunucuya kurulum
+
+Takımın ortak kullanımı için `docs/KURULUM.md`: cPanel "Setup Python App" ya da VPS (Docker + otomatik HTTPS),
+`vep.duzmuhendis.com`, takım şifresi, yedekleme.
+
 ## Dokümantasyon
 
 - [Mimari](docs/MIMARI.md)
@@ -98,6 +103,7 @@ mypy                        # strict
 - [Hesap modülü standardı](docs/MODUL_STANDARDI.md)
 - [Gereksinim sistemi](docs/GEREKSINIMLER.md)
 - [Arayüz](docs/ARAYUZ.md)
+- [Sunucuya kurulum](docs/KURULUM.md)
 - [Öneri motoru](docs/ONERI_MOTORU.md)
 - [Doğrulama kaydı](docs/DOGRULAMA.md)
 - [Mimari kararlar](docs/KARARLAR.md)

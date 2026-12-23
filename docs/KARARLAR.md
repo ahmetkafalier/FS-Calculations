@@ -120,6 +120,19 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
    HTML kaçışından geçer.
 4. Denklemler KaTeX CDN'den; ağ yoksa LaTeX kaynağı kalır. KaTeX'i rapora gömmek ~1 MB eklerdi.
 
+## K-018 · Sunucu kurulumu: takım şifresi, eşzamanlı yazma (2026-12-23)
+1. **Kullanıcı sistemi yok** (proje sahibinin kararı). Dışarıya açık kurulumda takımın tek bir şifresi var
+   (`VEP_TEAM_PASSWORD`); veri taşıyan bütün uçlar oturum çerezi ister. Çerez durumsuz ve imzalı (HMAC-SHA256, 30 gün);
+   şifre değişince oturumlar düşer. Hatalı deneme IP başına sınırlı. Şifre tanımlı değilse koruma kapalı (yerel
+   kullanım) ve `vep serve --host 0.0.0.0` uyarı basar.
+2. **Değişikliği kimin yaptığı** revizyondaki "Yapan" alanıdır; hesap olmadığı için doğrulanmaz.
+3. **Yazmalar sıraya girer.** GET dışındaki veri istekleri çalışma alanındaki bir dosya kilidiyle (`flock`) tek tek
+   işlenir; birden çok süreçte de geçerli (Passenger). İstemci gördüğü revizyonu (`base_revision`) gönderir; arada
+   başkası kaydettiyse 409 döner, arayüz en son hâli yükler ve bekleyen değişiklikleri korur.
+4. **İki kurulum yolu:** paylaşımlı hostingte cPanel "Setup Python App" (Passenger, `a2wsgi` köprüsü) ya da VPS'te
+   Docker + Caddy (otomatik HTTPS). WordPress sitesine dokunulmaz; VEP `vep.duzmuhendis.com` alt alan adında çalışır.
+   Ayrıntı: `docs/KURULUM.md`.
+
 ## K-017 · Gate akışı ve kilitler (2026-12-23)
 1. **Gate yapısı Gate VD'den.** 18 gate, 4 departman (VD, Şasi, Aero, Güç aktarma), ön koşullar (`req`) ve gate
    açıklamaları Gate VD `domain/gates.ts`'ten (`vep_core/gates.py`). Parametrenin gate'i, Gate VD anahtarının içe

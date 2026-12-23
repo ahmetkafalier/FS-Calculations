@@ -6,14 +6,17 @@ bu klasörün dışına çıkan yol reddedilir.
 
 from __future__ import annotations
 
+import fcntl
 import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+import anyio
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from vep_api import auth
 from vep_core import __version__, gateflow, views
 from vep_core.calc import AnalysisRecord
 from vep_core.modules import default_engine
@@ -25,6 +28,87 @@ from vep_core.units import DISPLAY_PRESETS, from_si
 
 app = FastAPI(title="KOU Formula Vehicle Engineering Platform", version=__version__)
 ENGINE = default_engine()
+
+
+# ---------------------------------------------------------------------------- erişim ve eşzamanlılık (K-018)
+@app.middleware("http")
+async def guard(request: Request, call_next: Any) -> Response:
+    """Takım şifresi (tanımlıysa) ve yazmaların sıralanması.
+
+    Yazan istekler (GET dışı) çalışma alanındaki bir dosya kilidiyle sıraya girer: aynı anda iki kişi kaydederse
+    biri diğerini bekler; süreç sayısından bağımsızdır (Passenger birden çok süreç açabilir).
+    """
+    if auth.is_protected_path(request.url.path) and not auth.valid(request.cookies.get(auth.COOKIE)):
+        return JSONResponse({"detail": "Giriş gerekli"}, status_code=401)
+    if request.method == "GET" or not auth.is_data_path(request.url.path):
+        resp: Response = await call_next(request)
+        return resp
+    fd = await anyio.to_thread.run_sync(_acquire_write_lock)
+    try:
+        resp = await call_next(request)
+        return resp
+    finally:
+        _release_write_lock(fd)
+
+
+def _acquire_write_lock() -> int:
+    path = workspace() / ".vep-write.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    return fd
+
+
+def _release_write_lock(fd: int) -> None:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+class LoginIn(BaseModel):
+    password: str = Field(max_length=200)
+
+
+@app.get("/auth/status")
+def auth_status(request: Request) -> dict[str, bool]:
+    return {"enabled": auth.enabled(), "authenticated": auth.valid(request.cookies.get(auth.COOKIE))}
+
+
+@app.post("/auth/login")
+def auth_login(req: LoginIn, request: Request, response: Response) -> dict[str, bool]:
+    if not auth.enabled():
+        return {"enabled": False, "authenticated": True}
+    if auth.rate_limited(request):
+        raise HTTPException(429, "Çok fazla hatalı deneme; 15 dakika sonra tekrar dene.")
+    if not auth.check_password(req.password):
+        auth.record_failure(request)
+        raise HTTPException(401, "Şifre yanlış")
+    https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(
+        auth.COOKIE, auth.issue(), max_age=auth.SESSION_S, httponly=True, samesite="lax", secure=https, path="/"
+    )
+    return {"enabled": True, "authenticated": True}
+
+
+@app.post("/auth/logout")
+def auth_logout(response: Response) -> dict[str, bool]:
+    response.delete_cookie(auth.COOKIE, path="/")
+    return {"enabled": auth.enabled(), "authenticated": False}
+
+
+def _stale(s: ProjectSession, base_revision: int | None) -> None:
+    """İstemcinin gördüğü revizyon eskiyse başkası araya girmiştir: üzerine yazma, yenilemesini iste."""
+    if base_revision is not None and base_revision != s.project.revision:
+        raise HTTPException(
+            409,
+            {
+                "message": f"Proje sen açtıktan sonra değişti (revizyon {base_revision} → {s.project.revision}). "
+                "Sayfayı yenile; bekleyen değişikliklerin kaybolmaz.",
+                "stale": True,
+                "revision": s.project.revision,
+            },
+        )
 
 
 def workspace() -> Path:
@@ -121,11 +205,13 @@ class ChangeRequest(BaseModel):
     unlock: bool = Field(
         default=False, description="Kilitli gate'in parametresi değişiyorsa kilidi (ve bağlılarını) aç"
     )
+    base_revision: int | None = Field(default=None, description="İstemcinin gördüğü proje revizyonu (eşzamanlılık)")
 
 
 @app.post("/projects/{project:path}/changes")
 def change(project: str, req: ChangeRequest) -> dict[str, Any]:
     s = _open(project)
+    _stale(s, req.base_revision)
     before = s.project.revision
     try:
         with s.change(req.reason, req.author, req.scope, unlock=req.unlock) as cs:
@@ -266,11 +352,13 @@ class GateIn(BaseModel):
     scenario: str = "base"
     note: str = ""
     reason: str = ""
+    base_revision: int | None = None
 
 
 @app.post("/view/gates/lock")
 def view_lock(req: GateIn) -> dict[str, Any]:
     s = _open(req.project)
+    _stale(s, req.base_revision)
     try:
         return gateflow.lock_gate(s, ENGINE, req.gate, req.author, req.scenario, req.note)
     except ProjectError as e:
@@ -280,6 +368,7 @@ def view_lock(req: GateIn) -> dict[str, Any]:
 @app.post("/view/gates/unlock")
 def view_unlock(req: GateIn) -> dict[str, Any]:
     s = _open(req.project)
+    _stale(s, req.base_revision)
     try:
         return gateflow.unlock_gate(s, req.gate, req.author, req.reason, req.scenario)
     except ProjectError as e:

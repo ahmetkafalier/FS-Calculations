@@ -217,3 +217,40 @@ describe('gate akışı', () => {
   });
 });
 
+
+describe('takım şifresi', () => {
+  it('şifre isteyen sunucuda giriş ekranı, doğru şifreyle projeler', async () => {
+    let authed = false;
+    const res = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === 'health') return res({ status: 'ok' });
+        if (url === 'auth/status') return res({ enabled: true, authenticated: authed });
+        if (url === 'auth/login') {
+          const pw = JSON.parse(String(init?.body)).password;
+          if (pw !== 'takim') return res({ detail: 'Şifre yanlış' }, 401);
+          authed = true;
+          return res({ authenticated: true });
+        }
+        if (url === 'projects') return authed ? res([]) : res({ detail: 'Giriş gerekli' }, 401);
+        return res({ detail: 'yok' }, 404);
+      }),
+    );
+    render(
+      <StoreProvider>
+        <App />
+      </StoreProvider>,
+    );
+    const pw = await screen.findByLabelText('Takım şifresi');
+    fireEvent.change(pw, { target: { value: 'yanlis' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Gir/ })));
+    expect(await screen.findByText('Şifre yanlış')).toBeInTheDocument();
+    fireEvent.change(pw, { target: { value: 'takim' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Gir/ })));
+    expect(await screen.findByText(/Çalışma alanında proje yok/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Çıkış' })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});
