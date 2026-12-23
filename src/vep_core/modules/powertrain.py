@@ -234,7 +234,7 @@ class Powertrain(CalculationModule):
             "Tork eğrisi parçalı doğrusal; azami hız 0,05 m/s adımlı taramada son pozitif artık kuvvetten sonra Brent "
             "kök bulma ile."
         ),
-        inputs=(*DRIVE_INPUTS, _p("targets.top_speed", D.VELOCITY)),
+        inputs=DRIVE_INPUTS,
         outputs=(
             _p("powertrain.torque_at_peak_power", D.TORQUE),
             _p("powertrain.gear_count", D.DIMENSIONLESS),
@@ -296,25 +296,6 @@ class Powertrain(CalculationModule):
             raise ValueError("İtme kuvveti hiçbir hızda yol yükünü aşmıyor.")
         vtop = float(brentq(surplus, last, last + step, xtol=1e-9)) if surplus(last + step) < 0 else last
         vrev = dr.nmax * dr.ru / dr.NN[-1]
-        target = inputs["targets.top_speed"]
-        diags = []
-        if vtop < target:
-            diags.append(
-                Diagnostic(
-                    code="top_speed_below_target",
-                    severity=Severity.WARNING,
-                    message=f"Azami hız {vtop * 3.6:.1f} km/h hedefin ({target * 3.6:.1f} km/h) altında.",
-                )
-            )
-        else:
-            diags.append(
-                Diagnostic(
-                    code="top_speed_above_target",
-                    severity=Severity.INFO,
-                    message=f"Azami hız {vtop * 3.6:.1f} km/h; aero kontrolü ve disk ısınması hedef hızla "
-                    f"({target * 3.6:.1f} km/h) hesaplanıyor (K-008).",
-                )
-            )
         return ComputeResult(
             outputs={
                 "powertrain.torque_at_peak_power": dr.TP,
@@ -327,7 +308,6 @@ class Powertrain(CalculationModule):
                 "powertrain.rev_limited_speed_top_gear": vrev,
                 "powertrain.tractive_force_at_rest": dr.force(0, 0.0),
             },
-            diagnostics=diags,
             solver={"top_speed": "0,05 m/s tarama + Brent xtol 1e-9 m/s"},
         )
 
@@ -349,12 +329,10 @@ class Restrictor(CalculationModule):
             _p("powertrain.air_fuel_ratio", D.DIMENSIONLESS),
             _p("fuel.lower_heating_value", D.SPECIFIC_ENERGY),
             _p("powertrain.thermal_efficiency", D.DIMENSIONLESS),
-            _p("powertrain.peak_power", D.POWER),
         ),
         outputs=(
             _p("restrictor.choked_mass_flow", D.MASS_FLOW),
             _p("restrictor.power_limit", D.POWER),
-            _p("restrictor.power_margin", D.POWER, "güç sınırı − azami motor gücü"),
         ),
         equations=(
             Equation(
@@ -399,24 +377,11 @@ class Restrictor(CalculationModule):
             * psi
         )
         P = mdot / i["powertrain.air_fuel_ratio"] * i["fuel.lower_heating_value"] * i["powertrain.thermal_efficiency"]
-        margin = P - i["powertrain.peak_power"]
-        diags = []
-        if margin < 0:
-            diags.append(
-                Diagnostic(
-                    code="power_above_restrictor_limit",
-                    severity=Severity.WARNING,
-                    message=f"Azami motor gücü restriktör sınırını {-margin / 1e3:.1f} kW aşıyor; varsayımları "
-                    "(η_th, AFR) ya da güç değerini kontrol et.",
-                )
-            )
         return ComputeResult(
             outputs={
                 "restrictor.choked_mass_flow": mdot,
                 "restrictor.power_limit": P,
-                "restrictor.power_margin": margin,
             },
-            diagnostics=diags,
         )
 
 

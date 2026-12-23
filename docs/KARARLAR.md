@@ -50,8 +50,8 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 ## K-009 · Faz 1c taşımasındaki farklar (2026-12-23)
 1. **Aero ve fren modülleri güç aktarmaya bağlanmadı.** Aero kontrolü ve disk ısınması hedef azami hızla
    (`targets.top_speed`) yapılır. Sebep: fren ya da aero çalışan biri motor verisi girmeden analiz alabilsin; bir
-   tasarım hedefine göre boyutlandırma da mühendislik açısından geçerli. Bunun yerine `powertrain` modülü hesaplanan
-   azami hız hedefin altındaysa uyarı, üstündeyse bilgi tanılaması üretir.
+   tasarım hedefine göre boyutlandırma da mühendislik açısından geçerli. Hesaplanan azami hızın hedefi karşılayıp
+   karşılamadığını `powertrain.top_speed` gereksinimi kontrol eder (K-010).
 2. **Azami hız** kök bulmayla çözülür; Gate VD 0,25 m/s'lik ızgarada son pozitif artık kuvveti alıyordu. FS07C'de
    araç son viteste devir sınırında: 31,56 m/s (Gate VD 31,50).
 3. **Restriktör** ψ(γ) kapalı formdan hesaplanır; Gate VD γ = 1,4 için 0,5787'ye yuvarlıyordu (göreli fark 6e-6).
@@ -67,6 +67,20 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
    Platform hangi kremayer yolunda çözümün koptuğunu söyleyen bir hata verir; bağlı modüller BLOCKED olur.
 7. **Hızlanma izi (zaman–hız eğrisi) ve vites anları** çıktı değil; çıktılar skaler. Eğri çıktıları arayüz fazında
    eklenecek.
+
+## K-010 · Tasarım kontrolleri ayrı bir gereksinim katmanı (2026-12-23)
+1. Gate VD'nin `checks()` kontrolleri modüllerden ayrı, bildirimsel bir katalogda (`vep_core.requirements`). Modül
+   fiziği hesaplar; kabul kararını gereksinim verir. Bu yüzden Faz 1c'de modüllere eklenen hedef tanılamaları
+   (azami hız ↔ hedef, restriktör gücü, iletim açısı < 40°) kaldırıldı. İletim açısındaki 40° eşiği Gate VD'de
+   yoktu (35°), bir hataydı.
+2. Takımın seçtiği eşikler parametre oldu (`targets.understeer_gradient_min/max`, `targets.limit_balance_min/max`,
+   `targets.acceleration_time`, `targets.max_steering_torque`); revizyon sistemiyle izlenir. FS kuralları, kaynak
+   değerleri ve başlangıç kuralları gereksinimde sabit; dayanakları `basis` alanında. Proje bazında sabit eşik
+   değiştirme henüz yok.
+3. Eksik girdi ya da çalışmayan modül, gereksinimi `not_evaluated` yapar. Geçti sayılmaz.
+4. Gate VD'nin 102 kontrolünden 66'sı gereksinim oldu; geri kalanlar ve sebepleri `docs/GEREKSINIMLER.md`'de.
+5. Aks limiti kök bulucusunun üst sınırı 40 m/s²'den 100 m/s²'ye çıkarıldı. Yüksek aero yükünde (CL·A 4,5, %60 ön)
+   ön aks limiti 40 m/s²'yi aşınca `aero_performance` hata veriyordu. Bir çözücü aralığı; fizik değişmedi.
 
 ## K-007 · Yerçekimi açık bir parametre (2026-12-23)
 **Bağlam:** Gate VD sabit G = 9,81 kullanıyor; standart değer 9,80665. **Karar:** `environment.gravity` proje

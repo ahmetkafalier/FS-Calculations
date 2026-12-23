@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -18,7 +19,7 @@ from ..calc.spec import (
 from ..params import ValidationStatus
 from ..units import Dimension as D
 
-__all__ = ["RollGeometry", "StaticLoads"]
+__all__ = ["RollGeometry", "StaticLoads", "StaticStability"]
 
 REF_MILLIKEN = Reference(
     id="milliken_rcvd", citation="W. F. Milliken, D. L. Milliken, Race Car Vehicle Dynamics, SAE, 1995"
@@ -175,5 +176,63 @@ class RollGeometry(CalculationModule):
                 "roll_geometry.roll_axis_height_at_cg": hra,
                 "roll_geometry.roll_moment_arm": H,
                 "roll_geometry.overturning_moment_gradient": m * h + Ws * H * inputs["targets.roll_gradient"],
+            }
+        )
+
+
+class StaticStability(CalculationModule):
+    spec = ModuleSpec(
+        id="static_stability",
+        version="1.0.0",
+        title="Statik devrilme: iz oranı ve rijit eğim testi açısı",
+        description=(
+            "Küçük izin büyük ize oranı ve aracın, dış ön ve arka temas noktalarını birleştiren eksen etrafında "
+            "devrilmeden önce dayanabileceği eğim açısı (rijit araç)."
+        ),
+        method="Kapalı form.",
+        inputs=(
+            PortSpec(id="vehicle.track_front", dimension=D.LENGTH),
+            PortSpec(id="vehicle.track_rear", dimension=D.LENGTH),
+            PortSpec(id="vehicle.wheelbase", dimension=D.LENGTH),
+            PortSpec(id="vehicle.cg_height", dimension=D.LENGTH),
+            PortSpec(id="static_loads.cg_to_front_axle", dimension=D.LENGTH),
+        ),
+        outputs=(
+            PortSpec(id="static_stability.track_ratio", dimension=D.DIMENSIONLESS, description="küçük iz / büyük iz"),
+            PortSpec(
+                id="static_stability.tipping_width_at_cg",
+                dimension=D.LENGTH,
+                description="Devrilme ekseninin CG hizasındaki genişliği",
+            ),
+            PortSpec(id="static_stability.tilt_angle", dimension=D.ANGLE, description="Rijit araç devrilme açısı"),
+        ),
+        equations=(
+            Equation(
+                id="tilt",
+                latex="t_{CG} = t_f + (t_r - t_f)\\frac{a}{L},\\ \\theta = \\arctan\\frac{t_{CG}}{2h}",
+                description="Rijit araç devrilme açısı",
+                references=("gillespie",),
+            ),
+        ),
+        assumptions=(
+            Assumption(
+                id="rigid",
+                text="Süspansiyon ve lastik esnemesi yok; gerçek araçta CG dışa kayar ve açı düşer (Gillespie 9).",
+            ),
+        ),
+        references=(REF_GILLESPIE,),
+        validation=ValidationStatus.REFERENCE_VERIFIED,
+        validation_evidence=("Analitik el hesabı: tests/unit/test_requirements.py",),
+    )
+
+    def compute(self, inputs: Mapping[str, Any], ctx: ComputeContext) -> ComputeResult:
+        i = inputs
+        tf, tr, L = i["vehicle.track_front"], i["vehicle.track_rear"], i["vehicle.wheelbase"]
+        tcg = tf + (tr - tf) * i["static_loads.cg_to_front_axle"] / L
+        return ComputeResult(
+            outputs={
+                "static_stability.track_ratio": min(tf, tr) / max(tf, tr),
+                "static_stability.tipping_width_at_cg": tcg,
+                "static_stability.tilt_angle": math.atan(tcg / (2 * i["vehicle.cg_height"])),
             }
         )

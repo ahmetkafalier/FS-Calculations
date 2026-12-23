@@ -1,9 +1,10 @@
 # Bilinen sınırlamalar (Faz 1–1c)
 
 ## Kapsam
-- Katalogda 127 parametre var. Gate VD'nin 49 girdisi `imported_raw` altında ham hâliyle duruyor: 30 sert nokta
-  koordinatı (V9), doğrusal lastik modeli katsayıları, hedef bantları (K, limit farkı, hızlanma süresi, simit torku),
-  yakıt deposu, motor hacmi, jant yarıçapı, kaliper yarıçapı, sürüş yüksekliği.
+- Katalogda 139 parametre var. Gate VD'nin 37 girdisi `imported_raw` altında ham hâliyle duruyor: 30 sert nokta
+  koordinatı (V9) ve doğrusal lastik modelinin 7 katsayısı.
+- Gereksinimlerde FS kuralı ve başlangıç kuralı eşikleri sabit; proje bazında değiştirilemiyor (K-010/2). Düzeltme
+  önerisi (hangi parametre hangi değere) üretilmiyor; yalnız etkili parametreler (`levers`) listeleniyor.
 - Gate VD'nin doğrusal lastik modeli taşınmadı. MF 6.1 dosyası olmayan bir Gate VD projesi içe aktarılabilir, ama denge
   modülleri lastik dosyası atanana kadar çalışmaz (eksik girdi hatası verir, sessizce varsayılan kullanmaz).
 - Sert noktalı 3B süspansiyon kinematiği ve bağlantı yükleri (V9) henüz taşınmadı (Faz 3).

@@ -18,6 +18,7 @@ from vep_core.calc import AnalysisRecord
 from vep_core.modules import default_engine
 from vep_core.params import CATALOG, DataSource, ValidationStatus, ValueKind
 from vep_core.project import ProjectError, ProjectSession, parameter_set_hash
+from vep_core.requirements import REQUIREMENTS, RequirementReport, evaluate, save_report
 from vep_core.units import DISPLAY_PRESETS, from_si
 
 app = FastAPI(title="KOU Formula Vehicle Engineering Platform", version=__version__)
@@ -156,3 +157,58 @@ def analyse(project: str, req: AnalysisRequest) -> AnalysisRecord:
     if req.save:
         rec.save(s.folder)
     return rec
+
+
+@app.get("/requirements")
+def requirements() -> list[dict[str, Any]]:
+    """Gereksinim kataloğu: kimlik, gate, dayanak, kullanılan büyüklükler, sınırlar."""
+    return [
+        {
+            "id": r.id,
+            "version": r.version,
+            "gate": r.gate,
+            "department": r.department,
+            "title": r.title,
+            "basis": r.basis.value,
+            "dimension": r.dimension.value,
+            "uses": list(r.all_ids),
+            "bounds": [
+                {"op": b.op, "limit": b.limit, "severity": b.severity.value, "factor": b.factor, "offset": b.offset}
+                for b in r.bounds
+            ],
+            "levers": list(r.levers),
+            "references": list(r.references),
+        }
+        for r in REQUIREMENTS
+    ]
+
+
+class CheckRequest(BaseModel):
+    scenario: str = "base"
+    units: str = "fs_engineering"
+    save: bool = True
+
+
+@app.post("/projects/{project:path}/requirements")
+def check(project: str, req: CheckRequest) -> RequirementReport:
+    """Bütün modülleri çalıştırır ve gereksinimleri değerlendirir."""
+    if req.units not in DISPLAY_PRESETS:
+        raise HTTPException(400, f"Bilinmeyen birim seti: {req.units}")
+    s = _open(project)
+    try:
+        params = s.resolve(req.scenario)
+    except (ProjectError, KeyError) as e:
+        raise HTTPException(404, str(e)) from e
+    rec = ENGINE.run(
+        params,
+        project_id=s.project.id,
+        scenario=req.scenario,
+        project_revision=s.project.revision,
+        parameter_set_hash=parameter_set_hash(params),
+        asset_resolver=s.asset_path,
+    )
+    rep = evaluate(rec, params, units=req.units)
+    if req.save:
+        rec.save(s.folder)
+        save_report(rep, s.folder)
+    return rep

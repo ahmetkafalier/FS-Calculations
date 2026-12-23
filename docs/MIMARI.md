@@ -10,7 +10,7 @@ Platform **modüler monolit**tir: tek depo, tek dağıtım; içeride katmanlar v
 | B. Uygulama | Proje, araç konfigürasyonu, senaryo, analiz, revizyon yönetimi | `vep_core.project`, `vep_core.cli`, `vep_api` |
 | C. Mühendislik | Fiziksel modeller, denklemler, çözücüler | `vep_core.units`, `vep_core.params`, `vep_core.tire`, `vep_core.calc`, `vep_core.modules` |
 | D. Altyapı | Dosya depolama, API | JSON proje klasörü (`vep_core.project.store`), FastAPI (`vep_api`) |
-| E. Doğrulama | Test ve mühendislik doğrulaması | `tests/` ve `docs/DOGRULAMA.md` |
+| E. Doğrulama | Tasarım gereksinimleri; test ve mühendislik doğrulaması | `vep_core.requirements`, `tests/`, `docs/DOGRULAMA.md` |
 
 ## Bağımlılık kuralları
 
@@ -26,6 +26,10 @@ flowchart LR
   modules --> tire[vep_core.tire]
   params[vep_core.params] --> units[vep_core.units]
   calc --> units
+  requirements[vep_core.requirements] --> calc
+  requirements --> params
+  cli --> requirements
+  api --> requirements
 ```
 
 - Mühendislik paketleri (`units`, `params`, `tire`, `calc`, `modules`) hiçbir zaman `vep_api`'yi, arayüzü ya da dosya

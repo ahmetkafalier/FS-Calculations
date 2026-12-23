@@ -17,7 +17,7 @@ def client(fs07c: ProjectSession, monkeypatch: pytest.MonkeyPatch) -> TestClient
 def test_health_modules_catalog(client: TestClient) -> None:
     assert client.get("/health").json()["status"] == "ok"
     ids = [m["id"] for m in client.get("/modules").json()]
-    assert len(ids) == 19 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
+    assert len(ids) == 20 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
     assert any(d["id"] == "targets.lltd_front" for d in client.get("/catalog").json())
 
 
@@ -75,3 +75,11 @@ def test_open_rejects_paths_outside_workspace(client: TestClient) -> None:
     with pytest.raises(HTTPException) as e:
         _open("../../etc")
     assert e.value.status_code == 400
+
+
+def test_requirements_endpoints(client: TestClient) -> None:
+    cat = client.get("/requirements").json()
+    assert len(cat) >= 60 and {c["basis"] for c in cat} >= {"fs_rule", "design_target", "rule_of_thumb"}
+    rep = client.post("/projects/fs07c/requirements", json={"save": False}).json()
+    assert rep["counts"]["fail"] == 0 and rep["counts"]["warn"] == 2
+    assert client.post("/projects/fs07c/requirements", json={"units": "yok"}).status_code == 400

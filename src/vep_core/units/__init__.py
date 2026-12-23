@@ -19,6 +19,7 @@ __all__ = [
     "Dimension",
     "UnitError",
     "from_si",
+    "pretty_unit",
     "registry",
     "si_unit",
     "to_si",
@@ -175,3 +176,29 @@ def from_si(value: float | Sequence[float], unit: str, dimension: Dimension) -> 
     if isinstance(value, (int, float)):
         return _convert(float(value), src, unit)
     return [_convert(float(x), src, unit) for x in value]
+
+
+_PRETTY = {
+    "dimensionless": "",
+    "percent": "%",
+    "gn": "g",
+    "deg/gn": "°/g",
+    "deg": "°",
+    "m/s**2": "m/s²",
+    "kg*m": "kg·m",
+    "N*m": "N·m",
+    "N*m/deg": "N·m/°",
+    "N/deg": "N/°",
+    "cm**3": "cm³",
+    "mm**3/bar": "mm³/bar",
+    "kg*m**2": "kg·m²",
+    "kg/m**3": "kg/m³",
+    "J/(kg*K)": "J/(kg·K)",
+    "g/(kW*h)": "g/kWh",
+    "degC": "°C",
+}
+
+
+def pretty_unit(unit: str) -> str:
+    """Pint ifadesinin okunur yazımı (yalnız gösterim)."""
+    return _PRETTY.get(unit, unit)
