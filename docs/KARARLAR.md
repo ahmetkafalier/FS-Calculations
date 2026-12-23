@@ -128,8 +128,8 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
    toleransları metre cinsine çevrildi (1e-6 mm → 1e-9 m); dört vakada kinematik 1e-6, yükler 1e-12 göreli
    içinde aynı.
 3. **Pushrod açısı yatay düzlemle ölçülür.** Gate VD açıyı düşeyle hesaplayıp mesajda "yatayla" diyordu ve "≥ 20°"
-   kontrolü bu yüzden niyetin tersini yapıyordu (neredeyse dikey pushrod'da uyarı). Gate VD'nin bilinen sorunlarına
-   yazıldı. FS07C'de iki ölçüm de geçiyor.
+   kontrolü bu yüzden niyetin tersini yapıyordu (neredeyse dikey pushrod'da uyarı). Proje sahibinin onayıyla Gate VD'de
+   de düzeltildi (FIX-1, e075a3c); referans dosyası yeni tanıma göre. FS07C: yatayla 54,4°, geçiyor.
 4. **Hesap zinciri otomatik bağlanmadı.** KPI, kaster, roll center, kamber geri kazanımı ve direksiyon kolu
    değerleri tasarım parametresi olarak kalır; denge ve direksiyon modülleri bunları kullanır. Sebep: sert noktalar
    tasarımın geç bir aşamasında gelir ve erken aşamada bu analizler sert noktasız çalışabilmeli; aynı büyüklüğün iki

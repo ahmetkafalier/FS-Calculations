@@ -1,5 +1,5 @@
 {
- "source": "Gate VD c34b543 suspension3d/linkLoads",
+ "source": "Gate VD c34b543 suspension3d/linkLoads — prAng FIX-1 (Gate VD e075a3c) sonrası: yatay düzlemle açı (eski değer 90° − prAng)",
  "units": "mm, deg, N",
  "cases": {
   "final": {
@@ -85,7 +85,7 @@
      631.0206981108108,
      0.07881525562183356
     ],
-    "prAng": 35.61848983925176
+    "prAng": 54.38151016074824
    },
    "mem": [
     "Alt salıncak ön kolu",
@@ -321,7 +321,7 @@
      631.0206981108108,
      0.07881525562183356
     ],
-    "prAng": 35.61848983925176
+    "prAng": 54.38151016074824
    },
    "mem": [
     "Alt salıncak ön kolu",
@@ -560,7 +560,7 @@
      631.0206981108108,
      0.07881525562183356
     ],
-    "prAng": 35.61848983925176
+    "prAng": 54.38151016074824
    },
    "mem": [
     "Alt salıncak ön kolu",
@@ -797,7 +797,7 @@
      631.0206981108108,
      0.07881525562183356
     ],
-    "prAng": 39.61068824002658
+    "prAng": 50.38931175997342
    },
    "mem": [
     "Alt salıncak ön kolu",
