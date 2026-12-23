@@ -1,8 +1,9 @@
 """Faz 3a: sert nokta kinematiği, bağlantı yükleri ve V9 gereksinimleri Gate VD'ye karşı.
 
-Referans: tests/reference/gatevd_fs07c_v9.json (Gate VD c34b543 ``suspension3d``, ``linkLoads``, V9 ``checks``).
+Referans: tests/reference/gatevd_fs07c_v9.json (Gate VD c34b543 ``suspension3d``, ``linkLoads``, V9 ``checks``;
+pushrod açısı Gate VD FIX-1 (e075a3c) sonrasına göre).
 Dört vaka: seçilen tasarım; rot alçak (bump steer); üst rotil ve iç mafsallar kaymış; kremayer ileride, jant küçük,
-pushrod alçak. Bilinçli fark (K-015): pushrod açısı yatayla ölçülür; Gate VD düşeyle ölçüp mesajda yatay diyordu.
+pushrod alçak. Pushrod açısı yatay düzlemle ölçülür (K-015); Gate VD'de de FIX-1 ile aynı tanıma geçildi.
 """
 
 import json
@@ -68,8 +69,7 @@ def test_kinematics_matches_gatevd(case) -> None:  # type: ignore[no-untyped-def
     }
     for k, v in pairs.items():
         assert o(K + k) == pytest.approx(v, rel=1e-6, abs=1e-9), k
-    # K-015: yatayla açı = 90° − Gate VD'nin düşeyle açısı
-    assert o(K + "pushrod_angle_from_horizontal") * RD == pytest.approx(90 - h["prAng"], abs=1e-6)
+    assert o(K + "pushrod_angle_from_horizontal") * RD == pytest.approx(h["prAng"], abs=1e-6)
 
 
 def test_link_loads_match_gatevd(case) -> None:  # type: ignore[no-untyped-def]
