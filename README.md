@@ -1,0 +1,82 @@
+# KOU Formula — Vehicle Engineering Platform
+
+Formula Student araçları için modüler araç mühendisliği platformu. İlk doğrulama aracı: **FS07C**.
+
+**Durum: Faz 1 — araç veri motoru ve hesap altyapısı.** Arayüz yok, komut satırı ve HTTP API var.
+Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
+
+## Faz 1'de olanlar
+
+| Bileşen | Paket | Durum |
+| --- | --- | --- |
+| SI birim sistemi, gösterim birimleri | `vep_core.units` | çalışıyor, testli |
+| Parametre kaydı (kaynak, doğrulama durumu, revizyon) | `vep_core.params` | çalışıyor, testli |
+| Proje klasörü, senaryolar, sebepli revizyonlar | `vep_core.project` | çalışıyor, testli |
+| Gate VD içe aktarıcı (kayıpsız) | `vep_core.project.importers` | çalışıyor, testli |
+| Hesap modülü standardı, bağımlılık grafiği, run kayıtları | `vep_core.calc` | çalışıyor, testli |
+| MF 6.1 lastik modeli (.tir okuyucu dahil) | `vep_core.tire` | referansla doğrulanmış (sınırlı) |
+| Pilot modüller: statik yükler, yalpa geometrisi, lastik, kararlı-durum denge | `vep_core.modules` | bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
+| HTTP API | `vep_api` | çalışıyor, testli |
+| Komut satırı (`vep`) | `vep_core.cli` | çalışıyor, testli |
+
+## Kurulum
+
+```bash
+python -m pip install -e ".[api,dev]"     # Python ≥ 3.12
+```
+
+## Hızlı başlangıç (FS07C)
+
+```bash
+# Gate VD'den dışa aktarılmış projeyi içe aktar
+vep import-gatevd tests/reference/gatevd_fs07c_project.json ~/projeler/fs07c \
+    --name FS07C --author "Ahmet" --tire src/vep_core/data/tires/pirelli_185_40R13_9Z0481_MF61.tir
+
+vep params ~/projeler/fs07c                 # parametreler, kaynakları ve revizyonları
+vep analyze ~/projeler/fs07c                # bütün modüller; sonuç runs/ altına kaydedilir
+vep revisions ~/projeler/fs07c              # değişiklik geçmişi ve sebepleri
+```
+
+API:
+
+```bash
+VEP_WORKSPACE=~/projeler uvicorn vep_api.app:app --reload
+# GET  /modules, /catalog, /projects/fs07c/summary, /projects/fs07c/parameters?units=fs_engineering
+# POST /projects/fs07c/changes   (sebep zorunlu)
+# POST /projects/fs07c/analyses
+```
+
+Python'dan:
+
+```python
+from vep_core.project import ProjectSession, parameter_set_hash
+from vep_core.params import DataSource
+from vep_core.modules import default_engine
+
+s = ProjectSession.open("~/projeler/fs07c")
+with s.change(reason="Frenle girişte arka önce bırakıyordu", author="Ahmet") as cs:
+    cs.set("targets.lltd_front", 52, "percent", source=DataSource.DESIGN_TARGET)
+p = s.resolve()
+rec = default_engine().run(p, project_id=s.project.id, project_revision=s.project.revision,
+                           parameter_set_hash=parameter_set_hash(p), asset_resolver=s.asset_path)
+rec.save(s.folder)
+```
+
+## Geliştirme
+
+```bash
+pytest                      # birim, sınır, boyut, yakınsama, regresyon, entegrasyon
+pytest --cov=vep_core       # kapsama
+ruff check src tests && ruff format --check src tests
+mypy                        # strict
+```
+
+## Dokümantasyon
+
+- [Mimari](docs/MIMARI.md)
+- [Veri modeli ve birimler](docs/VERI_MODELI.md)
+- [Hesap modülü standardı](docs/MODUL_STANDARDI.md)
+- [Doğrulama kaydı](docs/DOGRULAMA.md)
+- [Mimari kararlar](docs/KARARLAR.md)
+- [Bilinen sınırlamalar](docs/BILINEN_SINIRLAMALAR.md)
+- [Yol haritası](docs/YOL_HARITASI.md)

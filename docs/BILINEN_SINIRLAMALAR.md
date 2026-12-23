@@ -1,0 +1,28 @@
+# Bilinen sınırlamalar (Faz 1)
+
+## Kapsam
+- Katalogda yalnız pilot modüllerin parametreleri var (24). Gate VD'nin diğer 132 girdisi `imported_raw` altında
+  ham hâliyle duruyor; ilgili modüller taşındıkça kataloğa alınacak.
+- Gate VD'nin doğrusal lastik modeli taşınmadı. MF 6.1 dosyası olmayan bir Gate VD projesi içe aktarılabilir, ama denge
+  modülleri lastik dosyası atanana kadar çalışmaz (eksik girdi hatası verir, sessizce varsayılan kullanmaz).
+- Süspansiyon yay/ARB hesapları, direksiyon, sert noktalar ve kinematik, aero, fren, güç aktarma henüz taşınmadı.
+
+## Model
+- Kararlı durum; yaw/yalpa dinamiği, sönüm ve geçiş davranışı yok.
+- Aksın iki tekeri aynı slip açısında; Ackermann, toe ve roll steer ayrı modellenmiyor (`compliance_steer` doğrusal terim).
+- MF 6.1 saf kayma; birleşik kayma, dönüş kayması ve hız etkisi yok. Sol-sağ lastik ayna simetrik ortalama.
+- Gövde yalpası hedef yalpa gradyanıyla doğrusal; roll center göçü yok.
+- FS07C'de ön iç teker limitte ≈ 76 N yüke iniyor; bu, .tir dosyasının geçerlilik aralığının (100–1920 N) altında.
+  Modül bunu uyarı olarak raporluyor; sonuç bu bölgede güvenilirliğini yitirir.
+- Lastik verisi Safety Walk zemininde ölçülmüş; asfaltta μ daha düşüktür. Ölçekleme katsayıları (LMUY vb.) şu an 1.
+
+## Birim sistemi
+- Sıcaklık farkı (ΔK) için ayrı boyut yok; `TEMPERATURE` mutlak sıcaklıktır. Disk ısınması gibi farklar taşınırken
+  `TEMPERATURE_DIFFERENCE` eklenecek.
+- Gösterimdeki "g" standart g_n; Gate VD'den gelen değerler 9,81 ile çevrildiği için gösterimde son basamakta fark var
+  (K-007).
+
+## Altyapı
+- API yerel ve tek kullanıcılı; kimlik doğrulama yok. Projeler yalnız `VEP_WORKSPACE` altından açılır.
+- Eşzamanlı yazma koruması yok (aynı projeyi iki süreç aynı anda değiştirmemeli).
+- Önbellek bellek içi; süreç kapanınca sıfırlanır (kayıtlar diskte kalır).
