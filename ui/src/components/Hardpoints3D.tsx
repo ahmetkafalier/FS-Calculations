@@ -21,6 +21,8 @@ const C = {
   inboard: 0x8a94a6,
   outboard: 0x1f5fd6,
   steer: 0xd97706,
+  rocker: 0x7c3aed,
+  damper: 0xca8a04,
   pushrod: 0x16a34a,
   upright: 0x334155,
   wheel: 0x64748b,
@@ -40,7 +42,7 @@ const LINKS: [string, string, number][] = [
   ['tie_rod_inner', 'tie_rod_outer', C.steer],
   ['pushrod_inner', 'pushrod_outer', C.pushrod],
 ];
-const MOVING = ['lower_ball_joint', 'upper_ball_joint', 'tie_rod_outer', 'pushrod_outer'] as const;
+const MOVING = ['lower_ball_joint', 'upper_ball_joint', 'tie_rod_outer', 'pushrod_outer', 'pushrod_inner', 'damper_rocker'] as const;
 
 interface Props {
   data: Poses;
@@ -172,8 +174,12 @@ export default function Hardpoints3D({ data, poseIndex, showMirror, selected, on
     // yük ölçeği: seçili durumda iki akstaki en büyük |F|
     let fmax = 0;
     if (loadCase)
-      for (const ax of [data.front, data.rear])
-        for (const v of Object.values(ax.loads?.forces[loadCase] ?? {})) fmax = Math.max(fmax, Math.abs(v));
+      for (const ax of [data.front, data.rear]) {
+        const f = ax.loads?.forces[loadCase] ?? {};
+        for (const v of Object.values(f)) fmax = Math.max(fmax, Math.abs(v));
+        const fr = ax.rocker?.force_ratio;
+        if (fr !== undefined && f.pushrod !== undefined) fmax = Math.max(fmax, Math.abs(fr * f.pushrod));
+      }
     for (const [key, ax] of [
       ['front', data.front],
       ['rear', data.rear],
@@ -246,9 +252,10 @@ function drawCorner(
   const op = isMirror ? 0.35 : 1;
   const P = (name: string): number[] | null => {
     const moving = pose && (MOVING as readonly string[]).includes(name) ? (pose as unknown as Record<string, number[]>)[name] : null;
-    const p = moving ?? ax.points[name];
+    const p = moving ?? ax.points[name] ?? rk?.points[name];
     return p ? tr(p) : null;
   };
+  const rk = ax.rocker && !ax.rocker.error ? ax.rocker : null;
   if (forces) {
     // yük görünümü: eleman kuvvetine göre renk ve kalınlık (statik konum)
     for (const [m, f] of Object.entries(forces)) {
@@ -264,6 +271,40 @@ function drawCorner(
       const pa = P(a);
       const pb = P(b);
       if (pa && pb) g.add(tube(pa, pb, isMirror ? C.mirror : color, 0.007, op));
+    }
+  }
+  // rocker (K-021): pivot – pushrod iç ucu – yay-damper ucu plakası, eksen çizgisi, yay-damper
+  if (rk) {
+    const Cp = P('rocker_pivot');
+    const Ax = P('rocker_axis_point');
+    const Pi = P('pushrod_inner');
+    const Dr = P('damper_rocker');
+    const Dc = P('damper_chassis');
+    const rc = isMirror ? C.mirror : C.rocker;
+    if (Cp && Pi) g.add(tube(Cp, Pi, rc, 0.006, op));
+    if (Cp && Dr) g.add(tube(Cp, Dr, rc, 0.006, op));
+    if (Pi && Dr) g.add(tube(Pi, Dr, rc, 0.004, op));
+    if (Cp && Ax) {
+      const d = [Ax[0] - Cp[0], Ax[1] - Cp[1], Ax[2] - Cp[2]];
+      const n = Math.hypot(d[0], d[1], d[2]) || 1;
+      const e = d.map((x) => (0.03 * x) / n);
+      g.add(line([Cp[0] - e[0], Cp[1] - e[1], Cp[2] - e[2]], [Cp[0] + e[0], Cp[1] + e[1], Cp[2] + e[2]], rc, 0.8 * op));
+    }
+    if (Dr && Dc) {
+      const fd = forces && rk.force_ratio !== undefined && forces.pushrod !== undefined ? rk.force_ratio * forces.pushrod : null;
+      const color = isMirror ? C.mirror : fd === null ? C.damper : Math.abs(fd) < 1e-3 ? C.inboard : fd > 0 ? TENSION : COMPRESSION;
+      const r = fd === null ? 0.011 : 0.003 + 0.011 * Math.min(1, Math.abs(fd) / fmax);
+      g.add(tube(Dr, Dc, color, r, isMirror ? op : 0.9));
+    }
+    for (const [name, pid] of Object.entries(rk.param_ids)) {
+      const p = P(name);
+      if (!p) continue;
+      const key = `${axle}:${name}`;
+      const color = isMirror ? C.mirror : key === selected ? C.selected : C.rocker;
+      const pick: PickedPoint | null = isMirror ? null : { axle, name, paramId: pid, position: p };
+      const m = ball(p, color, key === selected ? 0.018 : 0.011, pick, op);
+      g.add(m);
+      if (pick) pickables.push(m);
     }
   }
   // upright: alt rotil – üst rotil – rot dış ucu üçgeni

@@ -2,6 +2,7 @@ from ..calc.engine import Engine
 from .aero_brakes import AeroPerformance, BrakeHydraulics, Braking, CornerEntry
 from .kinematics import LinkLoads, RearLinkLoads, RearSuspensionKinematics, SuspensionKinematics
 from .powertrain import Acceleration, Endurance, MassBudget, Powertrain, Restrictor
+from .rocker import RearRockerKinematics, RockerKinematics
 from .static import RollGeometry, StaticLoads, StaticStability
 from .steering import SteeringEffort, SteeringKinematics, SteeringTargets, WheelGeometry
 from .suspension import ChassisTorsion, RollStiffness
@@ -19,8 +20,10 @@ __all__ = [
     "MassBudget",
     "Powertrain",
     "RearLinkLoads",
+    "RearRockerKinematics",
     "RearSuspensionKinematics",
     "Restrictor",
+    "RockerKinematics",
     "RollGeometry",
     "RollStiffness",
     "StaticLoads",
@@ -38,7 +41,7 @@ __all__ = [
 
 
 def default_engine() -> Engine:
-    """Faz 1, 1b, 1c ve 3a modülleri."""
+    """Faz 1–3 modülleri (rocker: K-021)."""
     return Engine(
         [
             StaticLoads(),
@@ -60,6 +63,8 @@ def default_engine() -> Engine:
             RearSuspensionKinematics(),
             LinkLoads(),
             RearLinkLoads(),
+            RockerKinematics(),
+            RearRockerKinematics(),
             MassBudget(),
             Powertrain(),
             Restrictor(),

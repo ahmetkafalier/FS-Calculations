@@ -17,7 +17,7 @@ def client(fs07c: ProjectSession, monkeypatch: pytest.MonkeyPatch) -> TestClient
 def test_health_modules_catalog(client: TestClient) -> None:
     assert client.get("/health").json()["status"] == "ok"
     ids = [m["id"] for m in client.get("/modules").json()]
-    assert len(ids) == 24 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
+    assert len(ids) == 26 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
     assert any(d["id"] == "targets.lltd_front" for d in client.get("/catalog").json())
 
 
@@ -66,11 +66,13 @@ def test_analysis_is_saved_with_provenance(client: TestClient, fs07c: ProjectSes
     r = client.post("/projects/fs07c/analyses", json={})
     assert r.status_code == 200
     rec = r.json()
-    # Gate VD projesinde arka sert noktalar yok: yalnız arka kinematik modülü eksik girdiyle başarısız
+    # Gate VD projesinde arka sert noktalar ve rocker noktaları yok: yalnız onlara dayanan modüller başarısız
     assert rec["status"] == "failed"
-    assert [x["module_id"] for x in rec["runs"] if x["status"] == "failed"] == [
-        "rear_suspension_kinematics",
+    assert sorted(x["module_id"] for x in rec["runs"] if x["status"] == "failed") == [
         "rear_link_loads",
+        "rear_rocker_kinematics",
+        "rear_suspension_kinematics",
+        "rocker_kinematics",
     ]
     assert rec["project_revision"] == 1 and len(rec["parameter_set_hash"]) == 64
     bal = next(x for x in rec["runs"] if x["module_id"] == "steady_state_balance")
@@ -80,7 +82,8 @@ def test_analysis_is_saved_with_provenance(client: TestClient, fs07c: ProjectSes
     assert all(
         r["status"] in ("success", "warning")
         for r in rec["runs"]
-        if r["module_id"] not in ("rear_suspension_kinematics", "rear_link_loads")
+        if r["module_id"]
+        not in ("rear_suspension_kinematics", "rear_link_loads", "rocker_kinematics", "rear_rocker_kinematics")
     )
     assert math.isfinite(bal["outputs"]["steady_state_balance.critical_speed"])
     assert list((fs07c.folder / "runs").glob("*.json"))
@@ -126,7 +129,7 @@ def test_ui_view_endpoints(client: TestClient) -> None:
     assert client.get("/view/summary", params={"project": "../.."}).status_code == 400
     ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
     mods = ev["analysis"]["modules"]
-    assert mods[0]["module_id"] == "static_loads" and len(mods) == 24
+    assert mods[0]["module_id"] == "static_loads" and len(mods) == 26
     k = next(o for m in mods for o in m["outputs"] if o["id"] == "steady_state_balance.understeer_gradient")
     assert k["unit_label"] == "°/g" and k["display_value"] == pytest.approx(-0.0634, abs=5e-4)
     r = next(x for x in ev["requirements"]["results"] if x["id"] == "vd.steering_wheel_angle_target")
@@ -236,8 +239,16 @@ def test_placeholders_mark_results_provisional(client: TestClient, fs07c: Projec
     rows = {r["id"]: r for r in client.get("/view/parameters", params={"project": "fs07c"}).json()}
     assert rows["hardpoints.rear_toe_link_inner"]["source"] == "placeholder"
     ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
+    assert ev["requirements"]["counts"]["not_evaluated"] == 2  # rocker noktaları henüz yok (K-021)
+    added_r, _ = fill_placeholders(fs07c, "fs07c_rockers", "test", unlock=True)
+    assert len(added_r) == 8
+    ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
     assert ev["requirements"]["counts"]["not_evaluated"] == 0
     res = {r["id"]: r for r in ev["requirements"]["results"]}
+    # yer tutucu rocker girilen MR'ye göre çözüldü: tutarlılık geçer ama geçici
+    assert res["hardpoints.motion_ratio_front"]["status"] == "pass"
+    assert len(res["hardpoints.motion_ratio_front"]["provisional"]) == 4
+    assert len(res["hardpoints.motion_ratio_rear"]["provisional"]) == 14  # arka köşe 10 + rocker 4
     assert len(res["vd.rear_bump_steer"]["provisional"]) == 10
     assert res["vd.rear_bump_steer"]["status"] == "pass"
     assert res["vd.bump_steer"]["provisional"] == []  # ön köşe yer tutucuya dayanmıyor
@@ -272,7 +283,7 @@ def test_project_management_from_ui(client: TestClient, fs07c: ProjectSession) -
     assert client.post("/projects", json={"name": "FS08 Ön çalışma"}).json()["path"] == "fs08_on_calisma_2"
     assert client.post("/projects", json={"name": ""}).status_code == 422
     rows = client.get("/view/parameters", params={"project": "fs08_on_calisma"}).json()
-    assert len(rows) == 159 and all(x["missing"] for x in rows)
+    assert len(rows) == 167 and all(x["missing"] for x in rows)
     mass = next(x for x in rows if x["id"] == "vehicle.mass_total")
     assert "static_loads" in mass["used_by"] and mass["unit_label"] == "kg" and mass["display_value"] is None
     ev = client.post("/view/evaluate", json={"project": "fs08_on_calisma", "save": False}).json()
@@ -329,7 +340,7 @@ def test_gate_endpoints(client: TestClient) -> None:
     g = client.get("/view/gates", params={"project": "fs07c"}).json()
     assert len(g["gates"]) == 18 and len(g["locked"]) == 18 and g["departments"][0]["name"] == "Araç dinamiği"
     v9 = next(x for x in g["gates"] if x["id"] == "V9")
-    assert v9["stale"] and len(v9["params"]) == 20
+    assert v9["stale"] and len(v9["params"]) == 28
     r = client.post("/view/gates/unlock", json={"project": "fs07c", "gate": "V8", "author": "t", "reason": "kol boyu"})
     assert r.status_code == 200 and r.json()["opened"] == ["V8", "V9"]
     assert (

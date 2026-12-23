@@ -2,7 +2,7 @@
 
 Formula Student araçları için modüler araç mühendisliği platformu. İlk doğrulama aracı: **FS07C**.
 
-**Durum: Faz 1, 1b, 1d, 2a, 2b, 3a ve 3c tamam (gate akışı ve kilitler dahil): 23 hesap modülü (ön ve arka köşe kinematiği dahil), 86 gereksinim, 159 parametre, senaryo karşılaştırmalı ve öneri motorlu web arayüzü (`vep serve`). FS07C arka sert noktaları şimdilik yer tutucu (K-016).**
+**Durum: Faz 1, 1b, 1d, 2a, 2b, 3a, 3c ve 3d'nin büyük kısmı tamam (gate akışı ve kilitler dahil): 26 hesap modülü (ön ve arka köşe kinematiği, bağlantı yükleri ve rocker dahil), 88 gereksinim, 167 parametre, 3B sert nokta görünümlü, senaryo karşılaştırmalı ve öneri motorlu web arayüzü (`vep serve`). FS07C arka sert noktaları ve rocker'lar şimdilik yer tutucu (K-016, K-021).**
 Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 
 ## Faz 1'de olanlar
@@ -19,7 +19,7 @@ Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 | Faz 1b: yay/ARB/sönüm, şasi burulması, aero, frenleme, fren hidroliği, frenle giriş | `vep_core.modules` | Gate VD regresyonu; bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
 | Gereksinim sistemi: Gate VD tasarım kontrolleri, dayanak türleri (FS kuralı, hedef, kaynak, başlangıç kuralı) | `vep_core.requirements`, `vep check` | [GEREKSINIMLER.md](docs/GEREKSINIMLER.md) |
 | Faz 1c: direksiyon hedefleri, mekanizma, teker geometrisi, direksiyon kuvveti; kütle bütçesi; güç aktarma, restriktör, hızlanma, dayanıklılık | `vep_core.modules` | Gate VD regresyonu; bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
-| Faz 3: sert noktalar, ön ve arka kinematik, ön ve arka bağlantı yükleri, 3B sert nokta görünümü | `vep_core.modules.kinematics`, arayüz | ön köşe Gate VD regresyonu; arka köşe tutarlılık testi (K-019) |
+| Faz 3: sert noktalar, ön ve arka kinematik, ön ve arka bağlantı yükleri, rocker ve hareket oranı, 3B sert nokta görünümü | `vep_core.modules.kinematics`, arayüz | ön köşe Gate VD regresyonu; arka köşe tutarlılık testi (K-019) |
 | HTTP API | `vep_api` | çalışıyor, testli |
 | Komut satırı (`vep`) | `vep_core.cli` | çalışıyor, testli |
 

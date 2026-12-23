@@ -1336,6 +1336,85 @@ CATALOG = Catalog(
             display_unit="mm",
             limits=Limits(min=-3.0, max=2.0),
         ),
+        # --- Rocker ve yay-damper (K-021)
+        ParameterDefinition(
+            id="hardpoints.front_rocker_pivot",
+            name="Ön rocker pivotu (dönme ekseni üzerinde)",
+            description="Sol ön köşe. x ileri, y sola, z yukarı; orijin ön aks merkezinin zemindeki izdüşümü. "
+            + "Rocker'ın şasiye bağlandığı dönme ekseni üzerindeki nokta (yatak merkezi).",
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-2.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.front_rocker_axis_point",
+            name="Ön rocker ekseni ikinci nokta",
+            description="Sol ön köşe. x ileri, y sola, z yukarı; orijin ön aks merkezinin zemindeki izdüşümü. "
+            + "Rocker ekseni üzerinde pivottan farklı ikinci nokta; eksenin yönünü verir (uzaklık önemsiz).",
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-2.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.front_damper_rocker",
+            name="Ön yay-damper rocker ucu",
+            description="Sol ön köşe. x ileri, y sola, z yukarı; orijin ön aks merkezinin zemindeki izdüşümü. "
+            + "Yay-damper biriminin rocker'a bağlandığı mafsal.",
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-2.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.front_damper_chassis",
+            name="Ön yay-damper şasi ucu",
+            description="Sol ön köşe. x ileri, y sola, z yukarı; orijin ön aks merkezinin zemindeki izdüşümü. "
+            + "Yay-damper biriminin şasiye bağlandığı mafsal.",
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-2.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_rocker_pivot",
+            name="Arka rocker pivotu (dönme ekseni üzerinde)",
+            description=_REAR_HP + " " + "Rocker'ın şasiye bağlandığı dönme ekseni üzerindeki nokta (yatak merkezi).",
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_rocker_axis_point",
+            name="Arka rocker ekseni ikinci nokta",
+            description=_REAR_HP
+            + " "
+            + "Rocker ekseni üzerinde pivottan farklı ikinci nokta; eksenin yönünü verir (uzaklık önemsiz).",
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_damper_rocker",
+            name="Arka yay-damper rocker ucu",
+            description=_REAR_HP + " " + "Yay-damper biriminin rocker'a bağlandığı mafsal.",
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_damper_chassis",
+            name="Arka yay-damper şasi ucu",
+            description=_REAR_HP + " " + "Yay-damper biriminin şasiye bağlandığı mafsal.",
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
         # --- Lastik
         ParameterDefinition(
             id="tire.model_file",

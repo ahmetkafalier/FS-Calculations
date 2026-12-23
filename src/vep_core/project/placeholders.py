@@ -8,6 +8,7 @@ bir değerin üzerine yazılmaz: yer tutucu yalnız eksik parametreyi doldurur.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -33,18 +34,30 @@ def load_placeholders(name_or_path: str | Path) -> dict[str, Any]:
 
 
 def fill_placeholders(
-    s: ProjectSession, name_or_path: str | Path, author: str, *, unlock: bool = False
+    s: ProjectSession,
+    name_or_path: str | Path | Sequence[str | Path],
+    author: str,
+    *,
+    unlock: bool = False,
 ) -> tuple[list[str], list[str]]:
     """Eksik parametreleri temel sette yer tutucuyla doldurur; (eklenenler, zaten olanlar) döndürür.
 
+    Birden çok set verilirse hepsi tek revizyonda doldurulur; aynı parametre iki sette varsa ilki geçerli.
     Parametrenin gate'i kilitliyse ``LockedGateError``; ``unlock`` ile kilit (ve bağlıları) açılarak doldurulur.
     """
-    data = load_placeholders(name_or_path)
+    names = [name_or_path] if isinstance(name_or_path, (str, Path)) else list(name_or_path)
+    sets = [load_placeholders(n) for n in names]
     have = s.resolve()
-    added = [pid for pid in data["values"] if pid not in have]
-    kept = [pid for pid in data["values"] if pid in have]
+    entries: dict[str, tuple[Any, str | None, str]] = {}
+    for d in sets:
+        for pid, v in d["values"].items():
+            entries.setdefault(pid, (v, d.get("unit"), d["note"]))
+    added = [pid for pid in entries if pid not in have]
+    kept = [pid for pid in entries if pid in have]
     if added:
-        with s.change(reason=f"Yer tutucu: {data['name']}", author=author, unlock=unlock) as cs:
+        title = " + ".join(d["name"] for d in sets)
+        with s.change(reason=f"Yer tutucu: {title}", author=author, unlock=unlock) as cs:
             for pid in added:
-                cs.set(pid, data["values"][pid], data.get("unit"), source=DataSource.PLACEHOLDER, note=data["note"])
+                v, unit, note = entries[pid]
+                cs.set(pid, v, unit, source=DataSource.PLACEHOLDER, note=note)
     return added, kept

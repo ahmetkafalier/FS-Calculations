@@ -242,3 +242,23 @@ gösterimde 1,5005 g görünür.
    değer değişmez; x/y/z'si boş bırakılan satırlar atlanır.
 5. `GET /projects/{proje}/export` proje klasörünün tamamını zip olarak verir (yedek; nokta ile başlayan dosyalar ve
    bağlantılar hariç). Geri yükleme: zip'i çalışma alanına açmak.
+
+## K-021 · Rocker ve hareket oranı sert noktalardan (2026-12-23)
+1. Her köşeye dört yeni sert nokta: rocker pivotu, rocker ekseni üzerinde ikinci nokta, yay-damper rocker ucu,
+   yay-damper şasi ucu. Hepsi V9'a bağlı. Rocker ekseni iki noktayla verilir (CAD'den okunması kolay; açı girişi yok).
+2. Pushrod iç ucu artık rocker'la döner; boyu sabit. Köşe kinematiği değişmedi (pushrod köşeyi kısıtlamaz, yay esnektir).
+   Her z için rocker açısı |R(φ)·P_iç − P_dış(z)| = L_p denkleminden Newton ile çözülür.
+3. Hareket oranı katalogdaki tanımla aynı: yay hareketi / tekerlek hareketi, MR = −dL_d/dz (merkezi fark, h = 0,5 mm).
+   Basmada pozitif; negatif çıkarsa yay basmada uzuyor demektir ve tutarlılık gereksinimi kalır.
+4. Yeni modüller `rocker_kinematics` ve `rear_rocker_kinematics` 1.0.0: statik ve ±25 mm'de MR, progresyon
+   (MR(+25) − MR(−25)) / MR(0), yay-damper boyu ve +25 mm'deki kısalması, rocker dönüşü, kollar ve statik
+   yay-damper/pushrod kuvvet oranı (rocker'ın eksen etrafında moment dengesi).
+5. Yeni gereksinimler (V9, VEP başlangıç kuralı): geometrik MR ile V5'te girilen MR farkı ≤ 0,02 uyarı, ≤ 0,05 kalır.
+   Gerekçe: teker sertliği MR² ile ölçeklenir; 0,72'de 0,02 ≈ %6 teker sertliği. V5'teki yay ve ARB hesapları hâlâ
+   girilen MR'yi kullanır; geometriden hesaplananı otomatik kullanmaz (girdi değişmez, uyarı verir).
+6. 3B görünümde rocker mor, yay-damper sarı; yük görünümünde yay-damper kuvveti = pushrod kuvveti × kuvvet oranı.
+   Eğrilerde MR(z) grafiği.
+7. FS07C yer tutucu seti `fs07c_rockers`: eksen boyuna (x), pivot pushrod iç ucundan pushrod'a dik 60 mm içeride,
+   yay-damper 200 mm yatay; yay-damper kolu girilen MR'yi (0,72 / 0,76) verecek şekilde çözüldü. Bu yüzden MR
+   gereksinimlerinin geçmesi doğrulama değildir.
+8. `vep fill-placeholders` set adı verilmezse paketteki tüm setleri tek revizyonda doldurur.

@@ -10,7 +10,9 @@
 - Kinematik sol ön (çift salıncak, pushrod, ön rot) ve sol arka köşe (çift salıncak, pushrod, toe link). Arka
   bağlantı yükleri ve 3B görünüm var (K-019). Direksiyonla birlikte bump, sağ-sol asimetrisi ve STEP içe aktarma
   henüz yok.
-- 3B görünümde teker şematik (yüklü yarıçapta halka); rocker, yay-damper, ARB ve şasi çizilmez. Yalpa konumu
+- 3B görünümde teker şematik (yüklü yarıçapta halka); ARB ve şasi çizilmez.
+- Rocker modeli (K-021) ARB bağlantısını, rocker yatağı boşluğunu ve yay-damper uçlarındaki mafsal esnemesini içermez.
+  Geometrik MR, V5'teki yay/ARB hesaplarına otomatik girmez; yalnız girilen MR ile karşılaştırılır. Yalpa konumu
   gösterilmez, yalnız tekerlek yolu.
 - **FS07C arka sert noktaları yer tutucu** (K-016): CAD'den ölçülene kadar arka köşeye dayanan altı gereksinim ve
   arka eğriler geçicidir; arka tutarlılık kontrolleri yer tutucu o hedeflere göre çözüldüğü için zaten geçer.

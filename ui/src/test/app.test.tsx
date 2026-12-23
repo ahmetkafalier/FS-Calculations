@@ -48,25 +48,27 @@ describe('önizleme modu', () => {
 
   it('yer tutucuları ve geçici sonuçları açıkça gösterir', async () => {
     mount(snapshotBackend({ fs_engineering: SNAP }));
-    expect(await screen.findByText(/10 parametre yer tutucu; 6 gereksinim sonucu geçici/)).toBeInTheDocument();
-    expect(screen.getByTitle(/V9 · Sert noktalar/)).toHaveTextContent('6 geçici');
+    expect(await screen.findByText(/18 parametre yer tutucu; 8 gereksinim sonucu geçici/)).toBeInTheDocument();
+    expect(screen.getByTitle(/V9 · Sert noktalar/)).toHaveTextContent('8 geçici');
     act(() => {
       window.location.hash = '#/requirements?gate=V9';
     });
     await screen.findByText(/Arka bump steer/);
-    expect(screen.getAllByText('Geçici').length).toBe(6);
+    expect(screen.getAllByText('Geçici').length).toBe(8); // 6 arka köşe + 2 hareket oranı (K-021)
   });
 
   it('V9 sayfasında 3B kartı: tekerlek yolu kaydırıcısı ve toe/kamber satırları (WebGL gerekmez)', async () => {
     window.location.hash = '#/gates?gate=V9';
     mount(snapshotBackend({ fs_engineering: SNAP }));
     await screen.findByText('3B görünüm: sert noktalar');
-    expect(screen.getByText(/Geçici: arka yer tutucu/)).toBeInTheDocument();
+    expect(screen.getByText(/Geçici: ön, arka yer tutucu/)).toBeInTheDocument();
     const slider = screen.getByLabelText('Tekerlek yolu') as HTMLInputElement;
     expect(screen.getByText('0 mm')).toBeInTheDocument();
     fireEvent.change(slider, { target: { value: String(SNAP.poses!.z_mm.length - 1) } });
     expect(screen.getByText('+30 mm')).toBeInTheDocument();
-    expect(screen.getByText(/Ön köşe/).parentElement).toHaveTextContent(/kamber -3,04°/);
+    expect(screen.getAllByText('Ön köşe').find((el) => el.tagName === 'SPAN')!.parentElement).toHaveTextContent(
+      /kamber -3,04°/,
+    );
   });
 
   it('parametreler salt okunur', async () => {

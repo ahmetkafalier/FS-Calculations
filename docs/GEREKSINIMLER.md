@@ -63,7 +63,7 @@ HTTP: `GET /requirements` kataloğu, `POST /projects/{p}/requirements` raporu ve
 3. Dayanağı ve kaynağı doldur; FS kuralında kural maddesi zorunlu (katalog bütünlük testi).
 4. Gate VD karşılığı varsa `gatevd` başlığını yaz; regresyon testi durumu karşılaştırır.
 
-## Katalog (86 gereksinim)
+## Katalog (88 gereksinim)
 
 (VEP): Gate VD'de karşılığı yok, VEP ekledi (K-016/7).
 
@@ -125,6 +125,8 @@ HTTP: `GET /requirements` kataloğu, `POST /projects/{p}/requirements` raporu ve
 | V9 | `vd.understeer_band_with_both_roll_steer` (VEP) | Understeer gradyanı (ön ve arka roll steer dahil) hedef bandında | Tasarım hedefi | ≥ `targets.understeer_gradient_min` (kalır); ≤ `targets.understeer_gradient_max` (kalır) |
 | V9 | `vd.rear_ball_joints_in_rim` (VEP) | Arka rotiller jant içinde (10 mm gövde payıyla) | Başlangıç kuralı | ≤ `wheel.rim_inner_radius` − 10 mm (kalır) |
 | V9 | `vd.rear_pushrod_angle` (VEP) | Arka pushrod yatayla ≥ 20° | Başlangıç kuralı | ≥ 20 ° (uyarı) |
+| V9 | `hardpoints.motion_ratio_front` (VEP) | Rocker geometrisinden ön hareket oranı ↔ V5 girdisi | Tutarlılık | ≤ 0,02 (uyarı), ≤ 0,05 (kalır) |
+| V9 | `hardpoints.motion_ratio_rear` (VEP) | Rocker geometrisinden arka hareket oranı ↔ V5 girdisi | Tutarlılık | ≤ 0,02 (uyarı), ≤ 0,05 (kalır) |
 | S1 | `mass.total_vs_budget` | Entegre kütle ≤ VD kütle bütçesi | Tasarım hedefi | ≤ `vehicle.mass_total` + 0,5 kg (kalır) |
 | S1 | `mass.front_fraction` | Entegre ağırlık dağılımı VD hedefinin ±1 puanında | Tasarım hedefi | ≤ 1 % (kalır) |
 | S1 | `mass.cg_height` | Entegre CG yüksekliği ≤ VD hedefi + 5 mm | Tasarım hedefi | ≤ `vehicle.cg_height` + 5 mm (kalır) |
