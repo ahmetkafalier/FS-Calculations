@@ -41,6 +41,8 @@ from .kinematics import (
     _rot,
     _sub,
     _unit,
+    mount_diagnostics,
+    mount_port,
 )
 
 __all__ = ["ROCKER_POINTS", "RearRockerKinematics", "RockerKinematics", "rocker_from", "rocker_poses"]
@@ -85,7 +87,7 @@ class Rocker:
         p = k.pose(t, 0.0) if t is not None else None
         if p is None:
             return None
-        return k._from(k._frame(p.L, p.U, p.T), p.L, k.qP)
+        return k.pushrod_outer(p)
 
     def phi(self, z: float) -> float | None:
         """Rocker açısı (rad, ê etrafında sağ el); çözülemezse None."""
@@ -223,8 +225,8 @@ _EQUATIONS = (
 _ASSUMPTIONS = (
     Assumption(id="rigid", text="Rocker, pushrod ve mafsallar rijit; rocker yatağında boşluk yok."),
     Assumption(
-        id="pushrod_on_upright",
-        text="Pushrod dış ucu upright'a bağlı (köşe çözücüsü ve bağlantı yükleriyle aynı varsayım).",
+        id="pushrod_mount",
+        text="Pushrod dış ucu seçilen parçayla (upright, alt ya da üst salıncak) hareket eder; girilmezse upright (K-022).",
     ),
     Assumption(id="no_arb", text="Viraj denge çubuğu bağlantısı rocker hareketine katılmıyor."),
     Assumption(id="quasi_static", text="Kuvvet oranı statik konumda; atalet ve damper hızı yok."),
@@ -236,14 +238,14 @@ class RockerKinematics(CalculationModule):
 
     spec = ModuleSpec(
         id="rocker_kinematics",
-        version="1.0.0",
+        version="1.1.0",
         title="Ön rocker: sert noktalardan hareket oranı",
         description=(
             "Ön köşe çözücüsünden pushrod dış ucunun yolu, sabit pushrod boyu ve rocker ekseniyle rocker açısı; "
             "yay-damper boyu, ±25 mm'de hareket oranı ve progresyon, statik yay-damper/pushrod kuvvet oranı."
         ),
         method="Her z için rocker açısında Newton (|kısıt| < 1e-9 m); MR merkezi farkla, h = 0,5 mm.",
-        inputs=(*CORNER_INPUTS, *_rocker_ports("front")),
+        inputs=(*CORNER_INPUTS, mount_port("front"), *_rocker_ports("front")),
         outputs=tuple(PortSpec(id=f"rocker_kinematics.{k}", dimension=d, description=t) for k, d, t in _OUT),
         equations=_EQUATIONS,
         assumptions=_ASSUMPTIONS,
@@ -257,6 +259,7 @@ class RockerKinematics(CalculationModule):
         return ComputeResult(
             outputs={f"{self.spec.id}.{k}": g[k] for k, _, _ in _OUT},
             solver={"rocker": "Newton, |kısıt| < 1e-9 m", "motion_ratio": "merkezi fark, h = 0,5 mm"},
+            diagnostics=mount_diagnostics(inputs, self._AXLE),
         )
 
 
@@ -265,11 +268,11 @@ class RearRockerKinematics(RockerKinematics):
 
     spec = ModuleSpec(
         id="rear_rocker_kinematics",
-        version="1.0.0",
+        version="1.1.0",
         title="Arka rocker: sert noktalardan hareket oranı",
         description=RockerKinematics.spec.description.replace("Ön köşe", "Arka köşe"),
         method=RockerKinematics.spec.method,
-        inputs=(*REAR_CORNER_INPUTS, *_rocker_ports("rear")),
+        inputs=(*REAR_CORNER_INPUTS, mount_port("rear"), *_rocker_ports("rear")),
         outputs=tuple(PortSpec(id=f"rear_rocker_kinematics.{k}", dimension=d, description=t) for k, d, t in _OUT),
         equations=_EQUATIONS,
         assumptions=_ASSUMPTIONS,

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
-import { nf } from '../lib/format';
+import { fmtValue, nf } from '../lib/format';
 import { hardpointCsv } from '../lib/hardpointTable';
 import { go } from '../lib/router';
 import { useStore } from '../lib/store';
@@ -43,11 +43,16 @@ const deg = (r: number) => {
   return nf(Math.abs(d) < 1e-6 ? 0 : d, 3);
 };
 
-/** Bekleyen sert nokta değişiklikleri → SI (m). Yalnız mm ya da m birimindeki vektörler önizlenir. */
-function overridesFrom(pending: ReturnType<typeof useStore>['pending']): Record<string, number[]> {
-  const out: Record<string, number[]> = {};
+/** Bekleyen sert nokta değişiklikleri → SI (m). Vektörler mm ya da m ise, seçenekler (pushrod bağlantısı) olduğu gibi. */
+function overridesFrom(pending: ReturnType<typeof useStore>['pending']): Record<string, number[] | string> {
+  const out: Record<string, number[] | string> = {};
   for (const c of pending) {
-    if (!c.id.startsWith('hardpoints.') || c.remove || !Array.isArray(c.value)) continue;
+    if (!c.id.startsWith('hardpoints.') || c.remove) continue;
+    if (typeof c.value === 'string') {
+      out[c.id] = c.value;
+      continue;
+    }
+    if (!Array.isArray(c.value)) continue;
     const k = c.unit === 'mm' ? 1e-3 : c.unit === 'm' ? 1 : null;
     if (k !== null) out[c.id] = c.value.map((x) => x * k);
   }
@@ -213,6 +218,13 @@ export default function HardpointsCard({ onParameters = false }: { onParameters?
                   <>
                     toe {deg(p.toe)}°, kamber {deg(p.camber)}° (+ toe-out, + üst dışa)
                     {p.motion_ratio != null && <>, MR {nf(p.motion_ratio, 3)}</>}
+                    {data[a].pushrod_mount && (
+                      <span className={data[a].pushrod_mount_assumed ? 'text-warn' : undefined}>
+                        {' '}
+                        · pushrod: {fmtValue(data[a].pushrod_mount)}
+                        {data[a].pushrod_mount_assumed && ' (girilmedi, varsayıldı)'}
+                      </span>
+                    )}
                     {data[a].rocker?.error && <span className="text-fg-3"> · rocker: {data[a].rocker!.error}</span>}
                   </>
                 ) : (

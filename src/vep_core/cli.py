@@ -87,6 +87,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     fp.add_argument("--author", required=True)
     fp.add_argument("--unlock", action="store_true", help="parametrenin gate'i kilitliyse kilidi açarak doldur")
+    setp = sub.add_parser("set", help="Temel sette bir parametreyi değiştir (yeni revizyon; sebep zorunlu)")
+    setp.add_argument("folder", type=Path)
+    setp.add_argument("param_id")
+    setp.add_argument("value", nargs="+", help="sayı, üç sayı (vektör) ya da seçenek adı")
+    setp.add_argument("--unit", default=None, help="girilen değerin birimi (ör. mm); verilmezse SI")
+    setp.add_argument(
+        "--source", required=True, choices=["measured", "calculated", "estimated", "design_target", "imported"]
+    )
+    setp.add_argument("--reason", required=True)
+    setp.add_argument("--author", required=True)
+    setp.add_argument("--note", default="")
+    setp.add_argument("--unlock", action="store_true", help="parametrenin gate'i kilitliyse kilidi açarak değiştir")
     gt = sub.add_parser("gates", help="Gate durumları: kilitli, kullanılabilir, kilitlenebilir (K-017)")
     gt.add_argument("folder", type=Path)
     gt.add_argument("--scenario", default="base")
@@ -157,6 +169,41 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(added)} parametre yer tutucuyla dolduruldu, {len(kept)} parametre zaten vardı (dokunulmadı).")
         for pid in added:
             print("  +", pid)
+        return 0
+    if args.cmd == "set":
+        from .params import CATALOG as CAT
+        from .params import DataSource
+        from .params import ValueKind as VK
+        from .project.store import ProjectError
+
+        try:
+            d = CAT.get(args.param_id)
+        except KeyError:
+            print(f"HATA: bilinmeyen parametre {args.param_id}")
+            return 2
+        raw = [v.replace(",", ".") for v in args.value]
+        val: float | list[float] | str
+        try:
+            if d.kind == VK.CHOICE:
+                val = args.value[0]
+            elif d.kind == VK.VECTOR3:
+                val = [float(x) for x in raw]
+            else:
+                val = float(raw[0])
+        except ValueError:
+            print(f"HATA: {args.param_id} için geçersiz değer: {' '.join(args.value)}")
+            return 2
+        try:
+            with s.change(reason=args.reason, author=args.author, unlock=args.unlock) as cs:
+                cs.set(args.param_id, val, args.unit, source=DataSource(args.source), note=args.note)
+        except LockedGateError as e:
+            print(f"HATA: {e}\nKilidi açarak değiştirmek için --unlock ekle.")
+            return 2
+        except (ValueError, ProjectError) as e:
+            print(f"HATA: {e}")
+            return 2
+        unit = f" {args.unit}" if args.unit else ""
+        print(f"{args.param_id} = {' '.join(args.value)}{unit} (revizyon {s.project.revision})")
         return 0
     if args.cmd in ("gates", "lock", "unlock"):
         from .gateflow import GateError, gate_rows, lock_gate, unlock_gate

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import HardpointsCard from '../components/HardpointsCard';
 import SweepDialog from '../components/SweepDialog';
 import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
-import { fmtValue, nf, SOURCE, VALIDATION } from '../lib/format';
+import { CHOICE_LABEL, SOURCE, VALIDATION, fmtValue, nf } from '../lib/format';
 import { go, type Route } from '../lib/router';
 import { storage, useStore } from '../lib/store';
 import type { Derived, ParamRow, Source } from '../lib/types';
@@ -238,7 +238,7 @@ export default function Parameters({ route }: { route: Route }) {
                             <ChartNoAxesColumn className="size-3.5" />
                           </Button>
                         )}
-                        {(p.kind === 'scalar' || p.kind === 'vector3') && (
+                        {(p.kind === 'scalar' || p.kind === 'vector3' || p.kind === 'choice') && (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -298,6 +298,80 @@ function GroupBtn({
 }
 
 export function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
+  if (p.kind === 'choice') return <ChoiceDialog p={p} onClose={onClose} />;
+  return <NumberDialog p={p} onClose={onClose} />;
+}
+
+/** Seçenekli parametre (ör. pushrod bağlantısı, K-022): değer listeden seçilir. */
+function ChoiceDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
+  const st = useStore();
+  const cur = typeof p.si_value === 'string' ? p.si_value : null;
+  const staged = st.pending.find((c) => c.id === p.id);
+  const [val, setVal] = useState<string>(typeof staged?.value === 'string' ? staged.value : (cur ?? ''));
+  const [source, setSource] = useState<Source>(staged?.source ?? (p.source && p.source !== 'imported' ? p.source : 'design_target'));
+  const [note, setNote] = useState(staged?.note ?? '');
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={p.name}
+      description={p.description || undefined}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            İptal
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!val || val === cur}
+            onClick={() => {
+              st.stage({ id: p.id, name: p.name, value: val, unit: '', unit_label: '', source, note, previous: cur });
+              onClose();
+            }}
+          >
+            Bekleyenlere ekle
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Mono>{p.id}</Mono>
+        {p.gate_locked && (
+          <div className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
+            {p.gate} kilitli. Bu değer bekleyenlere eklenebilir; kaydederken kilit açma onayı istenir.
+          </div>
+        )}
+        <Field label="Değer">
+          <Select value={val} onChange={(e) => setVal(e.target.value)} className="w-full" aria-label="Değer">
+            <option value="" disabled>
+              Seç…
+            </option>
+            {(p.choices ?? []).map((c) => (
+              <option key={c} value={c}>
+                {CHOICE_LABEL[c] ?? c}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <div className="text-xs text-fg-3">{cur ? `Şu an: ${fmtValue(cur)}.` : 'Henüz girilmedi.'}</div>
+        <Field label="Veri kaynağı">
+          <Select value={source} onChange={(e) => setSource(e.target.value as Source)} className="w-full">
+            {Object.entries(SOURCE).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Kaynak notu">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ör. CAD montajı, 2026-12-23" />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}
+
+function NumberDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
   const st = useStore();
   const isVec = p.kind === 'vector3';
   const cur: number[] = Array.isArray(p.display_value)
@@ -306,7 +380,7 @@ export function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void })
       ? [p.display_value]
       : [];
   const staged = st.pending.find((c) => c.id === p.id);
-  const start = staged ? ([] as number[]).concat(staged.value) : cur;
+  const start = staged && typeof staged.value !== 'string' ? ([] as number[]).concat(staged.value) : cur;
   const nIn = isVec ? 3 : 1;
   // Girilmemiş parametrede kutular boş başlar (start boş dizi).
   const [vals, setVals] = useState<string[]>(

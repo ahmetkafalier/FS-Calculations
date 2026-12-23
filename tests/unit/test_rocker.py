@@ -18,6 +18,8 @@ def _inputs(fs07c: ProjectSession) -> dict[str, object]:
     i: dict[str, object] = {k: (list(v.value) if isinstance(v.value, tuple) else v.value) for k, v in P.items()}
     i.update(REAR)
     i.update(ROCK)
+    # FS07C: pushrod dış ucu alt salıncakta (K-022); yer tutucu rocker buna göre çözüldü
+    i["hardpoints.front_pushrod_mount"] = i["hardpoints.rear_pushrod_mount"] = "lower_arm"
     return i
 
 

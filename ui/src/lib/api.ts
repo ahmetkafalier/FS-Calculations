@@ -47,7 +47,7 @@ export interface Backend {
   ): Promise<number | null>;
   gates(scenario: string): Promise<GatesView>;
   /** 3B görünüm verisi; ``overrides`` (SI) bekleyen değişiklikleri kaydetmeden önizler. */
-  poses(scenario: string, overrides: Record<string, number | number[]>): Promise<Poses>;
+  poses(scenario: string, overrides: Record<string, number | number[] | string>): Promise<Poses>;
   lockGate(
     scenario: string,
     gate: string,

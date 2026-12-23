@@ -23,7 +23,7 @@ def test_rules_match_gatevd() -> None:
 def test_every_design_parameter_has_a_gate() -> None:
     free = [d.id for d in CATALOG if gate_of(d.id) is None]
     assert all(p.startswith(("environment.", "tests.")) for p in free), free
-    assert len(gate_params("V9")) == 28 and gate_of("tire.model_file") == "V2"
+    assert len(gate_params("V9")) == 30 and gate_of("tire.model_file") == "V2"
     assert gate_of("targets.lltd_front") == "V3"
 
 

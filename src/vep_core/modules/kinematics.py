@@ -17,10 +17,12 @@ from ..calc.spec import (
     CalculationModule,
     ComputeContext,
     ComputeResult,
+    Diagnostic,
     Equation,
     ModuleSpec,
     PortSpec,
     Reference,
+    Severity,
 )
 from ..params import ValidationStatus, ValueKind
 from ..units import Dimension as D
@@ -146,17 +148,34 @@ class _Pose:
     T: Vec
     W: Vec
     S: Vec
+    th: float = 0.0  # alt salıncak dönüşü (uL ekseninde)
+    ph: float = 0.0  # üst salıncak dönüşü (uU ekseninde)
+
+
+MOUNTS = ("upright", "lower_arm", "upper_arm")
 
 
 class _Corner:
     """Gate VD suspension3d ile aynı çözüm: alt salıncak açısı θ ve kremayer kayması s → upright konumu."""
 
-    def __init__(self, hp: Mapping[str, Vec], camber: float, track: float, rl: float, x0: float = 0.0) -> None:
+    def __init__(
+        self,
+        hp: Mapping[str, Vec],
+        camber: float,
+        track: float,
+        rl: float,
+        x0: float = 0.0,
+        mount: str = "upright",
+    ) -> None:
         """hp: CORNER_POINTS adlarıyla taşıt koordinatlarında noktalar; x0: bu aksın x konumu (ön aks 0, arka −L).
 
         Çözüm aks merkezine taşınmış koordinatlarda yapılır (x' = x − x0); ön akste taşıma yoktur.
+        mount: pushrod dış ucunun bağlı olduğu parça (K-022): upright, lower_arm ya da upper_arm.
         """
+        if mount not in MOUNTS:
+            raise ValueError(f"Bilinmeyen pushrod bağlantısı: {mount!r} ({', '.join(MOUNTS)})")
         self.x0 = x0
+        self.mount = mount
         if x0:
             hp = {k: (v[0] - x0, v[1], v[2]) for k, v in hp.items()}
         self.A1, self.A2, self.L0 = hp["lower_front_pivot"], hp["lower_rear_pivot"], hp["lower_ball_joint"]
@@ -171,7 +190,7 @@ class _Corner:
         self.kLU, self.lTR = _nrm(_sub(self.U0, self.L0)), _nrm(_sub(self.T20, self.T1))
         self.F0 = self._frame(self.L0, self.U0, self.T20)
         self.qW = self._local(self.W0)
-        self.qP = self._local(self.P20)  # pushrod dış ucu upright'a bağlı (yük modeliyle aynı varsayım)
+        self.qP = self._local(self.P20)  # mount == "upright" iken pushrod dış ucunun upright'taki yeri
         self.qS = tuple(_dot(e, self.S0) for e in self.F0)
         self.axT = _dot(_sub(self.T20, self.L0), self.F0[0])
         self.rT = _sub(_sub(self.T20, self.L0), _mul(self.F0[0], self.axT))
@@ -220,7 +239,15 @@ class _Corner:
         F = self._frame(L, U, T)
         W = self._from(F, L, self.qW)
         S = _unit(_add(_add(_mul(F[0], self.qS[0]), _mul(F[1], self.qS[1])), _mul(F[2], self.qS[2])))
-        return _Pose(L, U, T, W, S)
+        return _Pose(L, U, T, W, S, th, ph)
+
+    def pushrod_outer(self, p: _Pose) -> Vec:
+        """Pushrod dış ucu bu konumda; bağlandığı parçayla hareket eder (K-022)."""
+        if self.mount == "lower_arm":
+            return _rot(self.P20, self.A1, self.uL, p.th)
+        if self.mount == "upper_arm":
+            return _rot(self.P20, self.B1, self.uU, p.ph)
+        return self._from(self._frame(p.L, p.U, p.T), p.L, self.qP)
 
     @staticmethod
     def angles(p: _Pose) -> tuple[float, float]:
@@ -263,7 +290,13 @@ class _Corner:
         ]
 
     def solve_loads(self, Fc: Vec) -> tuple[list[float], float, float] | None:
-        """Altı iki kuvvet elemanında eksenel kuvvetler (+ çekme) ve rotil bileşkeleri; temas noktasında Fc kuvveti."""
+        """Eleman eksenel kuvvetleri (+ çekme) ve rotil bileşkeleri; temas noktasında Fc kuvveti.
+
+        Sıra MEMBERS ile aynı: alt ön, alt arka, üst ön, üst arka, rot, pushrod. Pushrod salıncağa bağlıysa o salıncak
+        eğilme taşıyan gövdedir; çözüm ``_solve_loads_arm`` (K-022).
+        """
+        if self.mount != "upright":
+            return self._solve_loads_arm(Fc)
         C = self.contact()
         mem = self.members()
         us = [_unit(_sub(b, a)) for a, b in mem]
@@ -292,6 +325,91 @@ class _Corner:
         ubj = _nrm(_add(_mul(us[2], f[2]), _mul(us[3], f[3])))
         return f, lbj, ubj
 
+    def arm_reactions(self, Fc: Vec) -> dict[str, Any] | None:
+        """Pushrod salıncağa bağlıyken tam çözüm (K-022); rotil, pivot ve pushrod kuvvetleri vektör olarak.
+
+        1) Upright: taşıyan salıncağın rotil kuvveti F_b (3 bileşen), diğer salıncağın iki bacağı ve rot (6 bilinmeyen).
+        2) Taşıyan salıncak: pushrod kuvveti pivot ekseni etrafında moment dengesinden (tam); pivot reaksiyonlarının
+           eksene dik bileşenleri moment dengesinden (tam), eksen boyunca bileşen iki burca eşit (statik belirsizlik).
+        """
+        lower = self.mount == "lower_arm"
+        Bj, P1a, P2a, uA = (self.L0, self.A1, self.A2, self.uL) if lower else (self.U0, self.B1, self.B2, self.uU)
+        Ob, Ob1, Ob2 = (self.U0, self.B1, self.B2) if lower else (self.L0, self.A1, self.A2)
+        C = self.contact()
+        # upright bilinmeyenleri: F_b (x, y, z), diğer salıncak ön/arka bacak, rot
+        cols: list[tuple[Vec, Vec]] = []  # (kuvvet birim, moment)
+        for e in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
+            cols.append((e, _crs(Bj, e)))
+        links = [(Ob, Ob1), (Ob, Ob2), (self.T20, self.T1)]
+        us = [_unit(_sub(b, a)) for a, b in links]
+        for (a, _), u in zip(links, us, strict=True):
+            cols.append((u, _crs(a, u)))
+        A = [[0.0] * 7 for _ in range(6)]
+        for j, (u, mo) in enumerate(cols):
+            for r in range(3):
+                A[r][j] = u[r]
+                A[r + 3][j] = mo[r]
+        Mc = _crs(C, Fc)
+        for r in range(3):
+            A[r][6] = -Fc[r]
+            A[r + 3][6] = -Mc[r]
+        x = _gauss6(A)
+        if x is None:
+            return None
+        Fb: Vec = (x[0], x[1], x[2])  # salıncağın upright'a uyguladığı kuvvet
+        fO1, fO2, fT = x[3], x[4], x[5]
+        # taşıyan salıncak: üzerinde −F_b (rotilde), pushrod F_p·e (dış uçta), R1, R2 (pivotlarda)
+        e = _unit(_sub(self.P1, self.P20))  # çekmede pushrod salıncağı iç uca doğru çeker
+        den = _dot(_crs(_sub(self.P20, P1a), e), uA)
+        if abs(den) < 1e-12:
+            return None  # pushrod salıncak eksenine moment uygulamıyor
+        Fp = _dot(_crs(_sub(Bj, P1a), Fb), uA) / den
+        ext = _add(_mul(Fb, -1.0), _mul(e, Fp))  # dış kuvvetlerin toplamı (pivotlar hariç)
+        Mext = _add(_crs(_sub(Bj, P1a), _mul(Fb, -1.0)), _crs(_sub(self.P20, P1a), _mul(e, Fp)))
+        d = _sub(P2a, P1a)
+        dd = _dot(d, d)
+        M = _mul(Mext, -1.0)  # d × R2 = M
+        R2p = _mul(_crs(M, d), 1.0 / dd)
+        tot = _mul(ext, -1.0)  # R1 + R2
+        ax = _dot(tot, uA)
+        R2 = _add(R2p, _mul(uA, ax / 2 - _dot(R2p, uA)))
+        R1 = _sub(tot, R2)
+        return {"Fb": Fb, "R1": R1, "R2": R2, "Fp": Fp, "other": (fO1, fO2), "tie": fT, "lower": lower}
+
+    def _solve_loads_arm(self, Fc: Vec) -> tuple[list[float], float, float] | None:
+        r = self.arm_reactions(Fc)
+        if r is None:
+            return None
+        lower = r["lower"]
+        Bj, P1a, P2a = (self.L0, self.A1, self.A2) if lower else (self.U0, self.B1, self.B2)
+        Ob = self.U0 if lower else self.L0
+        Ob1, Ob2 = (self.B1, self.B2) if lower else (self.A1, self.A2)
+        # taşıyan salıncak bacakları için eşdeğer eksenel kuvvet: pivot reaksiyonunun bacak yönündeki bileşeni
+        # (+ çekme). Salıncak eğilme de taşır; bu sayı tek başına bacak gerilmesini vermez.
+        leg1 = -_dot(r["R1"], _unit(_sub(Bj, P1a)))
+        leg2 = -_dot(r["R2"], _unit(_sub(Bj, P2a)))
+        fO1, fO2 = r["other"]
+        other_bj = _nrm(_add(_mul(_unit(_sub(Ob1, Ob)), fO1), _mul(_unit(_sub(Ob2, Ob)), fO2)))
+        bj = _nrm(r["Fb"])
+        if lower:
+            return [leg1, leg2, fO1, fO2, r["tie"], r["Fp"]], bj, other_bj
+        return [fO1, fO2, leg1, leg2, r["tie"], r["Fp"]], other_bj, bj
+
+
+def _gauss6(A: list[list[float]]) -> list[float] | None:
+    """6×6 doğrusal sistem (son sütun sağ taraf), kısmi pivotlu Gauss-Jordan; tekilse None."""
+    for c in range(6):
+        piv = max(range(c, 6), key=lambda r: abs(A[r][c]))
+        if abs(A[piv][c]) < 1e-12:
+            return None
+        A[c], A[piv] = A[piv], A[c]
+        for r in range(6):
+            if r != c:
+                k = A[r][c] / A[c][c]
+                for q in range(c, 7):
+                    A[r][q] -= k * A[c][q]
+    return [A[i][6] / A[i][i] for i in range(6)]
+
 
 def _hp(i: Mapping[str, Any], names: Sequence[str] = HARDPOINTS) -> dict[str, Vec]:
     """Parametrelerden köşe noktaları; anahtarlar CORNER_POINTS adlarıdır."""
@@ -311,8 +429,45 @@ CORNER_INPUTS = (
 )
 
 
+def mount_port(axle: str) -> PortSpec:
+    return PortSpec(
+        id=f"hardpoints.{axle}_pushrod_mount",
+        dimension=D.DIMENSIONLESS,
+        kind=ValueKind.CHOICE,
+        required=False,
+        description="Pushrod dış ucunun bağlı olduğu parça; girilmezse upright (uyarıyla)",
+    )
+
+
+def mount_diagnostics(i: Mapping[str, Any], axle: str) -> list[Diagnostic]:
+    if i.get(f"hardpoints.{axle}_pushrod_mount"):
+        return []
+    side = "Ön" if axle == "front" else "Arka"
+    return [
+        Diagnostic(
+            code="pushrod_mount_assumed",
+            severity=Severity.WARNING,
+            port=f"hardpoints.{axle}_pushrod_mount",
+            message=f"{side} pushrod dış ucu bağlantısı girilmedi; upright kabul edildi (Gate VD modeli). "
+            "Pushrod salıncağa bağlıysa hareket oranı ve bağlantı yükleri farklı çıkar.",
+        )
+    ]
+
+
+def pushrod_mount(i: Mapping[str, Any], axle: str) -> str:
+    """Girdilerden pushrod bağlantısı; girilmemişse Gate VD modeli (upright). Uyarıyı modül üretir (K-022)."""
+    v = i.get(f"hardpoints.{axle}_pushrod_mount")
+    return str(v) if v else "upright"
+
+
 def _corner(i: Mapping[str, Any]) -> _Corner:
-    k = _Corner(_hp(i), i["suspension.static_camber_front"], i["vehicle.track_front"], i["tire.loaded_radius"])
+    k = _Corner(
+        _hp(i),
+        i["suspension.static_camber_front"],
+        i["vehicle.track_front"],
+        i["tire.loaded_radius"],
+        mount=pushrod_mount(i, "front"),
+    )
     if k.pose(0.0, 0.0) is None:
         raise ValueError(
             "Süspansiyon mekanizması statik konumda kapanmıyor (salıncak ya da rot boylarını ve sert noktaları kontrol et)."
@@ -327,6 +482,7 @@ def _rear_corner(i: Mapping[str, Any]) -> _Corner:
         i["vehicle.track_rear"],
         i["tire.loaded_radius"],
         x0=-i["vehicle.wheelbase"],
+        mount=pushrod_mount(i, "rear"),
     )
     if k.pose(0.0, 0.0) is None:
         raise ValueError(
@@ -355,8 +511,7 @@ def corner_poses(k: _Corner, z_mm: Sequence[float]) -> list[dict[str, Any]]:
         p = k.pose(t, 0.0) if t is not None else None
         if p is None:
             continue
-        F = k._frame(p.L, p.U, p.T)
-        P = k._from(F, p.L, k.qP)
+        P = k.pushrod_outer(p)
         toe, cam = k.angles(p)
         out.append(
             {
@@ -574,16 +729,21 @@ CASES = (
 class LinkLoads(CalculationModule):
     spec = ModuleSpec(
         id="link_loads",
-        version="1.0.0",
+        version="1.1.0",
         title="Ön süspansiyon bağlantı ve rotil yükleri (statik)",
         description=(
             "Temas noktasındaki kuvvetten altı iki kuvvet elemanının (dört salıncak kolu, rot, pushrod) eksenel "
             "kuvvetleri ve rotil bileşkeleri; üç yük durumu: hedef ivmede viraj dış tekeri, azami fren, 3 × statik "
             "yük tümsek."
         ),
-        method="6 × 6 denge denklem sistemi (kuvvet ve moment), kısmi pivotlu Gauss eleme.",
+        method=(
+            "Pushrod upright'a bağlıysa 6 × 6 denge (altı iki kuvvet elemanı). Salıncağa bağlıysa önce upright "
+            "(rotil kuvveti 3 bileşen, diğer salıncak, rot), sonra salıncak: pushrod kuvveti pivot ekseni etrafında "
+            "moment dengesinden (K-022). Kısmi pivotlu Gauss eleme."
+        ),
         inputs=(
             *CORNER_INPUTS,
+            mount_port("front"),
             *TIRE_INPUTS,
             PortSpec(id="steering_effort.outer_wheel_load", dimension=D.FORCE),
             PortSpec(id="steering_effort.outer_lateral_force", dimension=D.FORCE),
@@ -622,7 +782,12 @@ class LinkLoads(CalculationModule):
         assumptions=(
             Assumption(id="static", text="Statik denge; atalet, darbe ve yorulma katsayıları yok."),
             Assumption(id="contact_force", text="Kuvvetler temas noktasında; fren momenti upright'tan karşılanır."),
-            Assumption(id="pushrod_upright", text="Pushrod dış ucu upright'a bağlı varsayılır (Gate VD ile aynı)."),
+            Assumption(
+                id="pushrod_mount",
+                text="Pushrod dış ucu seçilen parçaya bağlı (girilmezse upright, Gate VD modeli). Salıncağa bağlıysa "
+                "o salıncağın bacak kuvvetleri pivot reaksiyonunun bacak yönündeki bileşenidir (salıncak eğilme de "
+                "taşır); pivot reaksiyonunun salıncak ekseni boyunca bileşeni iki burca eşit paylaştırılır.",
+            ),
         ),
         references=(REF_MILLIKEN_K, REF_GILLESPIE_K),
         validation=ValidationStatus.UNVERIFIED,
@@ -653,7 +818,7 @@ class LinkLoads(CalculationModule):
                 out[f"link_loads.{c}_{m}"] = v
             out[f"link_loads.{c}_lower_ball_joint"] = lbj
             out[f"link_loads.{c}_upper_ball_joint"] = ubj
-        return ComputeResult(outputs=out)
+        return ComputeResult(outputs=out, diagnostics=mount_diagnostics(i, "front"))
 
 
 REAR_CORNER_INPUTS = (
@@ -766,7 +931,7 @@ class RearLinkLoads(CalculationModule):
 
     spec = ModuleSpec(
         id="rear_link_loads",
-        version="1.0.0",
+        version="1.1.0",
         title="Arka süspansiyon bağlantı ve rotil yükleri (statik)",
         description=(
             "Arka temas noktasındaki kuvvetten altı iki kuvvet elemanının (dört salıncak kolu, toe link, pushrod) "
@@ -776,6 +941,7 @@ class RearLinkLoads(CalculationModule):
         method="6 × 6 denge denklem sistemi (kuvvet ve moment), kısmi pivotlu Gauss eleme; ön köşeyle aynı çözücü.",
         inputs=(
             *REAR_CORNER_INPUTS,
+            mount_port("rear"),
             *TIRE_INPUTS,
             PortSpec(id="static_loads.weight", dimension=D.FORCE),
             PortSpec(id="static_loads.axle_load_rear", dimension=D.FORCE),
@@ -844,7 +1010,10 @@ class RearLinkLoads(CalculationModule):
             Assumption(
                 id="contact_force", text="Kuvvetler temas noktasında; fren ve çekiş momenti upright'tan karşılanır."
             ),
-            Assumption(id="pushrod_upright", text="Pushrod dış ucu upright'a bağlı varsayılır (ön köşeyle aynı)."),
+            Assumption(
+                id="pushrod_mount",
+                text="Pushrod dış ucu seçilen parçaya bağlı (girilmezse upright); ön köşeyle aynı yöntem (K-022).",
+            ),
             Assumption(
                 id="axle_peak_braking",
                 text="Azami frende arka teker kendi yükündeki tepe fren kuvvetinde (ideal balans); gerçek balansla daha düşük.",
@@ -904,4 +1073,4 @@ class RearLinkLoads(CalculationModule):
                 out[f"rear_link_loads.{c}_{m}"] = v
             out[f"rear_link_loads.{c}_lower_ball_joint"] = lbj
             out[f"rear_link_loads.{c}_upper_ball_joint"] = ubj
-        return ComputeResult(outputs=out)
+        return ComputeResult(outputs=out, diagnostics=mount_diagnostics(i, "rear"))

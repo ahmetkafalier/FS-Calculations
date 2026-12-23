@@ -109,3 +109,39 @@ describe('3B kart', () => {
     expect(await screen.findByRole('button', { name: 'Kaydet ve hesapla' })).toBeInTheDocument();
   });
 });
+
+describe('pushrod bağlantısı (K-022)', () => {
+  it('seçenekli parametre Türkçe gösterilir ve listeden değiştirilir', async () => {
+    const base = snapshotBackend({ fs_engineering: SNAP });
+    const backend: Backend = { ...base, mode: 'live', applyChanges: vi.fn(async () => 2) };
+    window.location.hash = '#/parameters?group=hardpoints';
+    render(
+      <StoreProvider backend={backend}>
+        <App />
+      </StoreProvider>,
+    );
+    const row = (await screen.findByText('Ön pushrod dış ucu bağlantısı')).closest('tr')!;
+    expect(row).toHaveTextContent('Alt salıncak');
+    fireEvent.click(within(row).getByRole('button', { name: 'Ön pushrod dış ucu bağlantısı değiştir' }));
+    const dlg = await screen.findByRole('dialog');
+    const add = within(dlg).getByRole('button', { name: 'Bekleyenlere ekle' });
+    expect(add).toBeDisabled(); // aynı değer
+    fireEvent.change(within(dlg).getByLabelText('Değer'), { target: { value: 'upper_arm' } });
+    expect(add).toBeEnabled();
+    fireEvent.click(add);
+    expect(await screen.findByText(/1 bekleyen değişiklik/)).toBeInTheDocument();
+  });
+
+  it('3B kartı köşe satırında bağlantıyı gösterir', async () => {
+    window.location.hash = '#/gates?gate=V9';
+    render(
+      <StoreProvider backend={snapshotBackend({ fs_engineering: SNAP })}>
+        <App />
+      </StoreProvider>,
+    );
+    await screen.findByText('3B görünüm: sert noktalar');
+    const info = screen.getAllByText('Ön köşe').find((el) => el.tagName === 'SPAN')!;
+    expect(info.parentElement).toHaveTextContent('pushrod: Alt salıncak');
+    expect(info.parentElement).not.toHaveTextContent('varsayıldı');
+  });
+});

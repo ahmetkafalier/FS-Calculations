@@ -2,7 +2,7 @@
 
 Formula Student araçları için modüler araç mühendisliği platformu. İlk doğrulama aracı: **FS07C**.
 
-**Durum: Faz 1, 1b, 1d, 2a, 2b, 3a, 3c ve 3d'nin büyük kısmı tamam (gate akışı ve kilitler dahil): 26 hesap modülü (ön ve arka köşe kinematiği, bağlantı yükleri ve rocker dahil), 88 gereksinim, 167 parametre, 3B sert nokta görünümlü, senaryo karşılaştırmalı ve öneri motorlu web arayüzü (`vep serve`). FS07C arka sert noktaları ve rocker'lar şimdilik yer tutucu (K-016, K-021).**
+**Durum: Faz 1, 1b, 1d, 2a, 2b, 3a, 3c ve 3d'nin büyük kısmı tamam (gate akışı ve kilitler dahil): 26 hesap modülü (ön ve arka köşe kinematiği, bağlantı yükleri ve rocker dahil), 88 gereksinim, 169 parametre, 3B sert nokta görünümlü, senaryo karşılaştırmalı ve öneri motorlu web arayüzü (`vep serve`). FS07C arka sert noktaları ve rocker'lar şimdilik yer tutucu (K-016, K-021).**
 Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 
 ## Faz 1'de olanlar

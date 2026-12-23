@@ -647,9 +647,11 @@ def kinematic_curves(s: ProjectSession, scenario: str = "base") -> dict[str, Any
             miss = [i for i in ids if i not in params]
             return {"error": f"{len(miss)} girdi eksik: " + ", ".join(miss[:3]) + (" …" if len(miss) > 3 else "")}
         vals: dict[str, Any] = {}
-        for i in ids:
-            v = params[i].value
-            vals[i] = list(v) if isinstance(v, tuple) else v
+        side = "front" if track_id == "vehicle.track_front" else "rear"
+        for i in [*ids, f"hardpoints.{side}_pushrod_mount"]:  # bağlantı rocker MR'sini etkiler (K-022)
+            if i in params:
+                v = params[i].value
+                vals[i] = list(v) if isinstance(v, tuple) else v
         try:
             k = build(vals)
         except ValueError as e:
@@ -780,14 +782,18 @@ def kinematic_poses(
         }
         if miss:
             return base | {"error": f"{len(miss)} girdi eksik", "poses": []}
+        side = "front" if names is HARDPOINTS else "rear"
+        mid = f"hardpoints.{side}_pushrod_mount"  # K-022: pushrod dış ucunun hareketi bağlantıya göre
         try:
-            k = build({i: vals[i] for i in ids})
+            k = build({i: vals[i] for i in [*ids, mid] if i in vals})
         except (ValueError, ZeroDivisionError) as e:
             return base | {"error": str(e), "poses": []}
         poses = corner_poses(k, POSE_Z_MM)
         return base | {
             "loads": None,
-            "rocker": rocker(k, "front" if names is HARDPOINTS else "rear", poses),
+            "pushrod_mount": k.mount,
+            "pushrod_mount_assumed": not vals.get(f"hardpoints.{side}_pushrod_mount"),
+            "rocker": rocker(k, side, poses),
             "poses": poses,
             "wheel_radius": float(vals["tire.loaded_radius"]),
             "track": float(vals[track]),
@@ -824,7 +830,7 @@ def _attach_link_loads(
         if pid not in p:
             skipped.append(pid)
             continue
-        val = tuple(float(x) for x in v) if isinstance(v, (list, tuple)) else float(v)
+        val = tuple(float(x) for x in v) if isinstance(v, (list, tuple)) else v if isinstance(v, str) else float(v)
         p[pid] = p[pid].model_copy(update={"value": val, "source": DataSource.DESIGN_TARGET})
     rec = engine.run(p, modules=["link_loads", "rear_link_loads"], asset_resolver=s.asset_path, use_cache=False)
     cases = [{"id": c, "name": n} for c, n in CASES]
