@@ -152,3 +152,14 @@ def test_scenarios_and_compare(client: TestClient) -> None:
     assert c2["parameters"] == [] and not any(r["value_differs"] for r in c2["requirements"])
     assert client.post("/view/compare", json={"project": "fs07c", "scenarios": ["yok"]}).status_code == 422
     assert client.post("/view/compare", json={"project": "fs07c", "scenarios": []}).status_code == 422
+
+
+def test_advisor_endpoints(client: TestClient) -> None:
+    r = client.post("/view/suggest", json={"project": "fs07c", "requirement": "vd.steering_wheel_angle_target"}).json()
+    assert any(s["found"] for s in r["suggestions"])
+    w = client.post(
+        "/view/sweep", json={"project": "fs07c", "param": "brakes.balance_bar_front", "lo": 50, "hi": 70, "points": 11}
+    ).json()
+    assert len(w["xs"]) == 11 and w["unit_label"] == "%" and w["all_pass"]
+    assert client.post("/view/sweep", json={"project": "fs07c", "param": "tire.model_file"}).status_code == 422
+    assert client.post("/view/suggest", json={"project": "fs07c", "requirement": "x"}).status_code == 422

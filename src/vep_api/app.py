@@ -324,3 +324,44 @@ def view_compare(req: CompareIn) -> dict[str, Any]:
         return views.compare(s, ENGINE, req.scenarios, _units(req.units))
     except (ProjectError, ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
+
+
+class SuggestIn(BaseModel):
+    project: str
+    requirement: str
+    scenario: str = "base"
+    units: str = "fs_engineering"
+
+
+@app.post("/view/suggest")
+def view_suggest(req: SuggestIn) -> dict[str, Any]:
+    """Gereksinimi geçirecek tek parametre değişiklikleri ve yan etkileri. Hiçbir şey kaydedilmez."""
+    from vep_core.advisor import AdvisorError, suggest
+
+    s = _open(req.project)
+    try:
+        return suggest(s, ENGINE, req.requirement, req.scenario, _units(req.units))
+    except (AdvisorError, ProjectError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class SweepIn(BaseModel):
+    project: str
+    param: str
+    scenario: str = "base"
+    units: str = "fs_engineering"
+    lo: float | None = None
+    hi: float | None = None
+    points: int = 21
+
+
+@app.post("/view/sweep")
+def view_sweep(req: SweepIn) -> dict[str, Any]:
+    """Bir parametrenin taranması: gereksinim durumları ve uygun aralıklar. Hiçbir şey kaydedilmez."""
+    from vep_core.advisor import AdvisorError, sweep
+
+    s = _open(req.project)
+    try:
+        return sweep(s, ENGINE, req.param, req.scenario, _units(req.units), req.lo, req.hi, req.points)
+    except (AdvisorError, ProjectError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e

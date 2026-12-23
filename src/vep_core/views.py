@@ -267,7 +267,33 @@ def snapshot(
         "revisions": revision_rows(s, units),
         "scenarios": scenario_rows(s),
         "comparison": compare(s, engine, [r["id"] for r in scenario_rows(s)][:6], units),
+        **_advice(s, engine, scenario, units, rep),
     }
+
+
+SNAPSHOT_SWEEPS = (
+    "targets.lltd_front",
+    "brakes.balance_bar_front",
+    "steering.rack_travel_per_revolution",
+    "aero.balance_front",
+)
+
+
+def _advice(s: ProjectSession, engine: Engine, scenario: str, units: str, rep: RequirementReport) -> dict[str, Any]:
+    """Önizleme için önceden hesaplanmış öneriler (geçmeyen gereksinimler) ve birkaç parametre taraması."""
+    from .advisor import AdvisorError, suggest, sweep
+
+    advice = {}
+    for r in rep.results:
+        if r.status.value in ("fail", "warn", "info"):
+            advice[r.id] = suggest(s, engine, r.id, scenario, units)
+    sweeps = {}
+    for pid in SNAPSHOT_SWEEPS:
+        try:
+            sweeps[pid] = sweep(s, engine, pid, scenario, units)
+        except AdvisorError:
+            continue
+    return {"advice": advice, "sweeps": sweeps}
 
 
 # ---------------------------------------------------------------------------------------------------- senaryolar

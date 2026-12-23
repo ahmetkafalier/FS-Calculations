@@ -155,6 +155,8 @@ export interface Snapshot extends Evaluation {
   revisions: RevisionRow[];
   scenarios: ScenarioRow[];
   comparison: Comparison;
+  advice?: Record<string, Advice>;
+  sweeps?: Record<string, Sweep>;
 }
 
 export interface PendingChange {
@@ -212,4 +214,60 @@ export interface Comparison {
     differs: boolean;
     values: (number | null)[];
   }[];
+}
+
+export interface SideEffect {
+  id: string;
+  gate: string;
+  title: string;
+  from: Status;
+  to: Status;
+}
+
+export interface Suggestion {
+  param_id: string;
+  name: string;
+  unit: string;
+  unit_label: string;
+  found: boolean;
+  note?: string;
+  current?: number;
+  search_range?: [number, number];
+  proposed?: number;
+  requirement_value?: number | null;
+  requirement_unit?: string;
+  side_effects?: { worse: SideEffect[]; better: SideEffect[] };
+  counts?: Record<Status, number>;
+  source_hint?: Source;
+}
+
+export interface Advice {
+  requirement: { id: string; title: string; gate: string; status: Status; message: string };
+  scenario: string;
+  suggestions: Suggestion[];
+  note?: string;
+  evaluations?: number;
+}
+
+export interface Sweep {
+  param_id: string;
+  name: string;
+  unit_label: string;
+  current: number;
+  xs: number[];
+  rows: {
+    id: string;
+    gate: string;
+    title: string;
+    basis: Basis;
+    current: Status;
+    statuses: Status[];
+    values: (number | null)[];
+    unit_label: string;
+    varies: boolean;
+  }[];
+  no_fail: [number, number, number, number][];
+  all_pass: [number, number, number, number][];
+  counts: Record<Status, number>[];
+  evaluations: number;
 }

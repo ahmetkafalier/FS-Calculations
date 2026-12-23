@@ -1,6 +1,7 @@
 import { ChevronRight, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import SuggestPanel from '../components/SuggestPanel';
 import { Badge, Card, cn, Empty, Input, Mono, Select, StatusBadge } from '../components/ui';
 import { BASIS, GATE_NAME, GATES, nf, STATUS, STATUS_ORDER } from '../lib/format';
 import { go, type Route } from '../lib/router';
@@ -216,12 +217,22 @@ function Row({
             </div>
           </div>
           <div className="space-y-3">
+            {['fail', 'warn', 'info'].includes(r.status) && r.levers.length > 0 && <SuggestPanel requirementId={r.id} />}
             {r.levers.length > 0 && (
               <div>
                 <div className="mb-1 text-xs font-medium text-fg-2">Etkili parametreler</div>
                 <div className="flex flex-wrap gap-1.5">
                   {r.levers.map((l) => (
-                    <ParamLink key={l} id={l} names={names} chip />
+                    <span key={l} className="inline-flex items-center gap-0.5">
+                      <ParamLink id={l} names={names} chip />
+                      <button
+                        className="rounded px-1 text-[11px] text-fg-3 hover:text-accent"
+                        title="Etki analizi"
+                        onClick={() => go('parameters', { id: l, sweep: l })}
+                      >
+                        tara
+                      </button>
+                    </span>
                   ))}
                 </div>
               </div>

@@ -146,6 +146,7 @@ export function Dialog({
   description,
   children,
   footer,
+  wide,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -153,12 +154,18 @@ export function Dialog({
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
+  wide?: boolean;
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <DialogPrimitive.Content className="fixed top-1/2 left-1/2 z-50 w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line bg-panel shadow-xl outline-none">
+        <DialogPrimitive.Content
+          className={cn(
+            'fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line bg-panel shadow-xl outline-none',
+            wide ? 'w-[min(1100px,calc(100vw-2rem))]' : 'w-[min(560px,calc(100vw-2rem))]',
+          )}
+        >
           <div className="flex items-start justify-between border-b border-line px-5 py-4">
             <div>
               <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
@@ -170,7 +177,7 @@ export function Dialog({
               <X className="size-4" />
             </DialogPrimitive.Close>
           </div>
-          <div className="max-h-[65vh] overflow-auto px-5 py-4">{children}</div>
+          <div className="max-h-[75vh] overflow-auto px-5 py-4">{children}</div>
           {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

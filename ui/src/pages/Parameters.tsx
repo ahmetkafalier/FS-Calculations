@@ -1,9 +1,10 @@
-import { Pencil, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
+import { ChartNoAxesColumn, Pencil, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import SweepDialog from '../components/SweepDialog';
 import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
 import { fmtValue, nf, SOURCE, VALIDATION } from '../lib/format';
-import { type Route } from '../lib/router';
+import { go, type Route } from '../lib/router';
 import { storage, useStore } from '../lib/store';
 import type { ParamRow, Source } from '../lib/types';
 
@@ -21,6 +22,8 @@ export default function Parameters({ route }: { route: Route }) {
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<string>(focus ? focus.split('.')[0] : '');
   const [editing, setEditing] = useState<ParamRow | null>(null);
+  const sweepId = route.q.get('sweep');
+  const sweeping = sweepId ? st.params.find((p) => p.id === sweepId) ?? null : null;
   const [applyOpen, setApplyOpen] = useState(false);
   const live = st.backend?.mode === 'live';
   const inScenario = st.scenario !== 'base';
@@ -197,6 +200,17 @@ export default function Parameters({ route }: { route: Route }) {
                           <Button
                             size="sm"
                             variant="ghost"
+                            onClick={() => go('parameters', { id: p.id, sweep: p.id })}
+                            aria-label={`${p.name} etki analizi`}
+                            title="Etki analizi: bu parametre değişince hangi gereksinim nasıl değişir"
+                          >
+                            <ChartNoAxesColumn className="size-3.5" />
+                          </Button>
+                        )}
+                        {p.kind === 'scalar' && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
                             onClick={() => setEditing(p)}
                             disabled={!live}
                             title={live ? 'Değiştir' : 'Önizlemede değiştirilemez'}
@@ -217,6 +231,7 @@ export default function Parameters({ route }: { route: Route }) {
       </div>
 
       {editing && <EditDialog p={editing} onClose={() => setEditing(null)} />}
+      {sweeping && <SweepDialog p={sweeping} onClose={() => go('parameters', { id: sweeping.id })} />}
       <ApplyDialog open={applyOpen} onClose={() => setApplyOpen(false)} />
     </div>
   );
