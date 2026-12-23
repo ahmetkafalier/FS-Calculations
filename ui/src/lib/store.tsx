@@ -1,10 +1,27 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { connect, type Backend, type NewScenario } from './api';
+import {
+  connect,
+  liveBackend,
+  PROJECT_KEY,
+  type Backend,
+  type NewScenario,
+  type ProjectInfo,
+  type Workspace,
+} from './api';
 import type { Evaluation, ParamRow, PendingChange, RevisionRow, ScenarioRow, Summary, Units } from './types';
 
 interface State {
   backend: Backend | null;
+  /** Yerel sunucuda proje yönetimi; önizlemede null. */
+  workspace: Workspace | null;
+  projects: ProjectInfo[];
+  /** Bağlantı denemesi bitti mi (proje yoksa backend null kalır). */
+  connected: boolean;
+  openProject: (path: string) => void;
+  refreshProjects: () => Promise<ProjectInfo[]>;
+  /** Açık projeyi sunucudan yeniden yükle (dışarıdan değiştiyse). */
+  reload: () => Promise<void>;
   error: string | null;
   busy: string | null;
   units: Units;
@@ -51,8 +68,20 @@ export const storage = {
   },
 };
 
-export function StoreProvider({ children, backend: injected }: { children: ReactNode; backend?: Backend }) {
+export function StoreProvider({
+  children,
+  backend: injected,
+  workspace: injectedWs,
+}: {
+  children: ReactNode;
+  backend?: Backend;
+  /** Testler için: sahte çalışma alanı. */
+  workspace?: Workspace;
+}) {
   const [backend, setBackend] = useState<Backend | null>(injected ?? null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(injectedWs ?? null);
+  const [projects, setProjects] = useState<ProjectInfo[]>([]);
+  const [connected, setConnected] = useState(!!injected);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>('Bağlanıyor');
   const [units, setUnitsState] = useState<Units>((storage.get('vep.units') as Units) || 'fs_engineering');
@@ -66,8 +95,15 @@ export function StoreProvider({ children, backend: injected }: { children: React
 
   useEffect(() => {
     if (injected) return;
-    connect()
-      .then(setBackend)
+    connect(storage.get(PROJECT_KEY))
+      .then((c) => {
+        setBackend(c.backend);
+        setWorkspace(c.workspace);
+        setProjects(c.projects);
+        setConnected(true);
+        if (c.backend?.mode === 'live') storage.set(PROJECT_KEY, c.backend.project);
+        if (!c.backend) setBusy(null);
+      })
       .catch((e: Error) => {
         setError(e.message);
         setBusy(null);
@@ -103,6 +139,25 @@ export function StoreProvider({ children, backend: injected }: { children: React
   const value = useMemo<State>(
     () => ({
       backend,
+      workspace,
+      projects,
+      connected,
+      openProject: (path) => {
+        storage.set(PROJECT_KEY, path);
+        setPending([]);
+        setScenarioState('base');
+        setEvaluation(null);
+        setBackend(liveBackend(path));
+      },
+      refreshProjects: async () => {
+        if (!workspace) return [];
+        const list = await workspace.projects();
+        setProjects(list);
+        return list;
+      },
+      reload: async () => {
+        if (backend) await load(backend, units, scenario);
+      },
       error,
       busy,
       units,
@@ -162,7 +217,23 @@ export function StoreProvider({ children, backend: injected }: { children: React
       },
       dismissError: () => setError(null),
     }),
-    [backend, error, busy, units, scenario, scenarios, summary, params, evaluation, revisions, pending, load],
+    [
+      backend,
+      workspace,
+      projects,
+      connected,
+      error,
+      busy,
+      units,
+      scenario,
+      scenarios,
+      summary,
+      params,
+      evaluation,
+      revisions,
+      pending,
+      load,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

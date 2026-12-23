@@ -44,11 +44,12 @@ vep check ~/projeler/fs07c                  # analiz + gereksinimler
 vep fill-placeholders ~/projeler/fs07c --author "Ahmet"
 ```
 
-Arayüz:
+Arayüz (proje oluşturma, Gate VD içe aktarma, lastik dosyası ve yer tutucular arayüzden de yapılır; terminal
+yalnız sunucuyu başlatmak için gerekir):
 
 ```bash
 cd ui && npm ci && npm run build && cd ..   # bir kez
-vep serve --workspace ~/projeler            # http://127.0.0.1:8000/
+vep serve --workspace ~/projeler            # http://127.0.0.1:8000/ → Projeler
 ```
 
 API:

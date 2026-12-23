@@ -18,7 +18,8 @@ from vep_core import __version__, views
 from vep_core.calc import AnalysisRecord
 from vep_core.modules import default_engine
 from vep_core.params import CATALOG, DataSource, ValidationStatus, ValueKind
-from vep_core.project import ProjectError, ProjectSession, parameter_set_hash
+from vep_core.project import ProjectError, ProjectSession, manage, parameter_set_hash
+from vep_core.project.model import VehicleInfo
 from vep_core.requirements import RequirementReport, evaluate, save_report
 from vep_core.units import DISPLAY_PRESETS, from_si
 
@@ -220,15 +221,145 @@ def projects() -> list[dict[str, Any]]:
             s = ProjectSession.open(f.parent)
         except ProjectError:
             continue
-        out.append({"path": str(f.parent.relative_to(root)), "name": s.project.name, "revision": s.project.revision})
+        p = s.project
+        out.append(
+            {
+                "path": str(f.parent.relative_to(root)),
+                "name": p.name,
+                "revision": p.revision,
+                "vehicle": p.vehicle.model_dump(by_alias=True),
+                "parameters": len(p.parameters),
+                "catalog": len(CATALOG),
+                "placeholders": sum(v.source == DataSource.PLACEHOLDER for v in p.parameters.values()),
+                "scenarios": len(p.scenarios),
+                "tires": [a.id for a in p.assets.values() if a.kind == "tir"],
+                "updated_at": p.updated_at.isoformat(),
+            }
+        )
     return out
+
+
+# ---------------------------------------------------------------------------- proje yönetimi (arayüz)
+class VehicleIn(BaseModel):
+    name: str = ""
+    team: str = ""
+    season: str = ""
+    class_: str = Field(default="", alias="class")
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    folder: str | None = None
+    vehicle: VehicleIn = VehicleIn()
+
+
+@app.post("/projects")
+def create_project(req: ProjectIn) -> dict[str, Any]:
+    """Boş proje. Klasör adı proje adından üretilir; çakışırsa sonuna sayı eklenir."""
+    v = req.vehicle
+    try:
+        s = manage.create_project(
+            workspace(),
+            req.name,
+            VehicleInfo(name=v.name or req.name, team=v.team, season=v.season, **{"class": v.class_}),
+            req.folder,
+        )
+    except ProjectError as e:
+        raise HTTPException(422, str(e)) from e
+    return {"path": str(s.folder.relative_to(workspace())), "name": s.project.name, "revision": s.project.revision}
+
+
+class TireIn(BaseModel):
+    """Lastik dosyası: paketteki bir dosyanın adı ya da yüklenen dosyanın adı ve metni."""
+
+    builtin: str | None = None
+    name: str | None = None
+    text: str | None = Field(default=None, max_length=2_000_000)
+
+
+class ImportIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    author: str = Field(min_length=1)
+    folder: str | None = None
+    gatevd: dict[str, Any]
+    tire: TireIn | None = None
+
+
+@app.post("/projects/import-gatevd")
+def import_project(req: ImportIn) -> dict[str, Any]:
+    """Gate VD proje JSON'undan yeni proje (``vep import-gatevd``)."""
+    t = req.tire or TireIn()
+    try:
+        s, rep = manage.import_gatevd_into(
+            workspace(),
+            req.gatevd,
+            req.name,
+            req.author,
+            folder=req.folder,
+            tire_name=t.name,
+            tire_text=t.text,
+            tire_builtin=t.builtin,
+        )
+    except ProjectError as e:
+        raise HTTPException(422, str(e)) from e
+    return {
+        "path": str(s.folder.relative_to(workspace())),
+        "name": s.project.name,
+        "revision": s.project.revision,
+        "report": rep,
+    }
+
+
+@app.get("/tires")
+def tires() -> list[dict[str, str]]:
+    """Paketle gelen MF 6.1 .tir dosyaları."""
+    return manage.builtin_tires()
+
+
+@app.get("/placeholder-sets")
+def placeholder_sets() -> list[dict[str, Any]]:
+    return manage.placeholder_sets()
+
+
+class ProjectTireIn(TireIn):
+    project: str
+    author: str = Field(min_length=1)
+    assign: bool = True
+
+
+@app.post("/view/tire")
+def view_tire(req: ProjectTireIn) -> dict[str, Any]:
+    """Projeye .tir ekler ve (``assign``) ``tire.model_file``'ı ona bağlar; yeni revizyon."""
+    s = _open(req.project)
+    try:
+        return manage.add_tire(s, req.author, name=req.name, text=req.text, builtin=req.builtin, assign=req.assign)
+    except ProjectError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class PlaceholderIn(BaseModel):
+    project: str
+    set: str = Field(min_length=1)
+    author: str = Field(min_length=1)
+
+
+@app.post("/view/placeholders")
+def view_placeholders(req: PlaceholderIn) -> dict[str, Any]:
+    """Eksik parametreleri yer tutucuyla doldurur; var olana dokunmaz (K-016)."""
+    from vep_core.project.placeholders import fill_placeholders
+
+    if req.set not in {x["id"] for x in manage.placeholder_sets()}:
+        raise HTTPException(422, f"Yer tutucu seti yok: {req.set}")
+    s = _open(req.project)
+    added, kept = fill_placeholders(s, req.set, req.author)
+    return {"added": added, "kept": kept, "revision": s.project.revision}
 
 
 @app.get("/view/parameters")
 def view_parameters(project: str, scenario: str = "base", units: str = "fs_engineering") -> list[dict[str, Any]]:
     s = _open(project)
     try:
-        return views.parameter_rows(s, scenario, _units(units))
+        return views.parameter_rows(s, scenario, _units(units), include_missing=True, engine=ENGINE)
     except ProjectError as e:
         raise HTTPException(404, str(e)) from e
 

@@ -40,12 +40,36 @@ export default function Overview() {
   for (const m of evaluation.analysis.modules) for (const o of m.outputs) outputs.set(o.id, o);
   const problems = req.results.filter((r) => ['fail', 'not_evaluated', 'warn'].includes(r.status));
   const mods = evaluation.analysis.modules;
-  const sources = params.reduce<Record<string, number>>((a, p) => ({ ...a, [p.source]: (a[p.source] ?? 0) + 1 }), {});
+  const sources = params.reduce<Record<string, number>>((a, p) => {
+    const k = p.source ?? 'missing';
+    return { ...a, [k]: (a[k] ?? 0) + 1 };
+  }, {});
   const placeholders = params.filter((p) => p.source === 'placeholder');
+  const missing = params.filter((p) => p.missing && (p.used_by?.length ?? 0) > 0);
+  const blocked = mods.filter((m) => m.status === 'failed' || m.status === 'blocked');
   const provisional = req.results.filter((r) => r.provisional?.length);
 
   return (
     <div className="space-y-5">
+      {missing.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn/5 px-4 py-3 text-sm">
+          <div className="flex-1">
+            <span className="font-medium">
+              {missing.length} parametre girilmedi; {blocked.length}/{mods.length} hesap modülü çalışamıyor.
+            </span>{' '}
+            <span className="text-fg-2">
+              Eksik değer yerine varsayılan kullanılmaz. Değerleri gir, bir Gate VD projesi içe aktar ya da
+              Projeler sayfasından lastik dosyası ve yer tutucu ekle.
+            </span>
+          </div>
+          <button
+            onClick={() => go('parameters', { group: 'missing' })}
+            className="rounded-md border border-line bg-panel px-2.5 py-1 text-xs hover:border-accent/50"
+          >
+            Girilmemişlere git
+          </button>
+        </div>
+      )}
       {placeholders.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-fail/40 bg-fail/5 px-4 py-3 text-sm">
           <div className="flex-1">
@@ -211,6 +235,8 @@ const SRC: Record<string, string> = {
   estimated: 'Tahmini',
   design_target: 'Tasarım hedefi',
   imported: 'İçe aktarılmış',
+  placeholder: 'Yer tutucu',
+  missing: 'Girilmemiş',
 };
 
 function LinkBtn({ to }: { to: 'results' | 'requirements' }) {

@@ -25,9 +25,10 @@ Sunucusuz önizleme: `vep snapshot projeler/fs07c ui/public/snapshot.json` (SI i
 
 | Sayfa | İçerik |
 | --- | --- |
+| Projeler | Çalışma alanındaki projeler (parametre doluluğu, lastik dosyası, yer tutucu ve senaryo sayısı). Yeni boş proje, Gate VD proje JSON'undan içe aktarma (lastik dosyası paketten ya da yüklenerek), projeye .tir ekleyip atama, yer tutucu seti doldurma. Proje yoksa uygulama bu sayfayla açılır; son açılan proje hatırlanır |
 | Genel bakış | Yer tutucu parametre varsa kırmızı bant (kaç parametre, kaç sonuç geçici); gereksinim durum sayıları, gate matrisi (tıklayınca o gate'in gereksinimleri), temel sonuçlar, dikkat gerekenler, modül durumları, veri kaynağı dağılımı |
 | Gereksinimler | Durum, departman, dayanak ve gate süzgeçleri; her gereksinimde sınırlar ve paylar, eksik girdiler, etkili parametreler (tıklayınca parametreye gider), kaynaklar |
-| Parametreler | Gruplar, arama, değer ve birim, veri kaynağı ve doğrulama rozetleri, revizyon. Değişiklikler önce "bekleyen" listesine girer; hepsi tek revizyon olarak, zorunlu bir sebeple kaydedilir ve analiz yeniden çalışır. Kabul aralığı dışındaki değer girilemez |
+| Parametreler | Girilmemiş parametreler de listelenir ("Girilmedi", kaç modülün beklediği) ve buradan girilir; "Girilmemiş" süzgeci. Gruplar, arama, değer ve birim, veri kaynağı ve doğrulama rozetleri, revizyon. Değişiklikler önce "bekleyen" listesine girer; hepsi tek revizyon olarak, zorunlu bir sebeple kaydedilir ve analiz yeniden çalışır. Kabul aralığı dışındaki değer girilemez |
 | Hesap sonuçları | Kinematik modüllerinde ön ve arka eğriler (bump steer, kamber–tekerlek yolu, yalpada yere göre kamber). Modül başına durum, doğrulama düzeyi ve kanıtı, girdi kaynakları, tanılamalar, çıktılar, denklemler (KaTeX), varsayımlar, kaynaklar |
 | Senaryo karşılaştırma | 1–6 senaryo yan yana: gereksinim sayıları, parametre farkları, durumu ya da değeri değişen gereksinimler, değişen hesap çıktıları ve referansa göre farkları (mutlak ve %) |
 | Revizyonlar | Her revizyonun sebebi, yapanı, zamanı, kapsamı (temel ya da senaryo) ve parametre bazında önce → sonra |
@@ -80,9 +81,15 @@ sayılır.
 
 | Uç | Açıklama |
 | --- | --- |
-| `GET /projects` | Çalışma alanındaki projeler |
+| `GET /projects` | Çalışma alanındaki projeler: revizyon, araç bilgisi, girilen/katalog parametre sayısı, yer tutucu sayısı, lastik dosyaları |
+| `POST /projects` | `{name, folder?, vehicle}`: boş proje; klasör adı addan, çakışırsa sonuna sayı |
+| `POST /projects/import-gatevd` | `{name, author, gatevd, tire?}`: Gate VD JSON'undan proje; `tire` = `{builtin}` ya da `{name, text}`; hata olursa yarım klasör kalmaz |
+| `GET /tires` | Paketle gelen .tir dosyaları |
+| `GET /placeholder-sets` | Paketle gelen yer tutucu setleri |
+| `POST /view/tire` | `{project, author, builtin \| name+text, assign}`: .tir ekle (MF 6.1 olarak okunamazsa red) ve `tire.model_file`'a ata |
+| `POST /view/placeholders` | `{project, set, author}`: eksik parametreleri yer tutucuyla doldur (K-016) |
 | `GET /view/summary?project=` | Proje özeti |
-| `GET /view/parameters?project=&units=` | Parametre satırları, gösterim biriminde, kabul aralığıyla |
+| `GET /view/parameters?project=&units=` | Parametre satırları, gösterim biriminde, kabul aralığıyla; girilmemişler `missing: true`, her satırda `used_by` (kullanan modüller) |
 | `GET /view/revisions?project=&units=` | Revizyonlar, önce → sonra |
 | `POST /view/evaluate` | `{project, units, save}`: analiz + gereksinimler, gösterim biriminde |
 | `GET /view/scenarios?project=` | Senaryolar ve fark sayıları |
@@ -103,3 +110,8 @@ adının parçası sayıyordu.
 `cd ui && npm test`: biçim yardımcıları, önizleme modunun salt okunurluğu, gate matrisi, değişiklik akışı (aralık
 dışı değer reddi, zorunlu sebep, tek revizyon), karşılaştırmanın alt kümeye göre süzülmesi, senaryo farkını kaldırma. Uçtan uca akış Playwright ile elle denendi (LLTD %52 → %47:
 revizyon 2, beş uyarı; Gate VD'nin %48 vakasıyla aynı uyarılar).
+
+Proje yönetimi: `npm test` sahte çalışma alanıyla liste, yeni proje (girilmemişlere yönlendirme) ve yer tutucu
+doldurma akışını; `pytest tests/integration/test_api.py` gerçek uçlarla boş proje → değer girme → bozuk/paketteki .tir →
+Gate VD içe aktarma (yüklenen .tir metniyle) → bozuk dosyada yarım proje kalmaması → yer tutucu akışını sınar. Boş
+çalışma alanından başlayan uçtan uca akış Playwright ile denendi (proje oluştur, kütle gir, lastik ata: revizyon 2).

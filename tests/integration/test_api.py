@@ -90,7 +90,9 @@ def test_requirements_endpoints(client: TestClient) -> None:
 
 
 def test_ui_view_endpoints(client: TestClient) -> None:
-    assert client.get("/projects").json() == [{"path": "fs07c", "name": "FS07C", "revision": 1}]
+    pl = client.get("/projects").json()
+    assert [(x["path"], x["name"], x["revision"]) for x in pl] == [("fs07c", "FS07C", 1)]
+    assert pl[0]["placeholders"] == 0 and pl[0]["tires"] and pl[0]["parameters"] == 149
     rows = client.get("/view/parameters", params={"project": "fs07c"}).json()
     lltd = next(r for r in rows if r["id"] == "targets.lltd_front")
     assert lltd["display_value"] == pytest.approx(52) and lltd["unit_label"] == "%" and lltd["group_name"] == "Hedefler"
@@ -226,3 +228,70 @@ def test_placeholders_mark_results_provisional(client: TestClient, fs07c: Projec
     # yalpa: dış teker kamberi yalpayla artar (pozitife gider), iç teker azalır
     ro, ri = cur["front"]["roll_outer_camber"], cur["front"]["roll_inner_camber"]
     assert ro[-1] > ro[0] and ri[-1] < ri[0]
+
+
+def test_project_management_from_ui(client: TestClient, fs07c: ProjectSession) -> None:
+    import json
+
+    from tests.conftest import REF
+
+    tires = client.get("/tires").json()
+    assert tires[0]["name"].endswith(".tir") and "Pirelli" in tires[0]["description"]
+    assert client.get("/placeholder-sets").json()[0]["id"] == "fs07c_rear_hardpoints"
+
+    # boş proje: bütün katalog "girilmedi", modüller eksik girdiyi raporlar
+    r = client.post("/projects", json={"name": "FS08 Ön çalışma", "vehicle": {"season": "2027"}})
+    assert r.status_code == 200 and r.json()["path"] == "fs08_on_calisma"
+    assert client.post("/projects", json={"name": "FS08 Ön çalışma"}).json()["path"] == "fs08_on_calisma_2"
+    assert client.post("/projects", json={"name": ""}).status_code == 422
+    rows = client.get("/view/parameters", params={"project": "fs08_on_calisma"}).json()
+    assert len(rows) == 159 and all(x["missing"] for x in rows)
+    mass = next(x for x in rows if x["id"] == "vehicle.mass_total")
+    assert "static_loads" in mass["used_by"] and mass["unit_label"] == "kg" and mass["display_value"] is None
+    ev = client.post("/view/evaluate", json={"project": "fs08_on_calisma", "save": False}).json()
+    assert ev["requirements"]["counts"]["pass"] == 0 and ev["requirements"]["counts"]["not_evaluated"] > 50
+    body = {
+        "reason": "ilk değer",
+        "author": "t",
+        "changes": [{"param_id": "vehicle.mass_total", "value": 280, "unit": "kg", "source": "design_target"}],
+    }
+    assert client.post("/projects/fs08_on_calisma/changes", json=body).status_code == 200
+    rows = {x["id"]: x for x in client.get("/view/parameters", params={"project": "fs08_on_calisma"}).json()}
+    assert rows["vehicle.mass_total"].get("missing") is None and rows["vehicle.mass_total"]["display_value"] == 280
+
+    # lastik dosyası: bozuk dosya reddedilir, paketteki atanır
+    bad = {"project": "fs08_on_calisma", "author": "t", "name": "x.tir", "text": "çöp"}
+    assert client.post("/view/tire", json=bad).status_code == 422
+    ok = {"project": "fs08_on_calisma", "author": "t", "builtin": tires[0]["name"]}
+    r = client.post("/view/tire", json=ok)
+    assert r.status_code == 200 and r.json()["revision"] == 2
+    rows = {x["id"]: x for x in client.get("/view/parameters", params={"project": "fs08_on_calisma"}).json()}
+    assert rows["tire.model_file"]["si_value"] == r.json()["asset"]["id"]
+    assert client.post("/view/tire", json=ok).status_code == 200  # aynı dosya: varlık tekrar eklenmez
+
+    # Gate VD içe aktarma, yüklenen .tir metniyle
+    gv = json.loads((REF / "gatevd_fs07c_project.json").read_text(encoding="utf-8"))
+    tir_text = (Path(fs07c.asset_path(fs07c.resolve()["tire.model_file"].value))).read_text(encoding="utf-8")  # type: ignore[arg-type]
+    r = client.post(
+        "/projects/import-gatevd",
+        json={"name": "FS07C kopya", "author": "t", "gatevd": gv, "tire": {"name": "lastik.tir", "text": tir_text}},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["path"] == "fs07c_kopya" and r.json()["report"]["mapped"] > 140
+    assert (
+        client.post("/projects/import-gatevd", json={"name": "Bozuk", "author": "t", "gatevd": {"x": 1}}).status_code
+        == 422
+    )
+    assert "bozuk" not in [x["path"] for x in client.get("/projects").json()]  # yarım proje kalmaz
+
+    # yer tutucu seti
+    r = client.post(
+        "/view/placeholders", json={"project": "fs07c_kopya", "set": "fs07c_rear_hardpoints", "author": "t"}
+    )
+    assert r.status_code == 200 and len(r.json()["added"]) == 10
+    assert (
+        client.post("/view/placeholders", json={"project": "fs07c_kopya", "set": "yok", "author": "t"}).status_code
+        == 422
+    )
+    pl = {x["path"]: x for x in client.get("/projects").json()}
+    assert pl["fs07c_kopya"]["placeholders"] == 10 and pl["fs07c_kopya"]["parameters"] == 159
