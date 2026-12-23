@@ -8,7 +8,10 @@
 - Gate VD'nin doğrusal lastik modeli taşınmadı. MF 6.1 dosyası olmayan bir Gate VD projesi içe aktarılabilir, ama denge
   modülleri lastik dosyası atanana kadar çalışmaz (eksik girdi hatası verir, sessizce varsayılan kullanmaz).
 - Kinematik sol ön (çift salıncak, pushrod, ön rot) ve sol arka köşe (çift salıncak, pushrod, toe link). Arka
-  bağlantı yükleri, direksiyonla birlikte bump, sağ-sol asimetrisi, 3B görünüm ve STEP içe aktarma henüz yok (Faz 3d).
+  bağlantı yükleri ve 3B görünüm var (K-019). Direksiyonla birlikte bump, sağ-sol asimetrisi ve STEP içe aktarma
+  henüz yok.
+- 3B görünümde teker şematik (yüklü yarıçapta halka); rocker, yay-damper, ARB ve şasi çizilmez. Yalpa konumu
+  gösterilmez, yalnız tekerlek yolu.
 - **FS07C arka sert noktaları yer tutucu** (K-016): CAD'den ölçülene kadar arka köşeye dayanan altı gereksinim ve
   arka eğriler geçicidir; arka tutarlılık kontrolleri yer tutucu o hedeflere göre çözüldüğü için zaten geçer.
 - Arka yüklü yarıçap öndekiyle aynı alınıyor (ayrı parametre yok).

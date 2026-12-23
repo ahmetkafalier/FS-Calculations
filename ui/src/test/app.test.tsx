@@ -57,6 +57,18 @@ describe('önizleme modu', () => {
     expect(screen.getAllByText('Geçici').length).toBe(6);
   });
 
+  it('V9 sayfasında 3B kartı: tekerlek yolu kaydırıcısı ve toe/kamber satırları (WebGL gerekmez)', async () => {
+    window.location.hash = '#/gates?gate=V9';
+    mount(snapshotBackend({ fs_engineering: SNAP }));
+    await screen.findByText('3B görünüm: sert noktalar');
+    expect(screen.getByText(/Geçici: arka yer tutucu/)).toBeInTheDocument();
+    const slider = screen.getByLabelText('Tekerlek yolu') as HTMLInputElement;
+    expect(screen.getByText('0 mm')).toBeInTheDocument();
+    fireEvent.change(slider, { target: { value: String(SNAP.poses!.z_mm.length - 1) } });
+    expect(screen.getByText('+30 mm')).toBeInTheDocument();
+    expect(screen.getByText(/Ön köşe/).parentElement).toHaveTextContent(/kamber -3,04°/);
+  });
+
   it('parametreler salt okunur', async () => {
     window.location.hash = '#/parameters';
     mount(snapshotBackend({ fs_engineering: SNAP }));

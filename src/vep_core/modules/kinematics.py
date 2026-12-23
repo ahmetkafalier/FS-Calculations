@@ -30,10 +30,12 @@ __all__ = [
     "HARDPOINTS",
     "REAR_HARDPOINTS",
     "LinkLoads",
+    "RearLinkLoads",
     "RearSuspensionKinematics",
     "SuspensionKinematics",
     "corner_curves",
     "corner_geometry",
+    "corner_poses",
     "rear_corner_geometry",
 ]
 
@@ -154,6 +156,7 @@ class _Corner:
 
         Çözüm aks merkezine taşınmış koordinatlarda yapılır (x' = x − x0); ön akste taşıma yoktur.
         """
+        self.x0 = x0
         if x0:
             hp = {k: (v[0] - x0, v[1], v[2]) for k, v in hp.items()}
         self.A1, self.A2, self.L0 = hp["lower_front_pivot"], hp["lower_rear_pivot"], hp["lower_ball_joint"]
@@ -168,6 +171,7 @@ class _Corner:
         self.kLU, self.lTR = _nrm(_sub(self.U0, self.L0)), _nrm(_sub(self.T20, self.T1))
         self.F0 = self._frame(self.L0, self.U0, self.T20)
         self.qW = self._local(self.W0)
+        self.qP = self._local(self.P20)  # pushrod dış ucu upright'a bağlı (yük modeliyle aynı varsayım)
         self.qS = tuple(_dot(e, self.S0) for e in self.F0)
         self.axT = _dot(_sub(self.T20, self.L0), self.F0[0])
         self.rT = _sub(_sub(self.T20, self.L0), _mul(self.F0[0], self.axT))
@@ -337,6 +341,37 @@ def rear_corner_geometry(i: Mapping[str, Any], roll_gradient: float) -> dict[str
     g = _geometry(_rear_corner(i), roll_gradient)
     g["roll_steer_understeer"] = -g["roll_steer_understeer"]
     return g
+
+
+def corner_poses(k: _Corner, z_mm: Sequence[float]) -> list[dict[str, Any]]:
+    """Tekerlek yolu boyunca hareketli noktalar (taşıt koordinatları, m). Çözülemeyen konum atlanır."""
+    out: list[dict[str, Any]] = []
+
+    def g(p: Vec) -> list[float]:
+        return [p[0] + k.x0, p[1], p[2]]
+
+    for zmm in z_mm:
+        t = k.theta_at(zmm / 1e3)
+        p = k.pose(t, 0.0) if t is not None else None
+        if p is None:
+            continue
+        F = k._frame(p.L, p.U, p.T)
+        P = k._from(F, p.L, k.qP)
+        toe, cam = k.angles(p)
+        out.append(
+            {
+                "z_mm": zmm,
+                "lower_ball_joint": g(p.L),
+                "upper_ball_joint": g(p.U),
+                "tie_rod_outer": g(p.T),
+                "pushrod_outer": g(P),
+                "wheel_center": g(p.W),
+                "spin_axis": list(p.S),
+                "toe": toe,
+                "camber": cam,
+            }
+        )
+    return out
 
 
 def corner_curves(k: _Corner, z_mm: Sequence[float]) -> dict[str, list[float | None]]:
@@ -707,3 +742,166 @@ class RearSuspensionKinematics(CalculationModule):
             outputs={f"rear_suspension_kinematics.{k}": g[self._FROM.get(k, k)] for k, _, _ in self._OUT},
             solver={"pose": "Newton, |kısıt| < 1e-9 m", "sweep": "z ∈ {±30, ±20, ±10, ±5, 0} mm"},
         )
+
+
+REAR_MEMBERS = ("lower_front", "lower_rear", "upper_front", "upper_rear", "toe_link", "pushrod")
+REAR_MEMBER_NAMES = (
+    "Alt salıncak ön kolu",
+    "Alt salıncak arka kolu",
+    "Üst salıncak ön kolu",
+    "Üst salıncak arka kolu",
+    "Toe link",
+    "Pushrod",
+)
+
+
+class RearLinkLoads(CalculationModule):
+    """Arka köşe bağlantı yükleri; ön köşedeki ``link_loads`` ile aynı denge çözümü (K-019).
+
+    Yük durumları ön köşenin karşılığıdır. Viraj: dış arka teker, hedef yanal ivmede skidpad hızında; yük = statik
+    köşe yükü + arka aero payının yarısı + arka elastik/geometrik transfer (1 − LLTD)·M'·a_y / t_r; yanal kuvvet arka
+    aks ihtiyacı m_r·a_y'nin dış/iç teker kapasitesi oranında payı (``steering_effort``'taki ön köşe yöntemiyle aynı).
+    Fren: azami yavaşlamada arka köşe yükü ve o yükteki lastik tepe fren kuvveti. Tümsek: 3 × statik köşe yükü.
+    """
+
+    spec = ModuleSpec(
+        id="rear_link_loads",
+        version="1.0.0",
+        title="Arka süspansiyon bağlantı ve rotil yükleri (statik)",
+        description=(
+            "Arka temas noktasındaki kuvvetten altı iki kuvvet elemanının (dört salıncak kolu, toe link, pushrod) "
+            "eksenel kuvvetleri ve rotil bileşkeleri; üç yük durumu: hedef ivmede viraj dış tekeri, azami fren, "
+            "3 × statik yük tümsek."
+        ),
+        method="6 × 6 denge denklem sistemi (kuvvet ve moment), kısmi pivotlu Gauss eleme; ön köşeyle aynı çözücü.",
+        inputs=(
+            *REAR_CORNER_INPUTS,
+            *TIRE_INPUTS,
+            PortSpec(id="static_loads.weight", dimension=D.FORCE),
+            PortSpec(id="static_loads.axle_load_rear", dimension=D.FORCE),
+            PortSpec(id="static_loads.corner_load_rear", dimension=D.FORCE),
+            PortSpec(id="roll_stiffness.lltd_front", dimension=D.DIMENSIONLESS),
+            PortSpec(id="roll_stiffness.overturning_moment_gradient", dimension=D.MASS_MOMENT),
+            PortSpec(id="braking.max_deceleration", dimension=D.ACCELERATION),
+            PortSpec(id="targets.lateral_acceleration", dimension=D.ACCELERATION),
+            PortSpec(id="tests.skidpad_radius", dimension=D.LENGTH),
+            PortSpec(id="aero.lift_area", dimension=D.AREA),
+            PortSpec(id="aero.balance_front", dimension=D.DIMENSIONLESS),
+            PortSpec(id="environment.air_density", dimension=D.DENSITY),
+            PortSpec(id="vehicle.cg_height", dimension=D.LENGTH),
+            PortSpec(id="environment.gravity", dimension=D.ACCELERATION),
+        ),
+        outputs=tuple(
+            PortSpec(id=f"rear_link_loads.{c}_{m}", dimension=D.FORCE, description=f"{cn}: {mn}; + çekme, − basma")
+            for c, cn in CASES
+            for m, mn in zip(REAR_MEMBERS, REAR_MEMBER_NAMES, strict=True)
+        )
+        + tuple(
+            PortSpec(id=f"rear_link_loads.{c}_{bj}", dimension=D.FORCE, description=f"{cn}: {bn} bileşke kuvveti")
+            for c, cn in CASES
+            for bj, bn in (("lower_ball_joint", "alt rotil"), ("upper_ball_joint", "üst rotil"))
+        )
+        + (
+            PortSpec(
+                id="rear_link_loads.cornering_wheel_load", dimension=D.FORCE, description="Virajda dış arka teker yükü"
+            ),
+            PortSpec(
+                id="rear_link_loads.cornering_lateral_force",
+                dimension=D.FORCE,
+                description="Virajda dış arka teker yanal kuvveti",
+            ),
+            PortSpec(
+                id="rear_link_loads.braking_wheel_load", dimension=D.FORCE, description="Azami frende arka köşe yükü"
+            ),
+            PortSpec(
+                id="rear_link_loads.braking_force",
+                dimension=D.FORCE,
+                description="Azami frende arka teker fren kuvveti",
+            ),
+        ),
+        equations=(
+            Equation(
+                id="equilibrium",
+                latex="\\sum_k f_k \\hat{u}_k + F_C = 0,\\quad \\sum_k \\mathbf{r}_k \\times f_k \\hat{u}_k + \\mathbf{r}_C \\times F_C = 0",
+                description="Upright dengesi; f_k eleman kuvveti, û_k dıştan içe birim vektör",
+                references=("milliken_rcvd",),
+            ),
+            Equation(
+                id="rear_outer_load",
+                latex="F_{z,o} = \\frac{W_r}{2} + \\frac{L_{aero,r}}{2} + (1 - \\chi_f)\\frac{M' a_y}{t_r}",
+                description="Dış arka teker yükü; χ_f ön LLTD, M' devirme momenti gradyanı, skidpad hızında aero",
+                references=("milliken_rcvd",),
+            ),
+            Equation(
+                id="rear_braking_load",
+                latex="F_z = \\frac{W_r - W D h / (g L)}{2},\\ F_x = \\mu_x(F_z) F_z",
+                description="Azami frende arka köşe yükü ve fren kuvveti (temas noktasında)",
+                references=("gillespie",),
+            ),
+        ),
+        assumptions=(
+            Assumption(id="static", text="Statik denge; atalet, darbe ve yorulma katsayıları yok."),
+            Assumption(
+                id="contact_force", text="Kuvvetler temas noktasında; fren ve çekiş momenti upright'tan karşılanır."
+            ),
+            Assumption(id="pushrod_upright", text="Pushrod dış ucu upright'a bağlı varsayılır (ön köşeyle aynı)."),
+            Assumption(
+                id="axle_peak_braking",
+                text="Azami frende arka teker kendi yükündeki tepe fren kuvvetinde (ideal balans); gerçek balansla daha düşük.",
+            ),
+            Assumption(
+                id="no_traction", text="Çekiş (ivmelenme) yük durumu yok; diferansiyel ve aks momenti modellenmedi."
+            ),
+        ),
+        references=(REF_MILLIKEN_K, REF_GILLESPIE_K),
+        validation=ValidationStatus.UNVERIFIED,
+    )
+
+    def compute(self, inputs: Mapping[str, Any], ctx: ComputeContext) -> ComputeResult:
+        i = inputs
+        k = _rear_corner(i)
+        tire = load_tire(ctx.asset_path(i["tire.model_file"]))
+        p = i["tire.inflation_pressure"]
+        W, g, L, h = i["static_loads.weight"], i["environment.gravity"], i["vehicle.wheelbase"], i["vehicle.cg_height"]
+        Wr, Fsr, tr = i["static_loads.axle_load_rear"], i["static_loads.corner_load_rear"], i["vehicle.track_rear"]
+        ay = i["targets.lateral_acceleration"]
+        V2 = ay * i["tests.skidpad_radius"]
+        aR = 0.5 * i["environment.air_density"] * i["aero.lift_area"] * V2 * (1 - i["aero.balance_front"])
+        dW = (1 - i["roll_stiffness.lltd_front"]) * i["roll_stiffness.overturning_moment_gradient"] * ay / tr
+        Fs = Fsr + aR / 2
+        Fo, Fi = Fs + dW, max(0.0, Fs - dW)
+
+        def cap(F: float) -> float:
+            return tire.lateral_peak_mirrored(F, 0.0, p) if F > 1 else 0.0
+
+        co, ci = cap(Fo), cap(Fi)
+        req = Wr / g * ay
+        Fyo = min(req, co + ci) * co / (co + ci) if co + ci > 0 else 0.0
+        Db = i["braking.max_deceleration"]
+        Fzb = (Wr - W * (Db / g) * h / L) / 2
+        if Fzb <= 0:
+            raise ValueError("Azami frende arka köşe yükü sıfırın altında (arka teker kalkıyor); fren yük durumu yok.")
+        Fxb = tire.longitudinal_peak(Fzb, True, 0.0, p)
+        cases: dict[str, Vec] = {
+            "cornering": (0.0, -Fyo, Fo),
+            "braking": (-Fxb, 0.0, Fzb),
+            "bump": (0.0, 0.0, 3 * Fsr),
+        }
+        out: dict[str, float] = {
+            "rear_link_loads.cornering_wheel_load": Fo,
+            "rear_link_loads.cornering_lateral_force": Fyo,
+            "rear_link_loads.braking_wheel_load": Fzb,
+            "rear_link_loads.braking_force": Fxb,
+        }
+        for c, F in cases.items():
+            r = k.solve_loads(F)
+            if r is None:
+                raise ValueError(
+                    "Arka bağlantı sistemi tekil: iki eleman aynı doğrultuda ya da sert noktalar upright'ı taşımıyor."
+                )
+            f, lbj, ubj = r
+            for m, v in zip(REAR_MEMBERS, f, strict=True):
+                out[f"rear_link_loads.{c}_{m}"] = v
+            out[f"rear_link_loads.{c}_lower_ball_joint"] = lbj
+            out[f"rear_link_loads.{c}_upper_ball_joint"] = ubj
+        return ComputeResult(outputs=out)

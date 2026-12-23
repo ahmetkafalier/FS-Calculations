@@ -668,6 +668,22 @@ def view_derived(project: str, scenario: str = "base", units: str = "fs_engineer
         raise HTTPException(404, str(e)) from e
 
 
+class PosesIn(BaseModel):
+    project: str
+    scenario: str = "base"
+    overrides: dict[str, float | list[float]] = Field(default_factory=dict, description="SI; kaydedilmez, önizleme")
+
+
+@app.post("/view/poses")
+def view_poses(req: PosesIn) -> dict[str, Any]:
+    """3B görünüm: sert noktalar ve tekerlek yolunda mekanizma (bekleyen değişikliklerle önizleme)."""
+    s = _open(req.project)
+    try:
+        return views.kinematic_poses(s, req.scenario, req.overrides)
+    except (ProjectError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
 @app.get("/view/curves")
 def view_curves(project: str, scenario: str = "base") -> dict[str, Any]:
     """Ön ve arka köşe kinematik eğrileri: tekerlek yolu (toe, kamber) ve gövde yalpası (yere göre kamber)."""

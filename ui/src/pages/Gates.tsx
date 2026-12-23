@@ -1,6 +1,7 @@
 import { ArrowRight, CircleDashed, CircleDot, Lock, LockOpen, Pencil, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
+import HardpointsCard from '../components/HardpointsCard';
 import { Badge, Button, Card, CardHeader, cn, Dialog, Empty, Field, Input, Mono, StatusBadge } from '../components/ui';
 import { fmtValue, STATUS_ORDER } from '../lib/format';
 import { go, type Route } from '../lib/router';
@@ -136,6 +137,8 @@ function GateDetail({ g, all }: { g: GateRow; all: GateRow[] }) {
         </div>
         <LockBar g={g} all={all} live={live} onLock={() => setDlg('lock')} onUnlock={() => setDlg('unlock')} />
       </Card>
+
+      {g.id === 'V9' && <HardpointsCard />}
 
       <Card>
         <CardHeader

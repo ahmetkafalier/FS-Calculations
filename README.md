@@ -19,6 +19,7 @@ Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 | Faz 1b: yay/ARB/sönüm, şasi burulması, aero, frenleme, fren hidroliği, frenle giriş | `vep_core.modules` | Gate VD regresyonu; bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
 | Gereksinim sistemi: Gate VD tasarım kontrolleri, dayanak türleri (FS kuralı, hedef, kaynak, başlangıç kuralı) | `vep_core.requirements`, `vep check` | [GEREKSINIMLER.md](docs/GEREKSINIMLER.md) |
 | Faz 1c: direksiyon hedefleri, mekanizma, teker geometrisi, direksiyon kuvveti; kütle bütçesi; güç aktarma, restriktör, hızlanma, dayanıklılık | `vep_core.modules` | Gate VD regresyonu; bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
+| Faz 3: sert noktalar, ön ve arka kinematik, ön ve arka bağlantı yükleri, 3B sert nokta görünümü | `vep_core.modules.kinematics`, arayüz | ön köşe Gate VD regresyonu; arka köşe tutarlılık testi (K-019) |
 | HTTP API | `vep_api` | çalışıyor, testli |
 | Komut satırı (`vep`) | `vep_core.cli` | çalışıyor, testli |
 

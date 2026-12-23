@@ -103,6 +103,16 @@ taşınınca 11 geometri çıktısı 1e-9 göreli içinde aynı, roll steer katk
 nokta "placeholder" kaynağıyla doldurulunca 6 arka gereksinimin hepsi `provisional` taşıyor, ön köşeye dayananlar
 taşımıyor; "sert noktalardan güncelle" arka satırları geçici işaretliyor (`test_api.py`).
 
+## Arka bağlantı yükleri ve 3B görünüm (K-019)
+
+`rear_link_loads`: ön köşe noktaları arka aksa taşınıp aynı temas kuvvetiyle çözülünce eleman kuvvetleri ön
+çözücüyle 1e-9 göreli içinde aynı. Modül çıktısında her yük durumunda eleman kuvvetlerinin toplamı temas kuvvetini
+dengeliyor (kalıntı < 1e-6 göreli; moment dengesi ayrıca test edilmiyor, çözücü onu da içeriyor). Tümsekte pushrod
+basmada, viraj teker yükü statikten büyük (`tests/unit/test_rear_kinematics.py`). Gate VD karşılığı yok. `POST /view/poses`: z = 0 konumu statik noktalarla aynı, +30 mm'de teker merkezi
+30 mm yükseliyor, rot iç ucu `overrides` ile değişince bump steer değişiyor (`test_api.py`). Arayüz: Chrome'da
+(SwiftShader WebGL) V9 sayfasında görünüm, tekerlek yolu kaydırıcısı ve nokta seçimi denendi; birim testi WebGL'siz
+kartı sınar (`app.test.tsx`).
+
 ## Sunucu kurulumu (K-018)
 
 `test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,
