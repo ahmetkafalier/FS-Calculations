@@ -28,6 +28,7 @@ from ..store import ProjectError, ProjectSession
 __all__ = ["GATEVD_G", "ImportReport", "MappedValue", "import_gatevd"]
 
 GATEVD_G = 9.81
+_RPM = 2 * math.pi / 60
 _RAD = math.pi / 180
 
 Conv = Callable[[float], float]
@@ -89,12 +90,93 @@ _MAP: dict[str, tuple[str, str, Conv, DataSource]] = {
     "cdisc": ("brakes.disc_specific_heat", "J/(kg·K)", float, I),
     "Fpd": ("brakes.max_pedal_force", "N", float, I),
     "mwet": ("environment.wet_friction_ratio", "-", float, I),
+    # Faz 1c: direksiyon
+    "dimax": ("steering.max_inner_angle_target", "°", lambda x: x * _RAD, T),
+    "ack": ("steering.ackermann_target", "%", lambda x: x / 100, T),
+    "sr": ("steering.ratio_target", "-", float, T),
+    "wv": ("vehicle.overall_width", "mm", lambda x: x / 1e3, I),
+    "ovh": ("vehicle.front_overhang", "mm", lambda x: x / 1e3, I),
+    "kpi": ("steering.kingpin_inclination", "°", lambda x: x * _RAD, I),
+    "cas": ("steering.caster", "°", lambda x: x * _RAD, I),
+    "sl": ("steering.kingpin_offset_at_hub", "mm", lambda x: x / 1e3, I),
+    "ko": ("steering.caster_offset_at_hub", "mm", lambda x: x / 1e3, I),
+    "arm": ("steering.arm_length", "mm", lambda x: x / 1e3, I),
+    "armb": ("steering.arm_angle", "°", lambda x: x * _RAD, I),
+    "rx": ("steering.rack_inner_joint_x", "mm", lambda x: x / 1e3, I),
+    "ry": ("steering.rack_inner_joint_y", "mm", lambda x: x / 1e3, I),
+    "rtr": ("steering.rack_travel", "mm", lambda x: x / 1e3, I),
+    "cfac": ("steering.rack_travel_per_revolution", "mm/tur", lambda x: x / 1e3, I),
+    "etas": ("steering.efficiency", "-", float, I),
+    "tp0": ("tire.pneumatic_trail_initial", "mm", lambda x: x / 1e3, I),
+    # Faz 1c: kütle bütçesi
+    "mF": ("mass.frame", "kg", float, I),
+    "xF": ("mass.frame_x", "mm", lambda x: x / 1e3, I),
+    "zF": ("mass.frame_z", "mm", lambda x: x / 1e3, I),
+    "mD": ("mass.driver", "kg", float, I),
+    "xD": ("mass.driver_x", "mm", lambda x: x / 1e3, I),
+    "zD": ("mass.driver_z", "mm", lambda x: x / 1e3, I),
+    "mM": ("mass.other_systems", "kg", float, I),
+    "xM": ("mass.other_systems_x", "mm", lambda x: x / 1e3, I),
+    "zM": ("mass.other_systems_z", "mm", lambda x: x / 1e3, I),
+    "mA": ("mass.aero_package", "kg", float, I),
+    "xA": ("mass.aero_package_x", "mm", lambda x: x / 1e3, I),
+    "zA": ("mass.aero_package_z", "mm", lambda x: x / 1e3, I),
+    "mP": ("mass.powertrain", "kg", float, I),
+    "xP": ("mass.powertrain_x", "mm", lambda x: x / 1e3, I),
+    "zP": ("mass.powertrain_z", "mm", lambda x: x / 1e3, I),
+    # Faz 1c: güç aktarma ve dayanıklılık
+    "Ppk": ("powertrain.peak_power", "kW", lambda x: x * 1e3, I),
+    "nP": ("powertrain.peak_power_speed", "rpm", lambda x: x * _RPM, I),
+    "Tpk": ("powertrain.peak_torque", "N·m", float, I),
+    "nT": ("powertrain.peak_torque_speed", "rpm", lambda x: x * _RPM, I),
+    "nmax": ("powertrain.max_engine_speed", "rpm", lambda x: x * _RPM, I),
+    "nl": ("powertrain.launch_engine_speed", "rpm", lambda x: x * _RPM, I),
+    "Ie": ("powertrain.engine_inertia", "kg·m²", float, I),
+    "prim": ("powertrain.primary_ratio", "-", float, I),
+    "g1": ("powertrain.gear_ratio_1", "-", float, I),
+    "g2": ("powertrain.gear_ratio_2", "-", float, I),
+    "g3": ("powertrain.gear_ratio_3", "-", float, I),
+    "g4": ("powertrain.gear_ratio_4", "-", float, I),
+    "g5": ("powertrain.gear_ratio_5", "-", float, I),
+    "g6": ("powertrain.gear_ratio_6", "-", float, I),
+    "fd": ("powertrain.final_drive_ratio", "-", float, I),
+    "eta": ("powertrain.drivetrain_efficiency", "-", float, I),
+    "tsh": ("powertrain.shift_time", "s", float, I),
+    "rs": ("powertrain.restrictor_diameter", "mm", lambda x: x / 1e3, I),
+    "bsfc": ("powertrain.brake_specific_fuel_consumption", "g/kWh", lambda x: x * 1e-3 / 3.6e6, I),
+    "vavg": ("targets.endurance_average_speed", "km/h", lambda x: x / 3.6, T),
+    "kcyc": ("tests.endurance_cycle_factor", "-", float, I),
 }
 
 #: Gate VD'de sabit olan, platformda parametre olan değerler
 _CONSTANTS: dict[str, tuple[float, str]] = {
     "environment.air_density": (1.2, "Gate VD sabiti RHO = 1,2 kg/m³"),
     "tests.corner_entry_deceleration": (0.5 * GATEVD_G, "Gate VD sabiti TRAIL_DECEL = 0,5 g"),
+    # Faz 1c
+    "tire.rolling_resistance_coefficient": (0.015, "Gate VD sabiti CRR = 0,015"),
+    "powertrain.torque_curve_low_speed": (
+        1500 * _RPM,
+        "Gate VD tork eğrisi varsayımı: 1500 rpm (dyno eğrisiyle değiştir)",
+    ),
+    "powertrain.torque_curve_low_fraction": (0.45, "Gate VD tork eğrisi varsayımı: 1500 rpm'de 0,45 × azami tork"),
+    "powertrain.torque_curve_overrev_fraction": (
+        0.85,
+        "Gate VD varsayımı: devir sınırında 0,85 × azami güç torku",
+    ),
+    "powertrain.wheel_driveline_inertia": (0.6, "Gate VD kütle faktöründeki 0,6 kg·m² terimi"),
+    "powertrain.restrictor_discharge_coefficient": (0.95, "Gate VD restriktör varsayımı Cd = 0,95"),
+    "powertrain.air_fuel_ratio": (13.0, "Gate VD restriktör varsayımı AFR = 13"),
+    "powertrain.thermal_efficiency": (0.28, "Gate VD restriktör varsayımı η_th = 0,28"),
+    "fuel.lower_heating_value": (43e6, "Gate VD varsayımı LHV = 43 MJ/kg"),
+    "fuel.density": (745.0, "Gate VD varsayımı 0,745 kg/L"),
+    "environment.ambient_pressure": (101325.0, "Gate VD restriktör varsayımı 101,325 kPa"),
+    "environment.ambient_temperature": (293.0, "Gate VD restriktör varsayımı 293 K"),
+    "environment.air_heat_capacity_ratio": (1.4, "Gate VD restriktör varsayımı γ = 1,4"),
+    "environment.air_gas_constant": (287.0, "Gate VD restriktör varsayımı R = 287 J/(kg·K)"),
+    "tests.acceleration_length": (75.0, "Gate VD sabiti ACC_L = 75 m"),
+    "tests.acceleration_rollout": (0.3, "Gate VD sabiti ACC_ST = 0,3 m"),
+    "tests.acceleration_simulation_length": (80.0, "Gate VD sabiti STR_L = 80 m"),
+    "tests.endurance_length": (22000.0, "Gate VD sabiti END_L = 22 km"),
 }
 
 

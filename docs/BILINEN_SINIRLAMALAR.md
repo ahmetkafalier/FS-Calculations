@@ -1,11 +1,17 @@
-# Bilinen sınırlamalar (Faz 1)
+# Bilinen sınırlamalar (Faz 1–1c)
 
 ## Kapsam
-- Katalogda 56 parametre var. Gate VD'nin 102 girdisi (direksiyon, sert noktalar, kütle dağılımı bileşenleri, güç
-  aktarma, hedef bantları) `imported_raw` altında ham hâliyle duruyor; ilgili modüller taşındıkça kataloğa alınacak.
+- Katalogda 127 parametre var. Gate VD'nin 49 girdisi `imported_raw` altında ham hâliyle duruyor: 30 sert nokta
+  koordinatı (V9), doğrusal lastik modeli katsayıları, hedef bantları (K, limit farkı, hızlanma süresi, simit torku),
+  yakıt deposu, motor hacmi, jant yarıçapı, kaliper yarıçapı, sürüş yüksekliği.
 - Gate VD'nin doğrusal lastik modeli taşınmadı. MF 6.1 dosyası olmayan bir Gate VD projesi içe aktarılabilir, ama denge
   modülleri lastik dosyası atanana kadar çalışmaz (eksik girdi hatası verir, sessizce varsayılan kullanmaz).
-- Direksiyon (V6–V8), sert noktalar ve kinematik (V9), kütle entegrasyonu (S1) ve güç aktarma (P1–P3) henüz taşınmadı.
+- Sert noktalı 3B süspansiyon kinematiği ve bağlantı yükleri (V9) henüz taşınmadı (Faz 3).
+- Direksiyon mekanizması düzlemsel (üstten bakış); KPI, kaster ve süspansiyon hareketi mekanizmaya girmiyor.
+- Direksiyon kuvvetinde hizalama momenti MF Mz yerine fırça modeli pnömatik iziyle; iz katsayısı
+  (`tire.pneumatic_trail_initial`) ölçülmüş değil.
+- Tork eğrisi dört noktalı yaklaşım (K-009/5); dayanıklılık enerjisi tur benzetimi değil, tek bir çevrim katsayısı.
+- Hızlanma izi ve diğer eğri çıktıları yok; çıktılar skaler (K-009/7).
 - Gate VD'nin tasarım kontrolleri (hedef bantları, gate kilitleri) henüz yok (K-008/5).
 - Frenle giriş dengesi sürtünme elipsiyle; MF 6.1 birleşik kayma denklemleri yok.
 

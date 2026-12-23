@@ -69,6 +69,9 @@ class Dimension(StrEnum):
     MOMENT_OF_INERTIA = "moment_of_inertia"
     DENSITY = "density"
     SPECIFIC_HEAT = "specific_heat"
+    MASS_FLOW = "mass_flow"
+    SPECIFIC_ENERGY = "specific_energy"
+    SPECIFIC_FUEL_CONSUMPTION = "specific_fuel_consumption"
 
 
 _SI: dict[Dimension, str] = {
@@ -100,6 +103,9 @@ _SI: dict[Dimension, str] = {
     Dimension.MOMENT_OF_INERTIA: "kg*m**2",
     Dimension.DENSITY: "kg/m**3",
     Dimension.SPECIFIC_HEAT: "J/(kg*K)",
+    Dimension.MASS_FLOW: "kg/s",
+    Dimension.SPECIFIC_ENERGY: "J/kg",
+    Dimension.SPECIFIC_FUEL_CONSUMPTION: "kg/J",
 }
 
 #: Gösterim birimi setleri. Hesap her zaman SI'dır; bunlar yalnızca arayüz ve rapor içindir.
@@ -119,6 +125,11 @@ DISPLAY_PRESETS: dict[str, dict[Dimension, str]] = {
         Dimension.TEMPERATURE: "degC",
         Dimension.VOLUME_COMPLIANCE: "mm**3/bar",
         Dimension.ANGULAR_VELOCITY: "rpm",
+        Dimension.POWER: "kW",
+        Dimension.MASS_FLOW: "g/s",
+        Dimension.SPECIFIC_ENERGY: "MJ/kg",
+        Dimension.SPECIFIC_FUEL_CONSUMPTION: "g/(kW*h)",
+        Dimension.ENERGY: "kJ",
     },
 }
 

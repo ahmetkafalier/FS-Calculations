@@ -36,8 +36,8 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 5. **Lastik basıncı** MF 6.1 basınç terimleriyle hesaba girer; Gate VD nominal basınçta sabitti (125 kPa'da aynı).
 
 ## K-008 · Faz 1b taşımasındaki farklar (2026-12-23)
-1. **Aero kontrol hızı** hedef azami hızdır. Gate VD hedef ile hesaplanan azami hızın küçüğünü alıyordu; güç aktarma
-   modülü taşınınca bu bağ yeniden kurulacak. FS07C'de ikisi aynı (110 km/h).
+1. **Aero kontrol hızı** hedef azami hızdır. Gate VD hedef ile hesaplanan azami hızın küçüğünü alıyordu. FS07C'de
+   ikisi aynı (110 km/h). Bu bağ K-009/1 ile kurulmayacak.
 2. **Disk ısınmasında duruş hızı** hedef azami hızdır; Gate VD hesaplanan azami hızı (113,4 km/h) kullanıyordu.
 3. **Islak zemin:** azami yavaşlama μ'nün ıslak oranıyla ölçeklendiği kapasite eşitliğinden çözülür; Gate VD
    kuru azami yavaşlamayı 0,65 ile çarpıyordu.
@@ -46,6 +46,27 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 5. **Tasarım kontrolleri taşınmadı.** Gate VD'nin "hedef bandında mı" kontrolleri (gate'ler) uygulama katmanında,
    ayrı bir gereksinim/doğrulama sistemi olarak yeniden kurulacak. Modüller yalnız fiziksel olarak uygulanamaz ya da
    model dışı durumlar için tanılama üretir (ör. negatif ARB, sürüş katılığı ≥ lastik katılığı, önce arka kilitlenme).
+
+## K-009 · Faz 1c taşımasındaki farklar (2026-12-23)
+1. **Aero ve fren modülleri güç aktarmaya bağlanmadı.** Aero kontrolü ve disk ısınması hedef azami hızla
+   (`targets.top_speed`) yapılır. Sebep: fren ya da aero çalışan biri motor verisi girmeden analiz alabilsin; bir
+   tasarım hedefine göre boyutlandırma da mühendislik açısından geçerli. Bunun yerine `powertrain` modülü hesaplanan
+   azami hız hedefin altındaysa uyarı, üstündeyse bilgi tanılaması üretir.
+2. **Azami hız** kök bulmayla çözülür; Gate VD 0,25 m/s'lik ızgarada son pozitif artık kuvveti alıyordu. FS07C'de
+   araç son viteste devir sınırında: 31,56 m/s (Gate VD 31,50).
+3. **Restriktör** ψ(γ) kapalı formdan hesaplanır; Gate VD γ = 1,4 için 0,5787'ye yuvarlıyordu (göreli fark 6e-6).
+4. **Direksiyon kuvvetindeki direksiyon açısı** platformun kararlı-durum aks modeliyle (K-006) ve gerçekleşen
+   devrilme momentiyle (yalpa terimi dahil) hesaplanır. Gate VD `W·h` kullanıyordu. FS07C'de ortalama teker açısı
+   9,2897° (Gate VD 9,2878°); farkın çoğu K-006'dan, `W·h` ile platform 9,2901° veriyor.
+5. **Koda gömülü sabitler parametre oldu:** tork eğrisi biçimi (1500 rpm, 0,45 ve 0,85 oranları), teker ve aktarma
+   ataleti (0,6 kg·m²), restriktör ve yakıt değerleri (Cd, p₀, T₀, γ, R, AFR, LHV, η_th, yakıt yoğunluğu), yuvarlanma
+   direnci (0,015) ve test mesafeleri (75 m, 0,3 m, 80 m, 22 km). İçe aktarıcı bunları Gate VD değerleriyle ve
+   "Gate VD varsayımı" notuyla yazar. Tork eğrisi bir dinamometre eğrisi değil; ölçüm gelince eğri tablosu desteği
+   eklenecek.
+6. **Mekanizma çözülemezse modül hata verir.** Gate VD'de ilk adım başarısız olunca kod çöküyordu (KNOWN_ISSUES).
+   Platform hangi kremayer yolunda çözümün koptuğunu söyleyen bir hata verir; bağlı modüller BLOCKED olur.
+7. **Hızlanma izi (zaman–hız eğrisi) ve vites anları** çıktı değil; çıktılar skaler. Eğri çıktıları arayüz fazında
+   eklenecek.
 
 ## K-007 · Yerçekimi açık bir parametre (2026-12-23)
 **Bağlam:** Gate VD sabit G = 9,81 kullanıyor; standart değer 9,80665. **Karar:** `environment.gravity` proje
