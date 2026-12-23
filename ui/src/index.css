@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-bg: light-dark(#f6f7f9, #0e1116);
+  --color-panel: light-dark(#ffffff, #151a21);
+  --color-panel-2: light-dark(#f1f3f6, #1b212a);
+  --color-line: light-dark(#e2e6ec, #262d38);
+  --color-fg: light-dark(#141a22, #e6e9ee);
+  --color-fg-2: light-dark(#4b5563, #a3acb9);
+  --color-fg-3: light-dark(#7b8494, #6f7988);
+  --color-accent: light-dark(#1f5fd6, #6aa0ff);
+  --color-accent-soft: light-dark(#e8f0fe, #17263f);
+
+  --color-pass: light-dark(#127a4b, #4cc38a);
+  --color-pass-soft: light-dark(#e3f4ec, #12291f);
+  --color-warn: light-dark(#a15c00, #f0b44c);
+  --color-warn-soft: light-dark(#fdf1de, #2e2412);
+  --color-fail: light-dark(#c42b2b, #ff7a73);
+  --color-fail-soft: light-dark(#fde8e7, #331716);
+  --color-info: light-dark(#1d6fa3, #6cc0f0);
+  --color-info-soft: light-dark(#e2f1fa, #132634);
+  --color-ne: light-dark(#6b45b8, #b69cff);
+  --color-ne-soft: light-dark(#efe9fb, #231c36);
+  --color-muted: light-dark(#7b8494, #6f7988);
+  --color-muted-soft: light-dark(#eef0f3, #1c222b);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-bg text-fg font-sans antialiased;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.katex {
+  font-size: 1.02em;
+}

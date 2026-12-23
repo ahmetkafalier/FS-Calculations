@@ -102,10 +102,13 @@ def evaluate(
             continue
         q = float(rq.quantity(get))
         brs, violated = [], []
+        qd = _disp(q, unit, rq.dimension)
         for b in rq.bounds:
             lim = b.value(get)
             ok = b.holds(q, lim)
             margin = (q - lim) if b.op in (">=", ">") else (lim - q)
+            ld = _disp(lim, unit, rq.dimension)
+            dm = (qd - ld) if b.op in (">=", ">") else (ld - qd)
             brs.append(
                 BoundResult(
                     op=b.op,
@@ -114,22 +117,31 @@ def evaluate(
                     severity=b.severity,
                     holds=ok,
                     margin=margin if math.isfinite(margin) else math.nan,
+                    display_limit=ld if math.isfinite(ld) else None,
+                    display_margin=dm if math.isfinite(dm) else None,
                 )
             )
             if not ok:
                 violated.append(b.severity)
         status = worst(violated) if violated else Status.PASS
-        qd = _disp(q, unit, rq.dimension)
         parts = []
         for br in brs:
-            ld = _disp(br.limit, unit, rq.dimension)
+            ld = br.display_limit if br.display_limit is not None else math.nan
             mark = "✓" if br.holds else "✗"
             parts.append(f"{mark} {_SYM[br.op]} {_fmt(ld, unit)}")
         msg = f"{_fmt(qd, unit)}; " + ", ".join(parts)
         if rq.rationale and status != Status.PASS:
             msg += f". {rq.rationale}"
         results.append(
-            RequirementResult(**base, status=status, value=q if math.isfinite(q) else None, bounds=brs, message=msg)
+            RequirementResult(
+                **base,
+                status=status,
+                value=q if math.isfinite(q) else None,
+                display_value=qd if math.isfinite(qd) else None,
+                unit_label=pretty_unit(unit),
+                bounds=brs,
+                message=msg,
+            )
         )
     counts = {s.value: sum(r.status == s for r in results) for s in Status}
     return RequirementReport(

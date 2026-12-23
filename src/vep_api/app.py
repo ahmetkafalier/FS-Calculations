@@ -13,12 +13,12 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from vep_core import __version__
+from vep_core import __version__, views
 from vep_core.calc import AnalysisRecord
 from vep_core.modules import default_engine
 from vep_core.params import CATALOG, DataSource, ValidationStatus, ValueKind
 from vep_core.project import ProjectError, ProjectSession, parameter_set_hash
-from vep_core.requirements import REQUIREMENTS, RequirementReport, evaluate, save_report
+from vep_core.requirements import RequirementReport, evaluate, save_report
 from vep_core.units import DISPLAY_PRESETS, from_si
 
 app = FastAPI(title="KOU Formula Vehicle Engineering Platform", version=__version__)
@@ -162,25 +162,7 @@ def analyse(project: str, req: AnalysisRequest) -> AnalysisRecord:
 @app.get("/requirements")
 def requirements() -> list[dict[str, Any]]:
     """Gereksinim kataloğu: kimlik, gate, dayanak, kullanılan büyüklükler, sınırlar."""
-    return [
-        {
-            "id": r.id,
-            "version": r.version,
-            "gate": r.gate,
-            "department": r.department,
-            "title": r.title,
-            "basis": r.basis.value,
-            "dimension": r.dimension.value,
-            "uses": list(r.all_ids),
-            "bounds": [
-                {"op": b.op, "limit": b.limit, "severity": b.severity.value, "factor": b.factor, "offset": b.offset}
-                for b in r.bounds
-            ],
-            "levers": list(r.levers),
-            "references": list(r.references),
-        }
-        for r in REQUIREMENTS
-    ]
+    return views.requirement_catalog()
 
 
 class CheckRequest(BaseModel):
@@ -212,3 +194,77 @@ def check(project: str, req: CheckRequest) -> RequirementReport:
         rec.save(s.folder)
         save_report(rep, s.folder)
     return rep
+
+
+# ---------------------------------------------------------------------------------------------------- arayüz uçları
+# Proje yolu sorgu parametresidir: ``/projects/{project:path}/…`` biçimi alt yolları yuttuğu için burada kullanılmaz.
+def _units(units: str) -> str:
+    if units not in DISPLAY_PRESETS:
+        raise HTTPException(400, f"Bilinmeyen birim seti: {units}")
+    return units
+
+
+@app.get("/projects")
+def projects() -> list[dict[str, Any]]:
+    """Çalışma alanındaki projeler (bir alt klasör derinliğe kadar)."""
+    root, out = workspace(), []
+    for f in sorted([*root.glob("*/project.json"), *root.glob("*/*/project.json")]):
+        try:
+            s = ProjectSession.open(f.parent)
+        except ProjectError:
+            continue
+        out.append({"path": str(f.parent.relative_to(root)), "name": s.project.name, "revision": s.project.revision})
+    return out
+
+
+@app.get("/view/parameters")
+def view_parameters(project: str, scenario: str = "base", units: str = "fs_engineering") -> list[dict[str, Any]]:
+    s = _open(project)
+    try:
+        return views.parameter_rows(s, scenario, _units(units))
+    except ProjectError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.get("/view/revisions")
+def view_revisions(project: str, units: str = "fs_engineering") -> list[dict[str, Any]]:
+    return views.revision_rows(_open(project), _units(units))
+
+
+@app.get("/view/summary")
+def view_summary(project: str) -> dict[str, Any]:
+    return views.project_summary(_open(project))
+
+
+class EvaluateRequest(BaseModel):
+    project: str
+    scenario: str = "base"
+    units: str = "fs_engineering"
+    save: bool = True
+
+
+@app.post("/view/evaluate")
+def view_evaluate(req: EvaluateRequest) -> dict[str, Any]:
+    """Analiz + gereksinimler, arayüz için gösterim biriminde."""
+    s = _open(req.project)
+    try:
+        rec, rep = views.evaluate_project(s, ENGINE, req.scenario, _units(req.units), save=req.save)
+    except (ProjectError, KeyError) as e:
+        raise HTTPException(404, str(e)) from e
+    return {
+        "analysis": {
+            "analysis_id": rec.analysis_id,
+            "status": rec.status.value,
+            "created_at": rec.created_at.isoformat(),
+            "parameter_set_hash": rec.parameter_set_hash,
+            "modules": views.display_outputs(rec, ENGINE, req.units),
+        },
+        "requirements": rep.model_dump(mode="json", by_alias=True),
+    }
+
+
+def mount_ui(ui_dir: Path) -> None:
+    """Derlenmiş arayüzü köke bağlar (``vep serve``). API yolları önceliklidir."""
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")

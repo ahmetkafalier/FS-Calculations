@@ -1,0 +1,288 @@
+import { Pencil, Search, Trash2, Undo2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+
+import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
+import { fmtValue, nf, SOURCE, VALIDATION } from '../lib/format';
+import { type Route } from '../lib/router';
+import { storage, useStore } from '../lib/store';
+import type { ParamRow, Source } from '../lib/types';
+
+const SOURCE_TONE: Record<Source, string> = {
+  measured: 'pass',
+  calculated: 'info',
+  estimated: 'warn',
+  design_target: 'accent',
+  imported: 'muted',
+};
+
+export default function Parameters({ route }: { route: Route }) {
+  const st = useStore();
+  const focus = route.q.get('id');
+  const [q, setQ] = useState('');
+  const [group, setGroup] = useState<string>(focus ? focus.split('.')[0] : '');
+  const [editing, setEditing] = useState<ParamRow | null>(null);
+  const [applyOpen, setApplyOpen] = useState(false);
+  const live = st.backend?.mode === 'live';
+
+  useEffect(() => {
+    if (focus) {
+      setGroup(focus.split('.')[0]);
+      requestAnimationFrame(() => document.getElementById(`p-${focus}`)?.scrollIntoView?.({ block: "center" }));
+    }
+  }, [focus]);
+
+  const groups = useMemo(() => {
+    const m = new Map<string, { name: string; n: number }>();
+    for (const p of st.params) m.set(p.group, { name: p.group_name, n: (m.get(p.group)?.n ?? 0) + 1 });
+    return [...m.entries()];
+  }, [st.params]);
+  const pend = new Map(st.pending.map((c) => [c.id, c]));
+  const rows = st.params.filter(
+    (p) =>
+      (!group || p.group === group) &&
+      (!q || `${p.name} ${p.id} ${p.description}`.toLocaleLowerCase('tr').includes(q.toLocaleLowerCase('tr'))),
+  );
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
+      <Card className="h-fit">
+        <div className="p-2">
+          <GroupBtn active={!group} onClick={() => setGroup('')} name="Tümü" n={st.params.length} />
+          {groups.map(([g, { name, n }]) => (
+            <GroupBtn key={g} active={group === g} onClick={() => setGroup(g)} name={name} n={n} />
+          ))}
+        </div>
+      </Card>
+
+      <div className="min-w-0 space-y-4">
+        {st.pending.length > 0 && (
+          <Card className="border-accent/40">
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="flex-1 text-sm">
+                <span className="font-medium">{st.pending.length} bekleyen değişiklik.</span>{' '}
+                <span className="text-fg-2">Hepsi tek revizyon olarak, bir sebeple kaydedilir; ardından analiz yeniden çalışır.</span>
+              </div>
+              <Button size="sm" variant="ghost" onClick={st.clearPending}>
+                <Undo2 className="size-3.5" /> Vazgeç
+              </Button>
+              <Button size="sm" variant="primary" onClick={() => setApplyOpen(true)}>
+                Kaydet ve hesapla
+              </Button>
+            </div>
+            <div className="divide-y divide-line border-t border-line">
+              {st.pending.map((c) => (
+                <div key={c.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+                  <span className="flex-1">{c.name}</span>
+                  <span className="num text-fg-3">
+                    {nf(c.previous)} → <b className="text-fg">{nf(c.value)}</b> {c.unit_label}
+                  </span>
+                  <Badge tone={SOURCE_TONE[c.source]}>{SOURCE[c.source]}</Badge>
+                  <button onClick={() => st.unstage(c.id)} className="text-fg-3 hover:text-fail" aria-label="Kaldır">
+                    <Trash2 className="size-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-fg-3" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Parametre ara (ad, kimlik, açıklama)" className="pl-9" />
+        </div>
+
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-line bg-panel-2 text-xs text-fg-3">
+                <tr>
+                  <th className="px-4 py-2 text-left font-medium">Parametre</th>
+                  <th className="px-4 py-2 text-right font-medium">Değer</th>
+                  <th className="px-2 py-2 text-left font-medium">Birim</th>
+                  <th className="px-4 py-2 text-left font-medium">Kaynak</th>
+                  <th className="px-4 py-2 text-left font-medium">Doğrulama</th>
+                  <th className="px-2 py-2 text-right font-medium">Rev.</th>
+                  <th className="w-10" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((p) => {
+                  const c = pend.get(p.id);
+                  return (
+                    <tr key={p.id} id={`p-${p.id}`} className={cn('align-top hover:bg-panel-2/60', p.id === focus && 'bg-accent-soft/50')}>
+                      <td className="px-4 py-2">
+                        <div title={p.description}>{p.name}</div>
+                        <Mono>{p.id}</Mono>
+                        {p.note && <div className="mt-0.5 text-[11px] text-fg-3">{p.note}</div>}
+                      </td>
+                      <td className="num px-4 py-2 text-right whitespace-nowrap">
+                        {c ? (
+                          <>
+                            <span className="text-fg-3 line-through">{fmtValue(p.display_value ?? p.si_value)}</span>{' '}
+                            <b className="text-accent">{nf(c.value)}</b>
+                          </>
+                        ) : (
+                          fmtValue(p.display_value ?? p.si_value)
+                        )}
+                      </td>
+                      <td className="px-2 py-2 text-fg-3">{p.unit_label}</td>
+                      <td className="px-4 py-2">
+                        <Badge tone={SOURCE_TONE[p.source]}>{SOURCE[p.source]}</Badge>
+                      </td>
+                      <td className="px-4 py-2">
+                        <Badge tone={p.validation === 'unverified' ? 'muted' : 'pass'}>{VALIDATION[p.validation]}</Badge>
+                      </td>
+                      <td className="num px-2 py-2 text-right text-fg-3">{p.revision}</td>
+                      <td className="px-2 py-1.5">
+                        {p.kind === 'scalar' && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditing(p)}
+                            disabled={!live}
+                            title={live ? 'Değiştir' : 'Önizlemede değiştirilemez'}
+                            aria-label={`${p.name} değiştir`}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {rows.length === 0 && <Empty>Aramaya uyan parametre yok.</Empty>}
+          </div>
+        </Card>
+      </div>
+
+      {editing && <EditDialog p={editing} onClose={() => setEditing(null)} />}
+      <ApplyDialog open={applyOpen} onClose={() => setApplyOpen(false)} />
+    </div>
+  );
+}
+
+function GroupBtn({ active, onClick, name, n }: { active: boolean; onClick: () => void; name: string; n: number }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        'flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-sm text-fg-2 hover:bg-panel-2',
+        active && 'bg-accent-soft font-medium text-accent hover:bg-accent-soft',
+      )}
+    >
+      <span>{name}</span>
+      <span className="num text-xs text-fg-3">{n}</span>
+    </button>
+  );
+}
+
+function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
+  const st = useStore();
+  const cur = typeof p.display_value === 'number' ? p.display_value : null;
+  const staged = st.pending.find((c) => c.id === p.id);
+  const [val, setVal] = useState(String(staged?.value ?? cur ?? '').replace('.', ','));
+  const [source, setSource] = useState<Source>(staged?.source ?? p.source);
+  const [note, setNote] = useState(staged?.note ?? '');
+  const num = Number(val.replace(',', '.'));
+  const out =
+    Number.isFinite(num) &&
+    ((p.display_min != null && num < p.display_min) || (p.display_max != null && num > p.display_max));
+  const ok = val.trim() !== '' && Number.isFinite(num) && !out && num !== cur;
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={p.name}
+      description={p.description || undefined}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            İptal
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!ok}
+            onClick={() => {
+              st.stage({ id: p.id, name: p.name, value: num, unit: p.display_unit ?? p.si_unit, unit_label: p.unit_label ?? '', source, note, previous: cur });
+              onClose();
+            }}
+          >
+            Bekleyenlere ekle
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Mono>{p.id}</Mono>
+        <Field
+          label={`Değer (${p.unit_label || 'birimsiz'})`}
+          hint={
+            <>
+              Şu an {fmtValue(p.display_value)} {p.unit_label}. Kabul aralığı {nf(p.display_min)} … {nf(p.display_max)}.
+              {out && <span className="ml-1 text-fail">Aralık dışında.</span>}
+            </>
+          }
+        >
+          <Input autoFocus inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} className="num" />
+        </Field>
+        <Field label="Veri kaynağı" hint="Tahmini değeri ölçülmüş gibi işaretleme: bütün sonuçların güvenilirliği buna dayanır.">
+          <Select value={source} onChange={(e) => setSource(e.target.value as Source)} className="w-full">
+            {Object.entries(SOURCE).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Kaynak notu" hint="Ölçüm yöntemi, belge, hesap dosyası…">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ör. 2026-12-23 köşe tartımı" />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}
+
+function ApplyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const st = useStore();
+  const [reason, setReason] = useState('');
+  const [author, setAuthor] = useState(storage.get('vep.author') ?? '');
+  const ok = reason.trim().length >= 3 && author.trim().length > 0;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title="Değişiklikleri kaydet"
+      description={`${st.pending.length} parametre tek revizyon olarak kaydedilecek ve analiz yeniden çalışacak.`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            İptal
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!ok || !!st.busy}
+            onClick={async () => {
+              storage.set('vep.author', author.trim());
+              await st.apply(reason.trim(), author.trim());
+              setReason('');
+              onClose();
+            }}
+          >
+            Kaydet ve hesapla
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Değişikliğin sebebi" hint="Zorunlu. Revizyon geçmişinde ve raporlarda görünür.">
+          <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="ör. Ön LLTD'yi frenle giriş dengesi için artır" />
+        </Field>
+        <Field label="Yapan">
+          <Input value={author} onChange={(e) => setAuthor(e.target.value)} />
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

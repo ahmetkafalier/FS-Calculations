@@ -82,6 +82,16 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 5. Aks limiti kök bulucusunun üst sınırı 40 m/s²'den 100 m/s²'ye çıkarıldı. Yüksek aero yükünde (CL·A 4,5, %60 ön)
    ön aks limiti 40 m/s²'yi aşınca `aero_performance` hata veriyordu. Bir çözücü aralığı; fizik değişmedi.
 
+## K-011 · Arayüz teknolojisi ve veri akışı (2026-12-23)
+1. Vite + React 19 + TypeScript + Tailwind 4; Radix (diyalog), Lucide, KaTeX. shadcn bileşenleri CLI ile üretilmedi,
+   aynı tarzda elle yazıldı: az sayıda bileşen gerekiyor ve her biri depoda okunabilir.
+2. Arayüz mühendislik hesabı yapmaz; gösterim birimine çevirme ve biçimlendirme Python tarafında
+   (`vep_core.views`). Böylece API, komut satırı ve önizleme aynı sayıları gösterir.
+3. Parametre değişiklikleri bekleyen listesinde toplanır ve tek revizyon olarak kaydedilir. Sebep zorunlu, veri
+   kaynağı her değişiklikte seçilir; kabul aralığı dışı değer arayüzde girilemez, sunucu da reddeder.
+4. Sunucu yoksa arayüz `snapshot.json`'u salt okunur açar (önizleme modu). Değişiklik ve analiz düğmeleri kapalı.
+5. Hesap sonuçları sayfası (KaTeX) ayrı parça olarak yüklenir; ana paket 108 kB gzip.
+
 ## K-007 · Yerçekimi açık bir parametre (2026-12-23)
 **Bağlam:** Gate VD sabit G = 9,81 kullanıyor; standart değer 9,80665. **Karar:** `environment.gravity` proje
 parametresi. Gate VD içe aktarımı 9,81 yazar ve Gate VD'deki "°/g", "g" değerlerini 9,81 ile çevirir; böylece Gate VD

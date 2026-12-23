@@ -1,0 +1,86 @@
+import '@testing-library/jest-dom/vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup } from '@testing-library/react';
+
+import App from '../App';
+import { snapshotBackend, type Backend } from '../lib/api';
+import { nf, worst } from '../lib/format';
+import { StoreProvider } from '../lib/store';
+import type { Snapshot } from '../lib/types';
+import snap from './fs07c_snapshot.json';
+
+const SNAP = snap as unknown as Snapshot;
+afterEach(() => {
+  cleanup();
+  window.location.hash = '';
+});
+
+describe('biçim yardımcıları', () => {
+  it('Türkçe sayı biçimi ve en kötü durum', () => {
+    expect(nf(1234.5678)).toBe('1.235');
+    expect(nf(-0.0634)).toBe('-0,0634');
+    expect(nf(null)).toBe('—');
+    expect(worst(['pass', 'warn', 'info'])).toBe('warn');
+    expect(worst(['pass', 'not_evaluated', 'warn'])).toBe('not_evaluated');
+    expect(worst(['fail', 'not_evaluated'])).toBe('fail');
+  });
+});
+
+function mount(backend: Backend) {
+  return render(
+    <StoreProvider backend={backend}>
+      <App />
+    </StoreProvider>,
+  );
+}
+
+describe('önizleme modu', () => {
+  it('genel bakış gereksinim sayılarını ve gate durumunu gösterir', async () => {
+    mount(snapshotBackend({ fs_engineering: SNAP }));
+    await screen.findByText('Gate durumu');
+    const pass = SNAP.requirements.counts.pass;
+    expect(screen.getAllByText(String(pass)).length).toBeGreaterThan(0);
+    expect(screen.getByTitle(/V6 · Direksiyon hedefleri/)).toHaveTextContent('1/2 geçti');
+    expect(screen.getByText(/Önizleme: FS07C/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Analizi çalıştır/ })).toBeDisabled();
+  });
+
+  it('parametreler salt okunur', async () => {
+    window.location.hash = '#/parameters';
+    mount(snapshotBackend({ fs_engineering: SNAP }));
+    const btn = await screen.findByRole('button', { name: 'Hedef ön LLTD değiştir' });
+    expect(btn).toBeDisabled();
+  });
+});
+
+describe('canlı mod', () => {
+  it('bekleyen değişiklik tek revizyon olarak sebebiyle gönderilir', async () => {
+    const base = snapshotBackend({ fs_engineering: SNAP });
+    const apply = vi.fn(async () => 2);
+    const backend: Backend = { ...base, mode: 'live', applyChanges: apply };
+    window.location.hash = '#/parameters?id=targets.lltd_front';
+    mount(backend);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hedef ön LLTD değiştir' }));
+    const dlg = await screen.findByRole('dialog');
+    const input = within(dlg).getByDisplayValue('52');
+    fireEvent.change(input, { target: { value: '200' } });
+    expect(within(dlg).getByText('Aralık dışında.')).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: 'Bekleyenlere ekle' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: '50,5' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Bekleyenlere ekle' }));
+    await screen.findByText(/1 bekleyen değişiklik/);
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet ve hesapla' }));
+    const d2 = await screen.findByRole('dialog');
+    const save = within(d2).getByRole('button', { name: 'Kaydet ve hesapla' });
+    expect(save).toBeDisabled(); // sebep zorunlu
+    fireEvent.change(within(d2).getByPlaceholderText(/frenle giriş/), { target: { value: 'LLTD denemesi' } });
+    fireEvent.change(within(d2).getAllByRole('textbox')[1], { target: { value: 'Ahmet' } });
+    await act(async () => fireEvent.click(save));
+    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+    const [reason, author, changes] = apply.mock.calls[0] as unknown as [string, string, { id: string; value: number; unit: string }[]];
+    expect(reason).toBe('LLTD denemesi');
+    expect(author).toBe('Ahmet');
+    expect(changes).toEqual([expect.objectContaining({ id: 'targets.lltd_front', value: 50.5, unit: 'percent' })]);
+  });
+});

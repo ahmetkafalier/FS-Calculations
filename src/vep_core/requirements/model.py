@@ -118,6 +118,8 @@ class BoundResult(BaseModel):
     severity: Status
     holds: bool
     margin: float  # pozitif = sınırın güvenli tarafında, SI
+    display_limit: float | None = None
+    display_margin: float | None = None
 
 
 class RequirementResult(BaseModel):
@@ -130,6 +132,8 @@ class RequirementResult(BaseModel):
     status: Status
     value: float | None = None
     dimension: str
+    display_value: float | None = None
+    unit_label: str = ""
     bounds: list[BoundResult] = Field(default_factory=list)
     message: str = ""
     levers: list[str] = Field(default_factory=list)

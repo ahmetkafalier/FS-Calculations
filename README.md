@@ -2,7 +2,7 @@
 
 Formula Student araçları için modüler araç mühendisliği platformu. İlk doğrulama aracı: **FS07C**.
 
-**Durum: Faz 1, 1b ve 1d tamam; Gate VD hesapları ve kontrolleri (sert noktalı V9 hariç) taşındı: 20 modül, 66 gereksinim.** Arayüz yok, komut satırı ve HTTP API var.
+**Durum: Faz 1, 1b, 1d ve 2a tamam: 20 hesap modülü, 66 gereksinim, web arayüzü (`vep serve`).**
 Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 
 ## Faz 1'de olanlar
@@ -38,6 +38,14 @@ vep import-gatevd tests/reference/gatevd_fs07c_project.json ~/projeler/fs07c \
 vep params ~/projeler/fs07c                 # parametreler, kaynakları ve revizyonları
 vep analyze ~/projeler/fs07c                # bütün modüller; sonuç runs/ altına kaydedilir
 vep revisions ~/projeler/fs07c              # değişiklik geçmişi ve sebepleri
+vep check ~/projeler/fs07c                  # analiz + gereksinimler
+```
+
+Arayüz:
+
+```bash
+cd ui && npm ci && npm run build && cd ..   # bir kez
+vep serve --workspace ~/projeler            # http://127.0.0.1:8000/
 ```
 
 API:
@@ -80,6 +88,7 @@ mypy                        # strict
 - [Veri modeli ve birimler](docs/VERI_MODELI.md)
 - [Hesap modülü standardı](docs/MODUL_STANDARDI.md)
 - [Gereksinim sistemi](docs/GEREKSINIMLER.md)
+- [Arayüz](docs/ARAYUZ.md)
 - [Doğrulama kaydı](docs/DOGRULAMA.md)
 - [Mimari kararlar](docs/KARARLAR.md)
 - [Bilinen sınırlamalar](docs/BILINEN_SINIRLAMALAR.md)
