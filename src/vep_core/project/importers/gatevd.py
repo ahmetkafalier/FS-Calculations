@@ -146,6 +146,19 @@ _MAP: dict[str, tuple[str, str, Conv, DataSource]] = {
     "bsfc": ("powertrain.brake_specific_fuel_consumption", "g/kWh", lambda x: x * 1e-3 / 3.6e6, I),
     "vavg": ("targets.endurance_average_speed", "km/h", lambda x: x / 3.6, T),
     "kcyc": ("tests.endurance_cycle_factor", "-", float, I),
+    # Gereksinim hedefleri ve donanım ölçüleri
+    "Kmin": ("targets.understeer_gradient_min", "°/g (g=9,81)", lambda x: x * _RAD / GATEVD_G, T),
+    "Kmax": ("targets.understeer_gradient_max", "°/g (g=9,81)", lambda x: x * _RAD / GATEVD_G, T),
+    "mgMin": ("targets.limit_balance_min", "g (g=9,81)", lambda x: x * GATEVD_G, T),
+    "mgMax": ("targets.limit_balance_max", "g (g=9,81)", lambda x: x * GATEVD_G, T),
+    "accT": ("targets.acceleration_time", "s", float, T),
+    "Tsw": ("targets.max_steering_torque", "N·m", float, T),
+    "hp": ("tests.hairpin_diameter", "m", float, I),
+    "rh": ("vehicle.ride_height", "mm", lambda x: x / 1e3, I),
+    "cc": ("powertrain.displacement", "cm³", lambda x: x * 1e-6, I),
+    "tank": ("powertrain.fuel_tank_volume", "L", lambda x: x * 1e-3, I),
+    "rimr": ("wheel.rim_inner_radius", "mm", lambda x: x / 1e3, I),
+    "rcal": ("brakes.caliper_outer_radius", "mm", lambda x: x / 1e3, I),
 }
 
 #: Gate VD'de sabit olan, platformda parametre olan değerler

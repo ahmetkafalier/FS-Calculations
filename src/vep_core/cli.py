@@ -1,4 +1,4 @@
-"""Komut satırı: ``vep import-gatevd``, ``vep params``, ``vep analyze``, ``vep revisions``."""
+"""Komut satırı: ``vep import-gatevd``, ``vep params``, ``vep analyze``, ``vep check``, ``vep revisions``."""
 
 from __future__ import annotations
 
@@ -11,19 +11,8 @@ from .modules import default_engine
 from .params import CATALOG, ValueKind
 from .project import ProjectSession, parameter_set_hash
 from .project.importers import import_gatevd
-from .units import DISPLAY_PRESETS, from_si
-
-_PRETTY = {
-    "dimensionless": "",
-    "percent": "%",
-    "gn": "g",
-    "deg/gn": "°/g",
-    "deg": "°",
-    "m/s**2": "m/s²",
-    "kg*m": "kg·m",
-    "N*m/deg": "N·m/°",
-    "N/deg": "N/°",
-}
+from .requirements import Status, evaluate, save_report
+from .units import DISPLAY_PRESETS, from_si, pretty_unit
 
 
 def _fmt(pid: str, x: float, preset: str) -> str:
@@ -39,7 +28,7 @@ def _fmt(pid: str, x: float, preset: str) -> str:
         return "tanımsız"
     v = from_si(x, unit, dim)
     assert isinstance(v, float)
-    return f"{v:.5g} {_PRETTY.get(unit, unit)}".rstrip()
+    return f"{v:.5g} {pretty_unit(unit)}".rstrip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,6 +49,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--scenario", default="base")
     r.add_argument("--units", default="fs_engineering", choices=list(DISPLAY_PRESETS))
     r.add_argument("--no-save", action="store_true")
+    c = sub.add_parser("check", help="Analizi çalıştır ve gereksinimleri değerlendir")
+    c.add_argument("folder", type=Path)
+    c.add_argument("--scenario", default="base")
+    c.add_argument("--units", default="fs_engineering", choices=list(DISPLAY_PRESETS))
+    c.add_argument("--all", action="store_true", help="geçenleri de göster")
+    c.add_argument("--no-save", action="store_true")
     v = sub.add_parser("revisions", help="Revizyon geçmişi")
     v.add_argument("folder", type=Path)
     args = ap.parse_args(argv)
@@ -97,6 +92,25 @@ def main(argv: list[str] | None = None) -> int:
         parameter_set_hash=parameter_set_hash(params),
         asset_resolver=s.asset_path,
     )
+    if args.cmd == "check":
+        report = evaluate(rec, params, units=args.units)
+        icon = {"pass": "✓", "info": "i", "warn": "!", "fail": "✗", "not_applicable": "-", "not_evaluated": "?"}
+        gate = None
+        for res in report.results:
+            if res.status == Status.PASS and not args.all:
+                continue
+            if res.gate != gate:
+                gate = res.gate
+                print(f"\n{gate}")
+            print(f"  {icon[res.status.value]} [{res.basis.value}] {res.title}: {res.message}")
+        cnt = report.counts
+        print(
+            f"\n{len(report.results)} gereksinim: {cnt['pass']} geçti, {cnt['warn']} uyarı, {cnt['fail']} kaldı, "
+            f"{cnt['info']} bilgi, {cnt['not_evaluated']} değerlendirilemedi, {cnt['not_applicable']} uygulanmaz"
+        )
+        if not args.no_save:
+            print("Kaydedildi:", rec.save(s.folder), save_report(report, s.folder))
+        return 1 if cnt["fail"] or cnt["not_evaluated"] else 0
     for run in rec.runs:
         print(f"[{run.status.value}] {run.module_id} {run.module_version} ({run.validation.value})")
         for k, x in run.outputs.items():

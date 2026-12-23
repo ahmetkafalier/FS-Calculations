@@ -2,7 +2,7 @@
 
 Formula Student araçları için modüler araç mühendisliği platformu. İlk doğrulama aracı: **FS07C**.
 
-**Durum: Faz 1 ve 1b tamam; Gate VD hesapları (sert noktalı V9 hariç) taşındı, 19 modül.** Arayüz yok, komut satırı ve HTTP API var.
+**Durum: Faz 1, 1b ve 1d tamam; Gate VD hesapları ve kontrolleri (sert noktalı V9 hariç) taşındı: 20 modül, 66 gereksinim.** Arayüz yok, komut satırı ve HTTP API var.
 Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 
 ## Faz 1'de olanlar
@@ -17,6 +17,7 @@ Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 | MF 6.1 lastik modeli (.tir okuyucu dahil) | `vep_core.tire` | referansla doğrulanmış (sınırlı) |
 | Pilot modüller: statik yükler, yalpa geometrisi, lastik, kararlı-durum denge | `vep_core.modules` | bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
 | Faz 1b: yay/ARB/sönüm, şasi burulması, aero, frenleme, fren hidroliği, frenle giriş | `vep_core.modules` | Gate VD regresyonu; bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
+| Gereksinim sistemi: Gate VD tasarım kontrolleri, dayanak türleri (FS kuralı, hedef, kaynak, başlangıç kuralı) | `vep_core.requirements`, `vep check` | [GEREKSINIMLER.md](docs/GEREKSINIMLER.md) |
 | Faz 1c: direksiyon hedefleri, mekanizma, teker geometrisi, direksiyon kuvveti; kütle bütçesi; güç aktarma, restriktör, hızlanma, dayanıklılık | `vep_core.modules` | Gate VD regresyonu; bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
 | HTTP API | `vep_api` | çalışıyor, testli |
 | Komut satırı (`vep`) | `vep_core.cli` | çalışıyor, testli |
@@ -78,6 +79,7 @@ mypy                        # strict
 - [Mimari](docs/MIMARI.md)
 - [Veri modeli ve birimler](docs/VERI_MODELI.md)
 - [Hesap modülü standardı](docs/MODUL_STANDARDI.md)
+- [Gereksinim sistemi](docs/GEREKSINIMLER.md)
 - [Doğrulama kaydı](docs/DOGRULAMA.md)
 - [Mimari kararlar](docs/KARARLAR.md)
 - [Bilinen sınırlamalar](docs/BILINEN_SINIRLAMALAR.md)

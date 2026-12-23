@@ -126,7 +126,6 @@ def test_restrictor_choked_flow() -> None:
         "powertrain.air_fuel_ratio": 13.0,
         "fuel.lower_heating_value": 43e6,
         "powertrain.thermal_efficiency": 0.28,
-        "powertrain.peak_power": 80e3,
     }
     r = Restrictor().compute(i, CTX)
     psi = (2 / 2.4) ** (2.4 / 0.8)
@@ -134,7 +133,6 @@ def test_restrictor_choked_flow() -> None:
     mdot = math.pi / 4 * 0.02**2 * 101325 * math.sqrt(1.4 / (287 * 293)) * psi
     assert r.outputs["restrictor.choked_mass_flow"] == pytest.approx(mdot)
     assert mdot == pytest.approx(0.0752, abs=5e-4)
-    assert any(d.code == "power_above_restrictor_limit" for d in r.diagnostics)
 
 
 def test_endurance_hand_calculation() -> None:
@@ -177,10 +175,6 @@ def test_drivetrain_physics(fs07c: ProjectSession, engine: Engine) -> None:
     # sürükleme çok yüksek: azami hız güçle sınırlı ve devir sınırının altında
     drag = _run(fs07c, engine, aero__drag_area=4.0, powertrain__final_drive_ratio=2.95)
     assert drag.output("powertrain.top_speed") < drag.output("powertrain.rev_limited_speed_top_gear")
-    assert any(
-        d.code == "top_speed_below_target"
-        for d in next(r for r in drag.runs if r.module_id == "powertrain").diagnostics
-    )
 
 
 def test_steering_effort_physics(fs07c: ProjectSession, engine: Engine) -> None:

@@ -79,7 +79,14 @@ faktörleri, hızlanma (süre, hız, vites sayısı) ve dayanıklılık göreli 
 | Restriktör güç sınırı | 66,133 kW | 66,133 kW | göreli 6e-6 (K-009/3) |
 | 75 m süresi | 3,808 s | 3,808 s | aynı |
 
+## Gereksinim durumlarının Gate VD'ye karşı regresyonu
+
+Referans: `tests/reference/gatevd_fs07c_checks.json` (Gate VD `c34b543`, `checks()`). Dört vaka: seçilen tasarım,
+LLTD %48, balans %58 ve 32 girdinin birden değiştirildiği zorlama vakası (Gate VD'de 21 kalan, 13 uyarı). 66
+gereksinimin hepsi dört vakada Gate VD ile aynı durumu veriyor. Seçilen tasarımda iki uyarı var: hedef ve gerçekleşen
+simit kilit açısı 120°'nin üstünde (137,6° ve 134,6°).
+
 ## Test türleri ve kapsam
 
-`pytest` → 126 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
+`pytest` → 137 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
 entegrasyonu. Satır kapsaması %95 (`pytest --cov=vep_core --cov=vep_api`).

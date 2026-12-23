@@ -1,0 +1,2100 @@
+{
+ "source": "Gate VD c34b543 checks()",
+ "cases": {
+  "final": {
+   "inputs_override": {},
+   "checks": [
+    [
+     "V0",
+     "ok",
+     "K bandı tutarlı"
+    ],
+    [
+     "V1",
+     "ok",
+     "Dingil mesafesi ≥ 1525 mm (FS)"
+    ],
+    [
+     "V1",
+     "ok",
+     "Küçük iz ≥ büyük izin %75'i (FS)"
+    ],
+    [
+     "V1",
+     "ok",
+     "60° tilt testi (rijit, t/2h; FS IN7.1)"
+    ],
+    [
+     "V1",
+     "ok",
+     "Yerden yükseklik payı"
+    ],
+    [
+     "V2",
+     "ok",
+     "Lastik verisinin geçerlilik aralığı"
+    ],
+    [
+     "V2",
+     "ok",
+     "Mekanik tutunma ↔ hedef ay"
+    ],
+    [
+     "V2",
+     "ok",
+     "Lastik modeli: MF 6.1"
+    ],
+    [
+     "V3",
+     "ok",
+     "Understeer gradyanı K hedef bandında"
+    ],
+    [
+     "V3",
+     "ok",
+     "Oversteer: kritik hız"
+    ],
+    [
+     "V3",
+     "ok",
+     "Limit dengesi hedef bandında"
+    ],
+    [
+     "V3",
+     "ok",
+     "Aerosuz limit ↔ hedef ay"
+    ],
+    [
+     "V3",
+     "warn",
+     "Limite yakın davranış"
+    ],
+    [
+     "V3",
+     "ok",
+     "Limite yakın yerel K (MF 6.1)"
+    ],
+    [
+     "V3",
+     "ok",
+     "Frenle viraja giriş dengesi (MF 6.1)"
+    ],
+    [
+     "V4",
+     "ok",
+     "Yalpa moment kolu"
+    ],
+    [
+     "V4",
+     "ok",
+     "LLTD hedefi elastik olarak kurulabilir mi?"
+    ],
+    [
+     "V4",
+     "ok",
+     "Jacking riski"
+    ],
+    [
+     "V5",
+     "ok",
+     "Sürüş katılığı < lastik katılığı"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön/arka frekans oranı"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön ARB uygulanabilir"
+    ],
+    [
+     "V5",
+     "ok",
+     "Arka ARB uygulanabilir"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön dış tekerlek kamberi @ 1,50 g"
+    ],
+    [
+     "V5",
+     "ok",
+     "Arka dış tekerlek kamberi @ 1,50 g"
+    ],
+    [
+     "V6",
+     "ok",
+     "Dönüş çapı (FS D6.1.1 / D7.1.1, tanım D1.1.10)"
+    ],
+    [
+     "V6",
+     "warn",
+     "Simit kilit açısı"
+    ],
+    [
+     "V6",
+     "info",
+     "Ackermann yorumu"
+    ],
+    [
+     "V7",
+     "ok",
+     "Kingpin eğimi (arkadan itişli araç)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Scrub yarıçapı (yerde yanal ofset)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Mekanik iz"
+    ],
+    [
+     "V7",
+     "ok",
+     "Limit hissi (pnömatik iz payı)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Dış ön kamber, direksiyon dahil @ 1,50 g"
+    ],
+    [
+     "V7",
+     "info",
+     "Spindle uzunluğu ve tepme"
+    ],
+    [
+     "V8",
+     "ok",
+     "Bağlantı tam kilide kadar çalışıyor"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen Ackermann ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen kilit açısı ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen direksiyon oranı ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen dönüş çapı"
+    ],
+    [
+     "V8",
+     "ok",
+     "Rot–kol açısı (iletim açısı)"
+    ],
+    [
+     "V8",
+     "warn",
+     "Simit açısı (ortadan kilide)"
+    ],
+    [
+     "V8",
+     "ok",
+     "Simit torku @ skidpad 1,50 g"
+    ],
+    [
+     "V8",
+     "info",
+     "Simit torkunun limite yaklaşırken değişimi"
+    ],
+    [
+     "V8",
+     "info",
+     "Fren dengesizliği tepmesi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Duran araçta simit torku"
+    ],
+    [
+     "V9",
+     "ok",
+     "Süspansiyon mekanizması çözülüyor"
+    ],
+    [
+     "V9",
+     "ok",
+     "KPI ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Caster ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Spindle uzunluğu ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Yan görünüş ofseti ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Roll center ↔ V4 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kamber geri kazanımı ↔ V4 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Direksiyon kolu uzunluğu ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Direksiyon kolu açısı ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kremayer konumu ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kremayer iç mafsal aralığı ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Bump steer"
+    ],
+    [
+     "V9",
+     "ok",
+     "Understeer gradyanı (roll steer dahil)"
+    ],
+    [
+     "V9",
+     "ok",
+     "Rotiller jant içinde"
+    ],
+    [
+     "V9",
+     "ok",
+     "Pushrod açısı"
+    ],
+    [
+     "V9",
+     "info",
+     "Bağlantı ve rotil yükleri (statik)"
+    ],
+    [
+     "S1",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "S1",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "S1",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "S2",
+     "ok",
+     "Burulma katılığı ↔ VD LLTD"
+    ],
+    [
+     "S2",
+     "ok",
+     "Katılık referansı (Milliken 18.3)"
+    ],
+    [
+     "A1",
+     "ok",
+     "Skidpad ay ↔ VD hedefi"
+    ],
+    [
+     "A1",
+     "ok",
+     "Yüksek hızda K (110 km/h)"
+    ],
+    [
+     "A1",
+     "ok",
+     "Yüksek hızda limit dengesi"
+    ],
+    [
+     "A1",
+     "ok",
+     "Aero sıkışması ↔ yerden yükseklik"
+    ],
+    [
+     "A2",
+     "ok",
+     "Azami hız ↔ VD hedefi"
+    ],
+    [
+     "A2",
+     "ok",
+     "Aero verimi L/D"
+    ],
+    [
+     "A2",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "A2",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "A2",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "P1",
+     "ok",
+     "Silindir hacmi (FS CV)"
+    ],
+    [
+     "P1",
+     "ok",
+     "Restriktör çapı (benzin)"
+    ],
+    [
+     "P1",
+     "ok",
+     "Güç ↔ restriktör boğulmuş akışı"
+    ],
+    [
+     "P1",
+     "ok",
+     "Tork eğrisi tutarlılığı"
+    ],
+    [
+     "P2",
+     "ok",
+     "Azami hız ↔ VD hedefi"
+    ],
+    [
+     "P2",
+     "ok",
+     "75 m ivmelenme ↔ VD hedefi"
+    ],
+    [
+     "P2",
+     "ok",
+     "Kalkış ↔ çekiş"
+    ],
+    [
+     "P1",
+     "ok",
+     "Kalkış devri < devir sınırı"
+    ],
+    [
+     "P2",
+     "ok",
+     "Vites oranları azalan sırada"
+    ],
+    [
+     "P2",
+     "ok",
+     "Azami hız hedefi ↔ 80 m düzlük"
+    ],
+    [
+     "P2",
+     "ok",
+     "En az bir vites"
+    ],
+    [
+     "P3",
+     "ok",
+     "Endurance yakıtı"
+    ],
+    [
+     "P3",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "P3",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "P3",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "S3",
+     "ok",
+     "Önce ön aks kilitlenmeli"
+    ],
+    [
+     "S3",
+     "ok",
+     "Fren verimi"
+    ],
+    [
+     "S3",
+     "ok",
+     "Dört tekerlek kilidi ↔ pedal kuvveti"
+    ],
+    [
+     "S3",
+     "ok",
+     "Kaliper jant içine sığıyor"
+    ],
+    [
+     "S3",
+     "ok",
+     "Kaliper ↔ disk etkin yarıçapı"
+    ],
+    [
+     "S3",
+     "ok",
+     "Hat basıncı"
+    ],
+    [
+     "S3",
+     "ok",
+     "Balans çubuğu: kuruda önce ön kilitlenebilmeli"
+    ],
+    [
+     "S3",
+     "ok",
+     "Balans çubuğu: ıslak zemin ayarı"
+    ],
+    [
+     "S3",
+     "info",
+     "Dağılım geçiş yavaşlaması"
+    ],
+    [
+     "S3",
+     "ok",
+     "Ana merkez stroku"
+    ],
+    [
+     "S3",
+     "info",
+     "Pedal yolu (tam kilit)"
+    ],
+    [
+     "S3",
+     "info",
+     "Disk sıcaklık artışı (tek duruş)"
+    ],
+    [
+     "S3",
+     "info",
+     "Fren kazancı"
+    ]
+   ]
+  },
+  "lltd48": {
+   "inputs_override": {
+    "lltd": 48
+   },
+   "checks": [
+    [
+     "V0",
+     "ok",
+     "K bandı tutarlı"
+    ],
+    [
+     "V1",
+     "ok",
+     "Dingil mesafesi ≥ 1525 mm (FS)"
+    ],
+    [
+     "V1",
+     "ok",
+     "Küçük iz ≥ büyük izin %75'i (FS)"
+    ],
+    [
+     "V1",
+     "ok",
+     "60° tilt testi (rijit, t/2h; FS IN7.1)"
+    ],
+    [
+     "V1",
+     "ok",
+     "Yerden yükseklik payı"
+    ],
+    [
+     "V2",
+     "ok",
+     "Lastik verisinin geçerlilik aralığı"
+    ],
+    [
+     "V2",
+     "ok",
+     "Mekanik tutunma ↔ hedef ay"
+    ],
+    [
+     "V2",
+     "ok",
+     "Lastik modeli: MF 6.1"
+    ],
+    [
+     "V3",
+     "ok",
+     "Understeer gradyanı K hedef bandında"
+    ],
+    [
+     "V3",
+     "ok",
+     "Oversteer: kritik hız"
+    ],
+    [
+     "V3",
+     "ok",
+     "Limit dengesi hedef bandında"
+    ],
+    [
+     "V3",
+     "ok",
+     "Aerosuz limit ↔ hedef ay"
+    ],
+    [
+     "V3",
+     "warn",
+     "Limite yakın davranış"
+    ],
+    [
+     "V3",
+     "warn",
+     "Limite yakın yerel K (MF 6.1)"
+    ],
+    [
+     "V3",
+     "warn",
+     "Frenle viraja giriş dengesi (MF 6.1)"
+    ],
+    [
+     "V4",
+     "ok",
+     "Yalpa moment kolu"
+    ],
+    [
+     "V4",
+     "ok",
+     "LLTD hedefi elastik olarak kurulabilir mi?"
+    ],
+    [
+     "V4",
+     "ok",
+     "Jacking riski"
+    ],
+    [
+     "V5",
+     "ok",
+     "Sürüş katılığı < lastik katılığı"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön/arka frekans oranı"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön ARB uygulanabilir"
+    ],
+    [
+     "V5",
+     "ok",
+     "Arka ARB uygulanabilir"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön dış tekerlek kamberi @ 1,50 g"
+    ],
+    [
+     "V5",
+     "ok",
+     "Arka dış tekerlek kamberi @ 1,50 g"
+    ],
+    [
+     "V6",
+     "ok",
+     "Dönüş çapı (FS D6.1.1 / D7.1.1, tanım D1.1.10)"
+    ],
+    [
+     "V6",
+     "warn",
+     "Simit kilit açısı"
+    ],
+    [
+     "V6",
+     "info",
+     "Ackermann yorumu"
+    ],
+    [
+     "V7",
+     "ok",
+     "Kingpin eğimi (arkadan itişli araç)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Scrub yarıçapı (yerde yanal ofset)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Mekanik iz"
+    ],
+    [
+     "V7",
+     "ok",
+     "Limit hissi (pnömatik iz payı)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Dış ön kamber, direksiyon dahil @ 1,50 g"
+    ],
+    [
+     "V7",
+     "info",
+     "Spindle uzunluğu ve tepme"
+    ],
+    [
+     "V8",
+     "ok",
+     "Bağlantı tam kilide kadar çalışıyor"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen Ackermann ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen kilit açısı ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen direksiyon oranı ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen dönüş çapı"
+    ],
+    [
+     "V8",
+     "ok",
+     "Rot–kol açısı (iletim açısı)"
+    ],
+    [
+     "V8",
+     "warn",
+     "Simit açısı (ortadan kilide)"
+    ],
+    [
+     "V8",
+     "ok",
+     "Simit torku @ skidpad 1,50 g"
+    ],
+    [
+     "V8",
+     "info",
+     "Simit torkunun limite yaklaşırken değişimi"
+    ],
+    [
+     "V8",
+     "info",
+     "Fren dengesizliği tepmesi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Duran araçta simit torku"
+    ],
+    [
+     "V9",
+     "ok",
+     "Süspansiyon mekanizması çözülüyor"
+    ],
+    [
+     "V9",
+     "ok",
+     "KPI ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Caster ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Spindle uzunluğu ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Yan görünüş ofseti ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Roll center ↔ V4 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kamber geri kazanımı ↔ V4 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Direksiyon kolu uzunluğu ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Direksiyon kolu açısı ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kremayer konumu ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kremayer iç mafsal aralığı ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Bump steer"
+    ],
+    [
+     "V9",
+     "ok",
+     "Understeer gradyanı (roll steer dahil)"
+    ],
+    [
+     "V9",
+     "ok",
+     "Rotiller jant içinde"
+    ],
+    [
+     "V9",
+     "ok",
+     "Pushrod açısı"
+    ],
+    [
+     "V9",
+     "info",
+     "Bağlantı ve rotil yükleri (statik)"
+    ],
+    [
+     "S1",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "S1",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "S1",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "S2",
+     "ok",
+     "Burulma katılığı ↔ VD LLTD"
+    ],
+    [
+     "S2",
+     "ok",
+     "Katılık referansı (Milliken 18.3)"
+    ],
+    [
+     "A1",
+     "ok",
+     "Skidpad ay ↔ VD hedefi"
+    ],
+    [
+     "A1",
+     "ok",
+     "Yüksek hızda K (110 km/h)"
+    ],
+    [
+     "A1",
+     "ok",
+     "Yüksek hızda limit dengesi"
+    ],
+    [
+     "A1",
+     "ok",
+     "Aero sıkışması ↔ yerden yükseklik"
+    ],
+    [
+     "A2",
+     "ok",
+     "Azami hız ↔ VD hedefi"
+    ],
+    [
+     "A2",
+     "ok",
+     "Aero verimi L/D"
+    ],
+    [
+     "A2",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "A2",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "A2",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "P1",
+     "ok",
+     "Silindir hacmi (FS CV)"
+    ],
+    [
+     "P1",
+     "ok",
+     "Restriktör çapı (benzin)"
+    ],
+    [
+     "P1",
+     "ok",
+     "Güç ↔ restriktör boğulmuş akışı"
+    ],
+    [
+     "P1",
+     "ok",
+     "Tork eğrisi tutarlılığı"
+    ],
+    [
+     "P2",
+     "ok",
+     "Azami hız ↔ VD hedefi"
+    ],
+    [
+     "P2",
+     "ok",
+     "75 m ivmelenme ↔ VD hedefi"
+    ],
+    [
+     "P2",
+     "ok",
+     "Kalkış ↔ çekiş"
+    ],
+    [
+     "P1",
+     "ok",
+     "Kalkış devri < devir sınırı"
+    ],
+    [
+     "P2",
+     "ok",
+     "Vites oranları azalan sırada"
+    ],
+    [
+     "P2",
+     "ok",
+     "Azami hız hedefi ↔ 80 m düzlük"
+    ],
+    [
+     "P2",
+     "ok",
+     "En az bir vites"
+    ],
+    [
+     "P3",
+     "ok",
+     "Endurance yakıtı"
+    ],
+    [
+     "P3",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "P3",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "P3",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "S3",
+     "ok",
+     "Önce ön aks kilitlenmeli"
+    ],
+    [
+     "S3",
+     "ok",
+     "Fren verimi"
+    ],
+    [
+     "S3",
+     "ok",
+     "Dört tekerlek kilidi ↔ pedal kuvveti"
+    ],
+    [
+     "S3",
+     "ok",
+     "Kaliper jant içine sığıyor"
+    ],
+    [
+     "S3",
+     "ok",
+     "Kaliper ↔ disk etkin yarıçapı"
+    ],
+    [
+     "S3",
+     "ok",
+     "Hat basıncı"
+    ],
+    [
+     "S3",
+     "ok",
+     "Balans çubuğu: kuruda önce ön kilitlenebilmeli"
+    ],
+    [
+     "S3",
+     "ok",
+     "Balans çubuğu: ıslak zemin ayarı"
+    ],
+    [
+     "S3",
+     "info",
+     "Dağılım geçiş yavaşlaması"
+    ],
+    [
+     "S3",
+     "ok",
+     "Ana merkez stroku"
+    ],
+    [
+     "S3",
+     "info",
+     "Pedal yolu (tam kilit)"
+    ],
+    [
+     "S3",
+     "info",
+     "Disk sıcaklık artışı (tek duruş)"
+    ],
+    [
+     "S3",
+     "info",
+     "Fren kazancı"
+    ]
+   ]
+  },
+  "bb58": {
+   "inputs_override": {
+    "bb": 58
+   },
+   "checks": [
+    [
+     "V0",
+     "ok",
+     "K bandı tutarlı"
+    ],
+    [
+     "V1",
+     "ok",
+     "Dingil mesafesi ≥ 1525 mm (FS)"
+    ],
+    [
+     "V1",
+     "ok",
+     "Küçük iz ≥ büyük izin %75'i (FS)"
+    ],
+    [
+     "V1",
+     "ok",
+     "60° tilt testi (rijit, t/2h; FS IN7.1)"
+    ],
+    [
+     "V1",
+     "ok",
+     "Yerden yükseklik payı"
+    ],
+    [
+     "V2",
+     "ok",
+     "Lastik verisinin geçerlilik aralığı"
+    ],
+    [
+     "V2",
+     "ok",
+     "Mekanik tutunma ↔ hedef ay"
+    ],
+    [
+     "V2",
+     "ok",
+     "Lastik modeli: MF 6.1"
+    ],
+    [
+     "V3",
+     "ok",
+     "Understeer gradyanı K hedef bandında"
+    ],
+    [
+     "V3",
+     "ok",
+     "Oversteer: kritik hız"
+    ],
+    [
+     "V3",
+     "ok",
+     "Limit dengesi hedef bandında"
+    ],
+    [
+     "V3",
+     "ok",
+     "Aerosuz limit ↔ hedef ay"
+    ],
+    [
+     "V3",
+     "warn",
+     "Limite yakın davranış"
+    ],
+    [
+     "V3",
+     "ok",
+     "Limite yakın yerel K (MF 6.1)"
+    ],
+    [
+     "V3",
+     "warn",
+     "Frenle viraja giriş dengesi (MF 6.1)"
+    ],
+    [
+     "V4",
+     "ok",
+     "Yalpa moment kolu"
+    ],
+    [
+     "V4",
+     "ok",
+     "LLTD hedefi elastik olarak kurulabilir mi?"
+    ],
+    [
+     "V4",
+     "ok",
+     "Jacking riski"
+    ],
+    [
+     "V5",
+     "ok",
+     "Sürüş katılığı < lastik katılığı"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön/arka frekans oranı"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön ARB uygulanabilir"
+    ],
+    [
+     "V5",
+     "ok",
+     "Arka ARB uygulanabilir"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön dış tekerlek kamberi @ 1,50 g"
+    ],
+    [
+     "V5",
+     "ok",
+     "Arka dış tekerlek kamberi @ 1,50 g"
+    ],
+    [
+     "V6",
+     "ok",
+     "Dönüş çapı (FS D6.1.1 / D7.1.1, tanım D1.1.10)"
+    ],
+    [
+     "V6",
+     "warn",
+     "Simit kilit açısı"
+    ],
+    [
+     "V6",
+     "info",
+     "Ackermann yorumu"
+    ],
+    [
+     "V7",
+     "ok",
+     "Kingpin eğimi (arkadan itişli araç)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Scrub yarıçapı (yerde yanal ofset)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Mekanik iz"
+    ],
+    [
+     "V7",
+     "ok",
+     "Limit hissi (pnömatik iz payı)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Dış ön kamber, direksiyon dahil @ 1,50 g"
+    ],
+    [
+     "V7",
+     "info",
+     "Spindle uzunluğu ve tepme"
+    ],
+    [
+     "V8",
+     "ok",
+     "Bağlantı tam kilide kadar çalışıyor"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen Ackermann ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen kilit açısı ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen direksiyon oranı ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Gerçekleşen dönüş çapı"
+    ],
+    [
+     "V8",
+     "ok",
+     "Rot–kol açısı (iletim açısı)"
+    ],
+    [
+     "V8",
+     "warn",
+     "Simit açısı (ortadan kilide)"
+    ],
+    [
+     "V8",
+     "ok",
+     "Simit torku @ skidpad 1,50 g"
+    ],
+    [
+     "V8",
+     "info",
+     "Simit torkunun limite yaklaşırken değişimi"
+    ],
+    [
+     "V8",
+     "info",
+     "Fren dengesizliği tepmesi"
+    ],
+    [
+     "V8",
+     "ok",
+     "Duran araçta simit torku"
+    ],
+    [
+     "V9",
+     "ok",
+     "Süspansiyon mekanizması çözülüyor"
+    ],
+    [
+     "V9",
+     "ok",
+     "KPI ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Caster ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Spindle uzunluğu ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Yan görünüş ofseti ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Roll center ↔ V4 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kamber geri kazanımı ↔ V4 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Direksiyon kolu uzunluğu ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Direksiyon kolu açısı ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kremayer konumu ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kremayer iç mafsal aralığı ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Bump steer"
+    ],
+    [
+     "V9",
+     "ok",
+     "Understeer gradyanı (roll steer dahil)"
+    ],
+    [
+     "V9",
+     "ok",
+     "Rotiller jant içinde"
+    ],
+    [
+     "V9",
+     "ok",
+     "Pushrod açısı"
+    ],
+    [
+     "V9",
+     "info",
+     "Bağlantı ve rotil yükleri (statik)"
+    ],
+    [
+     "S1",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "S1",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "S1",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "S2",
+     "ok",
+     "Burulma katılığı ↔ VD LLTD"
+    ],
+    [
+     "S2",
+     "ok",
+     "Katılık referansı (Milliken 18.3)"
+    ],
+    [
+     "A1",
+     "ok",
+     "Skidpad ay ↔ VD hedefi"
+    ],
+    [
+     "A1",
+     "ok",
+     "Yüksek hızda K (110 km/h)"
+    ],
+    [
+     "A1",
+     "ok",
+     "Yüksek hızda limit dengesi"
+    ],
+    [
+     "A1",
+     "ok",
+     "Aero sıkışması ↔ yerden yükseklik"
+    ],
+    [
+     "A2",
+     "ok",
+     "Azami hız ↔ VD hedefi"
+    ],
+    [
+     "A2",
+     "ok",
+     "Aero verimi L/D"
+    ],
+    [
+     "A2",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "A2",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "A2",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "P1",
+     "ok",
+     "Silindir hacmi (FS CV)"
+    ],
+    [
+     "P1",
+     "ok",
+     "Restriktör çapı (benzin)"
+    ],
+    [
+     "P1",
+     "ok",
+     "Güç ↔ restriktör boğulmuş akışı"
+    ],
+    [
+     "P1",
+     "ok",
+     "Tork eğrisi tutarlılığı"
+    ],
+    [
+     "P2",
+     "ok",
+     "Azami hız ↔ VD hedefi"
+    ],
+    [
+     "P2",
+     "ok",
+     "75 m ivmelenme ↔ VD hedefi"
+    ],
+    [
+     "P2",
+     "ok",
+     "Kalkış ↔ çekiş"
+    ],
+    [
+     "P1",
+     "ok",
+     "Kalkış devri < devir sınırı"
+    ],
+    [
+     "P2",
+     "ok",
+     "Vites oranları azalan sırada"
+    ],
+    [
+     "P2",
+     "ok",
+     "Azami hız hedefi ↔ 80 m düzlük"
+    ],
+    [
+     "P2",
+     "ok",
+     "En az bir vites"
+    ],
+    [
+     "P3",
+     "ok",
+     "Endurance yakıtı"
+    ],
+    [
+     "P3",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "P3",
+     "ok",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "P3",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "S3",
+     "ok",
+     "Önce ön aks kilitlenmeli"
+    ],
+    [
+     "S3",
+     "ok",
+     "Fren verimi"
+    ],
+    [
+     "S3",
+     "ok",
+     "Dört tekerlek kilidi ↔ pedal kuvveti"
+    ],
+    [
+     "S3",
+     "ok",
+     "Kaliper jant içine sığıyor"
+    ],
+    [
+     "S3",
+     "ok",
+     "Kaliper ↔ disk etkin yarıçapı"
+    ],
+    [
+     "S3",
+     "ok",
+     "Hat basıncı"
+    ],
+    [
+     "S3",
+     "ok",
+     "Balans çubuğu: kuruda önce ön kilitlenebilmeli"
+    ],
+    [
+     "S3",
+     "ok",
+     "Balans çubuğu: ıslak zemin ayarı"
+    ],
+    [
+     "S3",
+     "info",
+     "Dağılım geçiş yavaşlaması"
+    ],
+    [
+     "S3",
+     "ok",
+     "Ana merkez stroku"
+    ],
+    [
+     "S3",
+     "info",
+     "Pedal yolu (tam kilit)"
+    ],
+    [
+     "S3",
+     "info",
+     "Disk sıcaklık artışı (tek duruş)"
+    ],
+    [
+     "S3",
+     "info",
+     "Fren kazancı"
+    ]
+   ]
+  },
+  "stress": {
+   "inputs_override": {
+    "Tsw": 5,
+    "accT": 3.5,
+    "tank": 3,
+    "hp": 8,
+    "kpi": 10,
+    "rimr": 113,
+    "Kmax": -0.3,
+    "mgMin": -0.01,
+    "ff": 2.5,
+    "ab": 60,
+    "cla": 4.5,
+    "rh": 25,
+    "fd": 3.4,
+    "Fpd": 300,
+    "mcs": 12,
+    "sr": 5.5,
+    "ack": 55,
+    "dimax": 34,
+    "rs": 21,
+    "cc": 720,
+    "cas": 0,
+    "ko": 2,
+    "L": 1500,
+    "tr": 900,
+    "kc": 1.5,
+    "bbLo": 55,
+    "bbHi": 62,
+    "Ppk": 72,
+    "g3": 2,
+    "tp0": 2
+   },
+   "checks": [
+    [
+     "V0",
+     "ok",
+     "K bandı tutarlı"
+    ],
+    [
+     "V1",
+     "fail",
+     "Dingil mesafesi ≥ 1525 mm (FS)"
+    ],
+    [
+     "V1",
+     "fail",
+     "Küçük iz ≥ büyük izin %75'i (FS)"
+    ],
+    [
+     "V1",
+     "ok",
+     "60° tilt testi (rijit, t/2h; FS IN7.1)"
+    ],
+    [
+     "V1",
+     "ok",
+     "Yerden yükseklik payı"
+    ],
+    [
+     "V2",
+     "ok",
+     "Lastik verisinin geçerlilik aralığı"
+    ],
+    [
+     "V2",
+     "ok",
+     "Mekanik tutunma ↔ hedef ay"
+    ],
+    [
+     "V2",
+     "ok",
+     "Lastik modeli: MF 6.1"
+    ],
+    [
+     "V3",
+     "fail",
+     "Understeer gradyanı K hedef bandında"
+    ],
+    [
+     "V3",
+     "ok",
+     "Oversteer: kritik hız"
+    ],
+    [
+     "V3",
+     "fail",
+     "Limit dengesi hedef bandında"
+    ],
+    [
+     "V3",
+     "ok",
+     "Aerosuz limit ↔ hedef ay"
+    ],
+    [
+     "V3",
+     "warn",
+     "Limite yakın davranış"
+    ],
+    [
+     "V3",
+     "warn",
+     "Limite yakın yerel K (MF 6.1)"
+    ],
+    [
+     "V3",
+     "warn",
+     "Frenle viraja giriş dengesi (MF 6.1)"
+    ],
+    [
+     "V4",
+     "ok",
+     "Yalpa moment kolu"
+    ],
+    [
+     "V4",
+     "ok",
+     "LLTD hedefi elastik olarak kurulabilir mi?"
+    ],
+    [
+     "V4",
+     "ok",
+     "Jacking riski"
+    ],
+    [
+     "V5",
+     "ok",
+     "Sürüş katılığı < lastik katılığı"
+    ],
+    [
+     "V5",
+     "warn",
+     "Ön/arka frekans oranı"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön ARB uygulanabilir"
+    ],
+    [
+     "V5",
+     "ok",
+     "Arka ARB uygulanabilir"
+    ],
+    [
+     "V5",
+     "ok",
+     "Ön dış tekerlek kamberi @ 1,50 g"
+    ],
+    [
+     "V5",
+     "warn",
+     "Arka dış tekerlek kamberi @ 1,50 g"
+    ],
+    [
+     "V6",
+     "fail",
+     "Dönüş çapı (FS D6.1.1 / D7.1.1, tanım D1.1.10)"
+    ],
+    [
+     "V6",
+     "warn",
+     "Simit kilit açısı"
+    ],
+    [
+     "V6",
+     "info",
+     "Ackermann yorumu"
+    ],
+    [
+     "V7",
+     "warn",
+     "Kingpin eğimi (arkadan itişli araç)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Scrub yarıçapı (yerde yanal ofset)"
+    ],
+    [
+     "V7",
+     "warn",
+     "Mekanik iz"
+    ],
+    [
+     "V7",
+     "ok",
+     "Limit hissi (pnömatik iz payı)"
+    ],
+    [
+     "V7",
+     "ok",
+     "Dış ön kamber, direksiyon dahil @ 1,50 g"
+    ],
+    [
+     "V7",
+     "info",
+     "Spindle uzunluğu ve tepme"
+    ],
+    [
+     "V8",
+     "ok",
+     "Bağlantı tam kilide kadar çalışıyor"
+    ],
+    [
+     "V8",
+     "fail",
+     "Gerçekleşen Ackermann ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "fail",
+     "Gerçekleşen kilit açısı ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "fail",
+     "Gerçekleşen direksiyon oranı ↔ V6 hedefi"
+    ],
+    [
+     "V8",
+     "fail",
+     "Gerçekleşen dönüş çapı"
+    ],
+    [
+     "V8",
+     "ok",
+     "Rot–kol açısı (iletim açısı)"
+    ],
+    [
+     "V8",
+     "warn",
+     "Simit açısı (ortadan kilide)"
+    ],
+    [
+     "V8",
+     "ok",
+     "Simit torku @ skidpad 1,50 g"
+    ],
+    [
+     "V8",
+     "info",
+     "Simit torkunun limite yaklaşırken değişimi"
+    ],
+    [
+     "V8",
+     "info",
+     "Fren dengesizliği tepmesi"
+    ],
+    [
+     "V8",
+     "warn",
+     "Duran araçta simit torku"
+    ],
+    [
+     "V9",
+     "ok",
+     "Süspansiyon mekanizması çözülüyor"
+    ],
+    [
+     "V9",
+     "fail",
+     "KPI ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "fail",
+     "Caster ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Spindle uzunluğu ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Yan görünüş ofseti ↔ V7 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Roll center ↔ V4 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kamber geri kazanımı ↔ V4 hedefi"
+    ],
+    [
+     "V9",
+     "ok",
+     "Direksiyon kolu uzunluğu ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Direksiyon kolu açısı ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kremayer konumu ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Kremayer iç mafsal aralığı ↔ V8"
+    ],
+    [
+     "V9",
+     "ok",
+     "Bump steer"
+    ],
+    [
+     "V9",
+     "fail",
+     "Understeer gradyanı (roll steer dahil)"
+    ],
+    [
+     "V9",
+     "fail",
+     "Rotiller jant içinde"
+    ],
+    [
+     "V9",
+     "ok",
+     "Pushrod açısı"
+    ],
+    [
+     "V9",
+     "info",
+     "Bağlantı ve rotil yükleri (statik)"
+    ],
+    [
+     "S1",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "S1",
+     "fail",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "S1",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "S2",
+     "fail",
+     "Burulma katılığı ↔ VD LLTD"
+    ],
+    [
+     "S2",
+     "warn",
+     "Katılık referansı (Milliken 18.3)"
+    ],
+    [
+     "A1",
+     "ok",
+     "Skidpad ay ↔ VD hedefi"
+    ],
+    [
+     "A1",
+     "fail",
+     "Yüksek hızda K (98 km/h)"
+    ],
+    [
+     "A1",
+     "fail",
+     "Yüksek hızda limit dengesi"
+    ],
+    [
+     "A1",
+     "fail",
+     "Aero sıkışması ↔ yerden yükseklik"
+    ],
+    [
+     "A2",
+     "fail",
+     "Azami hız ↔ VD hedefi"
+    ],
+    [
+     "A2",
+     "ok",
+     "Aero verimi L/D"
+    ],
+    [
+     "A2",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "A2",
+     "fail",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "A2",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "P1",
+     "fail",
+     "Silindir hacmi (FS CV)"
+    ],
+    [
+     "P1",
+     "fail",
+     "Restriktör çapı (benzin)"
+    ],
+    [
+     "P1",
+     "ok",
+     "Güç ↔ restriktör boğulmuş akışı"
+    ],
+    [
+     "P1",
+     "fail",
+     "Tork eğrisi tutarlılığı"
+    ],
+    [
+     "P2",
+     "fail",
+     "Azami hız ↔ VD hedefi"
+    ],
+    [
+     "P2",
+     "fail",
+     "75 m ivmelenme ↔ VD hedefi"
+    ],
+    [
+     "P2",
+     "warn",
+     "Kalkış ↔ çekiş"
+    ],
+    [
+     "P1",
+     "ok",
+     "Kalkış devri < devir sınırı"
+    ],
+    [
+     "P2",
+     "fail",
+     "Vites oranları azalan sırada"
+    ],
+    [
+     "P2",
+     "ok",
+     "Azami hız hedefi ↔ 80 m düzlük"
+    ],
+    [
+     "P2",
+     "ok",
+     "En az bir vites"
+    ],
+    [
+     "P3",
+     "fail",
+     "Endurance yakıtı"
+    ],
+    [
+     "P3",
+     "ok",
+     "Toplam kütle ↔ VD kütle bütçesi"
+    ],
+    [
+     "P3",
+     "fail",
+     "Ağırlık dağılımı ↔ VD hedefi"
+    ],
+    [
+     "P3",
+     "ok",
+     "CG yüksekliği ↔ VD hedefi"
+    ],
+    [
+     "S3",
+     "ok",
+     "Önce ön aks kilitlenmeli"
+    ],
+    [
+     "S3",
+     "ok",
+     "Fren verimi"
+    ],
+    [
+     "S3",
+     "fail",
+     "Dört tekerlek kilidi ↔ pedal kuvveti"
+    ],
+    [
+     "S3",
+     "fail",
+     "Kaliper jant içine sığıyor"
+    ],
+    [
+     "S3",
+     "ok",
+     "Kaliper ↔ disk etkin yarıçapı"
+    ],
+    [
+     "S3",
+     "ok",
+     "Hat basıncı"
+    ],
+    [
+     "S3",
+     "ok",
+     "Balans çubuğu: kuruda önce ön kilitlenebilmeli"
+    ],
+    [
+     "S3",
+     "warn",
+     "Balans çubuğu: ıslak zemin ayarı"
+    ],
+    [
+     "S3",
+     "info",
+     "Dağılım geçiş yavaşlaması"
+    ],
+    [
+     "S3",
+     "fail",
+     "Ana merkez stroku"
+    ],
+    [
+     "S3",
+     "info",
+     "Pedal yolu (tam kilit)"
+    ],
+    [
+     "S3",
+     "info",
+     "Disk sıcaklık artışı (tek duruş)"
+    ],
+    [
+     "S3",
+     "info",
+     "Fren kazancı"
+    ]
+   ]
+  }
+ }
+}

@@ -328,16 +328,6 @@ class SteeringKinematics(CalculationModule):
         R1 = L * (1 / math.tan(di) + 1 / math.tan(dO)) / 2
         c = i["steering.rack_travel_per_revolution"]
         tmin = min(min(r.ti, r.to) for r in k.rows)
-        diags = []
-        if tmin < math.radians(40):
-            diags.append(
-                Diagnostic(
-                    code="low_transmission_angle",
-                    severity=Severity.WARNING,
-                    message=f"En küçük iletim açısı {math.degrees(tmin):.1f}° (< 40°): kuvvet iletimi zayıf, boşluk "
-                    "ve sürtünme hissedilir.",
-                )
-            )
         return ComputeResult(
             outputs={
                 "steering_kinematics.tie_rod_length": k.lt,
@@ -351,7 +341,6 @@ class SteeringKinematics(CalculationModule):
                 "steering_kinematics.min_transmission_angle": tmin,
                 "steering_kinematics.transmission_angle_at_center": k.rows[0].ti,
             },
-            diagnostics=diags,
             solver={"linkage": f"{k.N} adım, Newton |Δθ| < 1e-12 rad"},
         )
 

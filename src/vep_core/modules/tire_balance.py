@@ -237,9 +237,9 @@ class _Axle:
         def f(ay: float) -> float:
             return self.peak(ay)[0] - self.mass * ay
 
-        hi = 40.0
+        hi = 100.0
         if f(hi) > 0:
-            raise ValueError("Aks limiti 40 m/s² üzerinde; girdi tutarsız")
+            raise ValueError("Aks limiti 100 m/s² üzerinde; girdi tutarsız")
         return float(brentq(f, 0.5, hi, xtol=1e-9))
 
     def slip(self, ay: float) -> float:
