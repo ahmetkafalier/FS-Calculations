@@ -1,0 +1,146 @@
+import { AlertTriangle, BookOpenCheck, Gauge, History, LayoutGrid, Loader2, Play, SlidersHorizontal, X } from 'lucide-react';
+import { lazy, Suspense, type ReactNode } from 'react';
+
+import { Badge, Button, cn, Segmented } from './components/ui';
+import { go, useRoute, type Page } from './lib/router';
+import { useStore } from './lib/store';
+import Overview from './pages/Overview';
+import Parameters from './pages/Parameters';
+import Requirements from './pages/Requirements';
+import Revisions from './pages/Revisions';
+
+const Results = lazy(() => import('./pages/Results'));
+
+const NAV: { page: Page; label: string; icon: ReactNode }[] = [
+  { page: 'overview', label: 'Genel bakış', icon: <LayoutGrid className="size-4" /> },
+  { page: 'requirements', label: 'Gereksinimler', icon: <BookOpenCheck className="size-4" /> },
+  { page: 'parameters', label: 'Parametreler', icon: <SlidersHorizontal className="size-4" /> },
+  { page: 'results', label: 'Hesap sonuçları', icon: <Gauge className="size-4" /> },
+  { page: 'revisions', label: 'Revizyonlar', icon: <History className="size-4" /> },
+];
+
+export default function App() {
+  const st = useStore();
+  const route = useRoute();
+  const c = st.evaluation?.requirements.counts;
+  const live = st.backend?.mode === 'live';
+
+  return (
+    <div className="flex h-full">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-panel md:flex">
+        <div className="px-5 pt-5 pb-4">
+          <div className="text-[11px] font-semibold tracking-[0.14em] text-fg-3 uppercase">KOU Formula</div>
+          <div className="mt-0.5 text-sm font-semibold">Vehicle Engineering Platform</div>
+        </div>
+        <nav className="flex-1 space-y-0.5 px-3">
+          {NAV.map((n) => (
+            <button
+              key={n.page}
+              onClick={() => go(n.page)}
+              className={cn(
+                'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-fg-2 hover:bg-panel-2',
+                route.page === n.page && 'bg-accent-soft font-medium text-accent hover:bg-accent-soft',
+              )}
+            >
+              {n.icon}
+              <span className="flex-1 text-left">{n.label}</span>
+              {n.page === 'requirements' && c && c.fail + c.warn + c.not_evaluated > 0 && (
+                <span className="flex gap-1">
+                  {c.fail > 0 && <Badge tone="fail">{c.fail}</Badge>}
+                  {c.warn > 0 && <Badge tone="warn">{c.warn}</Badge>}
+                </span>
+              )}
+              {n.page === 'parameters' && st.pending.length > 0 && <Badge tone="accent">{st.pending.length}</Badge>}
+            </button>
+          ))}
+        </nav>
+        <div className="space-y-1 border-t border-line px-5 py-4 text-xs text-fg-3">
+          {st.summary && (
+            <>
+              <div className="font-medium text-fg-2">{st.summary.name}</div>
+              <div>Revizyon {st.summary.revision}</div>
+            </>
+          )}
+          <div>{live ? 'Yerel sunucuya bağlı' : 'Önizleme (salt okunur)'}</div>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center gap-3 border-b border-line bg-panel px-4 py-2.5 md:px-6">
+          <select
+            className="h-8 rounded-lg border border-line bg-panel px-2 text-sm md:hidden"
+            value={route.page}
+            onChange={(e) => go(e.target.value as Page)}
+          >
+            {NAV.map((n) => (
+              <option key={n.page} value={n.page}>
+                {n.label}
+              </option>
+            ))}
+          </select>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold">
+              {st.summary?.name ?? '…'}
+              <span className="ml-2 font-normal text-fg-3">
+                {NAV.find((n) => n.page === route.page)?.label}
+              </span>
+            </div>
+          </div>
+          {st.busy && (
+            <span className="flex items-center gap-1.5 text-xs text-fg-3">
+              <Loader2 className="size-3.5 animate-spin" />
+              {st.busy}
+            </span>
+          )}
+          <Segmented
+            value={st.units}
+            onChange={st.setUnits}
+            options={[
+              { value: 'fs_engineering', label: 'FS birimleri' },
+              { value: 'si', label: 'SI' },
+            ]}
+          />
+          <Button size="sm" variant="primary" onClick={() => void st.evaluate()} disabled={!live || !!st.busy} title={live ? '' : 'Önizlemede analiz çalıştırılamaz'}>
+            <Play className="size-3.5" /> Analizi çalıştır
+          </Button>
+        </header>
+
+        {!live && st.backend && (
+          <div className="border-b border-line bg-info-soft px-4 py-2 text-xs text-info md:px-6">
+            Önizleme: FS07C projesinin kaydedilmiş bir analizi gösteriliyor. Parametre değiştirip yeniden hesaplamak için
+            projeyi yerelde <code className="font-mono">vep serve</code> ile aç.
+          </div>
+        )}
+        {st.error && (
+          <div className="flex items-start gap-2 border-b border-line bg-fail-soft px-4 py-2 text-sm text-fail md:px-6">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span className="flex-1">{st.error}</span>
+            <button onClick={st.dismissError} aria-label="Kapat">
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+
+        <main className="min-h-0 flex-1 overflow-auto">
+          <div className="mx-auto max-w-[1400px] p-4 md:p-6">
+            {!st.evaluation ? (
+              <div className="py-24 text-center text-sm text-fg-3">{st.error ? '' : 'Yükleniyor…'}</div>
+            ) : (
+              <>
+                {route.page === 'overview' && <Overview />}
+                {route.page === 'requirements' && <Requirements route={route} />}
+                {route.page === 'parameters' && <Parameters route={route} />}
+                {route.page === 'results' && (
+                  <Suspense fallback={<div className="py-24 text-center text-sm text-fg-3">Yükleniyor…</div>}>
+                    <Results route={route} />
+                  </Suspense>
+                )}
+                {route.page === 'revisions' && <Revisions />}
+              </>
+            )}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

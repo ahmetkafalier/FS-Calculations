@@ -131,6 +131,7 @@ DISPLAY_PRESETS: dict[str, dict[Dimension, str]] = {
         Dimension.SPECIFIC_ENERGY: "MJ/kg",
         Dimension.SPECIFIC_FUEL_CONSUMPTION: "g/(kW*h)",
         Dimension.ENERGY: "kJ",
+        Dimension.VOLUME: "cm**3",
     },
 }
 

@@ -55,6 +55,15 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--units", default="fs_engineering", choices=list(DISPLAY_PRESETS))
     c.add_argument("--all", action="store_true", help="geçenleri de göster")
     c.add_argument("--no-save", action="store_true")
+    sn = sub.add_parser("snapshot", help="Arayüzün sunucusuz önizlemesi için tek JSON dosyası")
+    sn.add_argument("folder", type=Path)
+    sn.add_argument("out", type=Path)
+    sn.add_argument("--scenario", default="base")
+    sn.add_argument("--units", default="fs_engineering", choices=list(DISPLAY_PRESETS))
+    sv = sub.add_parser("serve", help="API'yi ve derlenmiş arayüzü yerelde çalıştır")
+    sv.add_argument("--workspace", type=Path, default=Path.cwd(), help="projelerin bulunduğu klasör")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--ui", type=Path, default=None, help="derlenmiş arayüz klasörü (varsayılan: ui/dist)")
     v = sub.add_parser("revisions", help="Revizyon geçmişi")
     v.add_argument("folder", type=Path)
     args = ap.parse_args(argv)
@@ -65,7 +74,18 @@ def main(argv: list[str] | None = None) -> int:
         for w in rep.warnings:
             print("UYARI:", w)
         return 0
+    if args.cmd == "serve":
+        return _serve(args.workspace, args.port, args.ui)
     s = ProjectSession.open(args.folder)
+    if args.cmd == "snapshot":
+        import json
+
+        from .views import snapshot
+
+        data = snapshot(s, default_engine(), args.scenario, args.units)
+        args.out.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        print(f"Önizleme verisi yazıldı: {args.out}")
+        return 0
     if args.cmd == "params":
         for pid, pv in sorted(s.resolve(args.scenario).items()):
             d = CATALOG.get(pid)
@@ -120,6 +140,27 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_save:
         print("Kaydedildi:", rec.save(s.folder))
     return 0 if rec.status.value in ("success", "warning") else 1
+
+
+def _serve(ws: Path, port: int, ui: Path | None) -> int:  # pragma: no cover - sunucu döngüsü
+    import os
+
+    try:
+        import uvicorn
+    except ImportError:
+        print("uvicorn gerekli: pip install 'vehicle-engineering-platform[api]'")
+        return 1
+    os.environ["VEP_WORKSPACE"] = str(ws.resolve())
+    from vep_api.app import app, mount_ui
+
+    ui_dir = ui or Path(__file__).resolve().parents[2] / "ui" / "dist"
+    if (ui_dir / "index.html").exists():
+        mount_ui(ui_dir)
+        print(f"Arayüz: http://127.0.0.1:{port}/   API belgeleri: http://127.0.0.1:{port}/docs")
+    else:
+        print(f"Derlenmiş arayüz yok ({ui_dir}); yalnız API: http://127.0.0.1:{port}/docs")
+    uvicorn.run(app, host="127.0.0.1", port=port)
+    return 0
 
 
 if __name__ == "__main__":

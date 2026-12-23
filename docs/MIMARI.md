@@ -6,7 +6,7 @@ Platform **modüler monolit**tir: tek depo, tek dağıtım; içeride katmanlar v
 
 | Katman | Görev | Faz 1'de |
 | --- | --- | --- |
-| A. Sunum | Arayüz, 3D, formlar, grafikler, raporlar | yok (Faz 2) |
+| A. Sunum | Arayüz, 3D, formlar, grafikler, raporlar | `ui/` (React), `vep_core.views` (gösterim verisi) |
 | B. Uygulama | Proje, araç konfigürasyonu, senaryo, analiz, revizyon yönetimi | `vep_core.project`, `vep_core.cli`, `vep_api` |
 | C. Mühendislik | Fiziksel modeller, denklemler, çözücüler | `vep_core.units`, `vep_core.params`, `vep_core.tire`, `vep_core.calc`, `vep_core.modules` |
 | D. Altyapı | Dosya depolama, API | JSON proje klasörü (`vep_core.project.store`), FastAPI (`vep_api`) |

@@ -83,3 +83,32 @@ def test_requirements_endpoints(client: TestClient) -> None:
     rep = client.post("/projects/fs07c/requirements", json={"save": False}).json()
     assert rep["counts"]["fail"] == 0 and rep["counts"]["warn"] == 2
     assert client.post("/projects/fs07c/requirements", json={"units": "yok"}).status_code == 400
+
+
+def test_ui_view_endpoints(client: TestClient) -> None:
+    assert client.get("/projects").json() == [{"path": "fs07c", "name": "FS07C", "revision": 1}]
+    rows = client.get("/view/parameters", params={"project": "fs07c"}).json()
+    lltd = next(r for r in rows if r["id"] == "targets.lltd_front")
+    assert lltd["display_value"] == pytest.approx(52) and lltd["unit_label"] == "%" and lltd["group_name"] == "Hedefler"
+    assert rows[0]["group"] == "vehicle"  # grup sırası
+    si = client.get("/view/parameters", params={"project": "fs07c", "units": "si"}).json()
+    assert next(r for r in si if r["id"] == "targets.lltd_front")["display_value"] == pytest.approx(0.52)
+    assert client.get("/view/parameters", params={"project": "fs07c", "units": "x"}).status_code == 400
+    assert client.get("/view/summary", params={"project": "../.."}).status_code == 400
+    ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
+    mods = ev["analysis"]["modules"]
+    assert mods[0]["module_id"] == "static_loads" and len(mods) == 20
+    k = next(o for m in mods for o in m["outputs"] if o["id"] == "steady_state_balance.understeer_gradient")
+    assert k["unit_label"] == "°/g" and k["display_value"] == pytest.approx(-0.0634, abs=5e-4)
+    r = next(x for x in ev["requirements"]["results"] if x["id"] == "vd.steering_wheel_angle_target")
+    assert r["status"] == "warn" and r["unit_label"] == "°" and r["bounds"][0]["display_limit"] == pytest.approx(120)
+    body = {
+        "reason": "arayüz testi",
+        "author": "t",
+        "changes": [{"param_id": "targets.lltd_front", "value": 47, "unit": "percent", "source": "design_target"}],
+    }
+    assert client.post("/projects/fs07c/changes", json=body).status_code == 200
+    revs = client.get("/view/revisions", params={"project": "fs07c"}).json()
+    assert revs[0]["number"] == 2 and revs[0]["changes"][0]["after"]["display_value"] == pytest.approx(47)
+    ev2 = client.post("/view/evaluate", json={"project": "fs07c", "save": True}).json()
+    assert ev2["requirements"]["project_revision"] == 2 and ev2["requirements"]["counts"]["warn"] == 5

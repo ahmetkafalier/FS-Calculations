@@ -1,0 +1,165 @@
+// vep_core.views çıktılarının tipleri (Python tarafı: src/vep_core/views.py)
+
+export type Status = 'pass' | 'info' | 'warn' | 'fail' | 'not_applicable' | 'not_evaluated';
+export type Basis = 'fs_rule' | 'design_target' | 'literature' | 'rule_of_thumb' | 'consistency';
+export type Source = 'measured' | 'calculated' | 'estimated' | 'design_target' | 'imported';
+export type Validation = 'unverified' | 'reference_verified' | 'independent_software' | 'experimental';
+export type Units = 'fs_engineering' | 'si';
+
+export interface Summary {
+  id: string;
+  name: string;
+  vehicle: Record<string, unknown>;
+  revision: number;
+  scenarios: { id: string; name: string }[];
+  parameters: number;
+  assets: string[];
+  unmapped_raw: number;
+}
+
+export interface ParamRow {
+  id: string;
+  group: string;
+  group_name: string;
+  name: string;
+  description: string;
+  kind: 'scalar' | 'vector3' | 'choice' | 'asset';
+  dimension: string;
+  si_value: number | number[] | string | null;
+  si_unit: string;
+  source: Source;
+  validation: Validation;
+  revision: number;
+  note: string;
+  choices: string[];
+  display_value?: number | number[] | null;
+  display_unit?: string;
+  unit_label?: string;
+  display_min?: number | null;
+  display_max?: number | null;
+}
+
+export interface Diagnostic {
+  code: string;
+  severity: 'info' | 'warning' | 'error';
+  message: string;
+}
+
+export interface OutputRow {
+  id: string;
+  description: string;
+  si_value: number | null;
+  display_value: number | null;
+  display_unit: string;
+  unit_label: string;
+}
+
+export interface ModuleView {
+  module_id: string;
+  version: string;
+  title: string;
+  description: string;
+  method: string;
+  status: 'success' | 'warning' | 'failed' | 'blocked';
+  validation: Validation;
+  evidence: string[];
+  outputs: OutputRow[];
+  diagnostics: Diagnostic[];
+  assumptions: string[];
+  equations: { id: string; latex: string; description: string; references: string[] }[];
+  references: string[];
+  input_sources: Record<string, number>;
+  duration_ms: number;
+  error: string | null;
+}
+
+export interface AnalysisView {
+  analysis_id: string;
+  status: string;
+  created_at: string;
+  parameter_set_hash: string;
+  modules: ModuleView[];
+}
+
+export interface BoundResult {
+  op: string;
+  limit: number | null;
+  limit_source: string;
+  severity: Status;
+  holds: boolean;
+  margin: number | null;
+  display_limit: number | null;
+  display_margin: number | null;
+}
+
+export interface RequirementResult {
+  id: string;
+  version: string;
+  gate: string;
+  department: string;
+  title: string;
+  basis: Basis;
+  status: Status;
+  value: number | null;
+  dimension: string;
+  display_value: number | null;
+  unit_label: string;
+  bounds: BoundResult[];
+  message: string;
+  levers: string[];
+  related_gates: string[];
+  references: string[];
+  missing: string[];
+}
+
+export interface RequirementReport {
+  analysis_id: string;
+  project_revision: number;
+  parameter_set_hash: string;
+  counts: Record<Status, number>;
+  results: RequirementResult[];
+}
+
+export interface RevisionChange {
+  id: string;
+  name: string;
+  before: ParamRow | null;
+  after: ParamRow | null;
+}
+
+export interface RevisionRow {
+  number: number;
+  timestamp: string;
+  author: string;
+  reason: string;
+  scope: string;
+  count: number;
+  changes: RevisionChange[];
+}
+
+export interface Evaluation {
+  analysis: AnalysisView;
+  requirements: RequirementReport;
+}
+
+export interface Snapshot extends Evaluation {
+  schema: string;
+  created_at: string;
+  platform_version: string;
+  units: Units;
+  scenario: string;
+  summary: Summary;
+  parameters: ParamRow[];
+  revisions: RevisionRow[];
+}
+
+export interface PendingChange {
+  id: string;
+  name: string;
+  value: number;
+  unit: string;
+  unit_label: string;
+  source: Source;
+  note: string;
+  previous: number | null;
+}
