@@ -111,6 +111,15 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 5. Önizleme dosyası geçmeyen gereksinimlerin önerilerini ve dört parametrenin (LLTD, balans, c faktörü, aero dengesi)
    taramasını önceden hesaplanmış taşır.
 
+## K-014 · Rapor (2026-12-23)
+1. Biçim tek dosyalık HTML; PDF tarayıcının yazdırmasıyla. Python tarafına PDF bağımlılığı (WeasyPrint vb.)
+   eklenmedi; yazdırma stilleri (A4, sayfa kırılımı) CSS'te.
+2. Rapor hesap yapmaz; görünüm katmanının ve öneri motorunun çıktılarını dizer. Bu yüzden arayüz, komut satırı ve
+   rapor aynı sayıları verir.
+3. Başlıkta "hazırlayan" kişinin yazdığı metindir; platform kimseyi kendiliğinden yazar yapmaz. Bütün metin
+   HTML kaçışından geçer.
+4. Denklemler KaTeX CDN'den; ağ yoksa LaTeX kaynağı kalır. KaTeX'i rapora gömmek ~1 MB eklerdi.
+
 ## K-007 · Yerçekimi açık bir parametre (2026-12-23)
 **Bağlam:** Gate VD sabit G = 9,81 kullanıyor; standart değer 9,80665. **Karar:** `environment.gravity` proje
 parametresi. Gate VD içe aktarımı 9,81 yazar ve Gate VD'deki "°/g", "g" değerlerini 9,81 ile çevirir; böylece Gate VD

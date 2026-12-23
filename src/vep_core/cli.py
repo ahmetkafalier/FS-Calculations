@@ -60,6 +60,14 @@ def main(argv: list[str] | None = None) -> int:
     sn.add_argument("out", type=Path)
     sn.add_argument("--scenario", default="base")
     sn.add_argument("--units", default="fs_engineering", choices=list(DISPLAY_PRESETS))
+    rp = sub.add_parser("report", help="Yazdırılabilir mühendislik raporu (HTML; tarayıcıdan PDF)")
+    rp.add_argument("folder", type=Path)
+    rp.add_argument("out", type=Path)
+    rp.add_argument("--scenario", default="base")
+    rp.add_argument("--units", default="fs_engineering", choices=list(DISPLAY_PRESETS))
+    rp.add_argument("--compare", default="", help="karşılaştırılacak senaryolar, virgülle; 'all' bütün senaryolar")
+    rp.add_argument("--sweeps", default=None, help="taranacak parametreler, virgülle (varsayılan dört parametre)")
+    rp.add_argument("--author", default="")
     sv = sub.add_parser("serve", help="API'yi ve derlenmiş arayüzü yerelde çalıştır")
     sv.add_argument("--workspace", type=Path, default=Path.cwd(), help="projelerin bulunduğu klasör")
     sv.add_argument("--port", type=int, default=8000)
@@ -85,6 +93,15 @@ def main(argv: list[str] | None = None) -> int:
         data = snapshot(s, default_engine(), args.scenario, args.units)
         args.out.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding="utf-8")
         print(f"Önizleme verisi yazıldı: {args.out}")
+        return 0
+    if args.cmd == "report":
+        from .report import DEFAULT_SWEEPS, build_report
+
+        comp = list(s.project.scenarios) if args.compare == "all" else [x for x in args.compare.split(",") if x]
+        sw = DEFAULT_SWEEPS if args.sweeps is None else tuple(x for x in args.sweeps.split(",") if x)
+        html = build_report(s, default_engine(), args.scenario, args.units, comp or None, sw, args.author)
+        args.out.write_text(html, encoding="utf-8")
+        print(f"Rapor yazıldı: {args.out} (tarayıcıda açıp Yazdır → PDF)")
         return 0
     if args.cmd == "params":
         for pid, pv in sorted(s.resolve(args.scenario).items()):

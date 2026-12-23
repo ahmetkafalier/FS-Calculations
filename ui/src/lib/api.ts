@@ -33,6 +33,8 @@ export interface Backend {
   suggest(units: Units, scenario: string, requirement: string): Promise<Advice>;
   sweep(units: Units, scenario: string, param: string, range?: { lo?: number; hi?: number; points?: number }): Promise<Sweep>;
   applyChanges(reason: string, author: string, scope: string, changes: PendingChange[]): Promise<number | null>;
+  /** Raporun adresi (yeni sekmede açılır). */
+  reportUrl(units: Units, scenario: string, compare: string[], author: string): string;
 }
 
 async function json<T>(r: Response): Promise<T> {
@@ -73,6 +75,10 @@ export function liveBackend(project: string): Backend {
       post('view/suggest', { project, units, scenario, requirement }).then((r) => json<Advice>(r)),
     sweep: (units, scenario, param, range = {}) =>
       post('view/sweep', { project, units, scenario, param, ...range }).then((r) => json<Sweep>(r)),
+    reportUrl: (units, scenario, compare, author) =>
+      `view/report?${pq}&units=${units}&scenario=${encodeURIComponent(scenario)}&compare=${compare
+        .map(encodeURIComponent)
+        .join(',')}&author=${encodeURIComponent(author)}`,
     applyChanges: async (reason, author, scope, changes) => {
       const r = await post(`projects/${enc(project)}/changes`, {
         reason,
@@ -137,6 +143,7 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
     createScenario: async () => {
       throw new Error(READ_ONLY);
     },
+    reportUrl: () => 'report.html',
     suggest: async (u, _sc, req) => {
       const a = pick(u).advice?.[req];
       if (!a) throw new Error('Önizlemede yalnız kaydedilmiş öneriler var. Bu gereksinim için yerelde `vep serve` kullan.');

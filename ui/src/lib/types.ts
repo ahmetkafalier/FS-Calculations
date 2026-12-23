@@ -3,7 +3,7 @@
 export type Status = 'pass' | 'info' | 'warn' | 'fail' | 'not_applicable' | 'not_evaluated';
 export type Basis = 'fs_rule' | 'design_target' | 'literature' | 'rule_of_thumb' | 'consistency';
 export type Source = 'measured' | 'calculated' | 'estimated' | 'design_target' | 'imported';
-export type Validation = 'unverified' | 'reference_verified' | 'independent_software' | 'experimental';
+export type Validation = 'unverified' | 'reference_verified' | 'independent_software_verified' | 'experimentally_verified';
 export type Units = 'fs_engineering' | 'si';
 
 export interface Summary {

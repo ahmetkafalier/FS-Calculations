@@ -32,6 +32,24 @@ Sunucusuz önizleme: `vep snapshot projeler/fs07c ui/public/snapshot.json` (SI i
 | Senaryo karşılaştırma | 1–6 senaryo yan yana: gereksinim sayıları, parametre farkları, durumu ya da değeri değişen gereksinimler, değişen hesap çıktıları ve referansa göre farkları (mutlak ve %) |
 | Revizyonlar | Her revizyonun sebebi, yapanı, zamanı, kapsamı (temel ya da senaryo) ve parametre bazında önce → sonra |
 
+## Rapor
+
+Başlıktaki **Rapor** düğmesi etkin senaryonun yazdırılabilir raporunu yeni sekmede açar; diğer senaryolar
+karşılaştırmaya eklenir. Tarayıcıda Yazdır → PDF olarak kaydet. Komut satırından:
+
+```bash
+vep report projeler/fs07c rapor.html --compare all --author "Ad Soyad"
+```
+
+Bölümler: özet (sayılar, gate matrisi, dikkat gerekenler), temel sonuçlar, bütün gereksinimler (değer, sınır, pay,
+dayanak, kaynak), senaryo karşılaştırması, uygun aralıklar (dört parametrenin taraması ve durum şeritleri), hesap
+modülleri (doğrulama düzeyi ve kanıtı, çıktılar, denklemler, varsayımlar, kaynaklar), parametreler (kaynak,
+doğrulama, revizyon, not), veri kaynakları ve doğrulama durumu, revizyon geçmişi. Başlıkta ve sayfa sonunda analiz
+kimliği, parametre seti özeti ve proje revizyonu yazar; rapordaki her sayı bunlarla izlenir.
+
+Denklemler KaTeX ile CDN'den çizilir; ağ yoksa LaTeX kaynağı okunur biçimde kalır. Rapor üretimi FS07C'de dört
+senaryo ve dört taramayla birkaç saniye sürer.
+
 ## Öneri motoru
 
 - Gereksinimler sayfasında geçmeyen bir gereksinimi açınca **Çözüm öner**: etkili parametrelerin her biri için
@@ -71,6 +89,7 @@ sayılır.
 | `POST /view/scenarios` | `{project, name, description, author, copy_from}`: yeni senaryo; kimlik addan üretilir, çakışırsa sonuna sayı eklenir |
 | `POST /view/suggest` | `{project, requirement, scenario, units}`: çözüm önerileri ve yan etkiler |
 | `POST /view/sweep` | `{project, param, scenario, units, lo, hi, points}`: etki analizi |
+| `GET /view/report?project=&scenario=&units=&compare=&sweeps=&author=` | Rapor (HTML) |
 | `POST /view/compare` | `{project, scenarios, units}`: karşılaştırma (ilk senaryo referans) |
 | `POST /projects/{p}/changes` | Değişiklik (sebep zorunlu); `scope` senaryo kimliği; `remove: true` farkı kaldırır |
 
