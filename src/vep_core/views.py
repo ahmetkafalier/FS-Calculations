@@ -115,7 +115,62 @@ def _value_row(pid: str, v: ParameterValue, units: str) -> dict[str, Any]:
     return row
 
 
-def parameter_rows(s: ProjectSession, scenario: str = "base", units: str = "fs_engineering") -> list[dict[str, Any]]:
+def input_users(engine: Engine) -> dict[str, list[str]]:
+    """Parametre → onu girdi olarak kullanan modüller (kayıt sırasıyla)."""
+    out: dict[str, list[str]] = {}
+    for mid, m in engine.modules.items():
+        for p in m.spec.inputs:
+            if p.id not in engine.producer:
+                out.setdefault(p.id, []).append(mid)
+    return out
+
+
+def _missing_row(pid: str, units: str) -> dict[str, Any]:
+    """Projede değeri olmayan katalog parametresi: arayüzde 'girilmedi' olarak gösterilir ve girilebilir."""
+    d = CATALOG.get(pid)
+    row: dict[str, Any] = {
+        "id": pid,
+        "group": pid.split(".")[0],
+        "group_name": GROUPS.get(pid.split(".")[0], pid.split(".")[0]),
+        "name": d.name,
+        "description": d.description,
+        "kind": d.kind.value,
+        "dimension": d.dimension.value,
+        "si_value": None,
+        "si_unit": d.si_unit,
+        "source": None,
+        "validation": None,
+        "revision": None,
+        "note": "",
+        "choices": list(d.choices),
+        "missing": True,
+    }
+    if d.kind in (ValueKind.SCALAR, ValueKind.VECTOR3):
+        unit = _unit(d.dimension, units, d.display_unit if units != "si" else None)
+        lim = d.limits
+        row |= {
+            "display_value": None,
+            "display_unit": unit,
+            "unit_label": pretty_unit(unit),
+            "display_min": _disp(lim.min, unit, d.dimension) if lim.min is not None else None,
+            "display_max": _disp(lim.max, unit, d.dimension) if lim.max is not None else None,
+        }
+    return row
+
+
+def parameter_rows(
+    s: ProjectSession,
+    scenario: str = "base",
+    units: str = "fs_engineering",
+    *,
+    include_missing: bool = False,
+    engine: Engine | None = None,
+) -> list[dict[str, Any]]:
+    """Projedeki parametreler; ``include_missing`` ise katalogda olup girilmemiş olanlar da (``missing: True``).
+
+    ``engine`` verilirse her satır onu kullanan modülleri taşır (``used_by``); girilmemiş bir parametrenin neyi
+    bloke ettiğini göstermek için.
+    """
     resolved = s.resolve(scenario)
     order = {g: n for n, g in enumerate(GROUPS)}
     over = s.project.scenarios[scenario].overrides if scenario != "base" else {}
@@ -128,6 +183,12 @@ def parameter_rows(s: ProjectSession, scenario: str = "base", units: str = "fs_e
             b = _value_row(pid, base[pid], units)
             row["base_display_value"] = b.get("display_value", b["si_value"])
         rows.append(row)
+    if include_missing:
+        rows += [_missing_row(d.id, units) for d in CATALOG if d.id not in resolved]
+    if engine is not None:
+        users = input_users(engine)
+        for r in rows:
+            r["used_by"] = users.get(r["id"], [])
     return sorted(rows, key=lambda r: (order.get(r["group"], 99), r["id"]))
 
 
@@ -257,7 +318,7 @@ def snapshot(
         "units": units,
         "scenario": scenario,
         "summary": project_summary(s),
-        "parameters": parameter_rows(s, scenario, units),
+        "parameters": parameter_rows(s, scenario, units, include_missing=True, engine=engine),
         "analysis": {
             "analysis_id": rec.analysis_id,
             "status": rec.status.value,

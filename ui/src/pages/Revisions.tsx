@@ -48,7 +48,7 @@ export default function Revisions() {
                       {c.after ? fmtValue(c.after.display_value ?? c.after.si_value) : 'silindi'}{' '}
                       <span className="font-normal text-fg-3">{c.after?.unit_label}</span>
                     </td>
-                    <td className="px-4 py-1.5">{c.after && <Badge>{SOURCE[c.after.source]}</Badge>}</td>
+                    <td className="px-4 py-1.5">{c.after?.source && <Badge>{SOURCE[c.after.source]}</Badge>}</td>
                   </tr>
                 ))}
               </tbody>

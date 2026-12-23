@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 import App from '../App';
-import { snapshotBackend, type Backend } from '../lib/api';
+import { snapshotBackend, type Backend, type ProjectInfo, type Workspace } from '../lib/api';
 import { nf, worst } from '../lib/format';
 import { StoreProvider } from '../lib/store';
 import type { Snapshot } from '../lib/types';
@@ -139,5 +139,58 @@ describe('öneri motoru', () => {
     expect(await screen.findByText('Etki analizi: Hedef ön LLTD')).toBeInTheDocument();
     expect(await screen.findByText('Hepsi geçiyor')).toBeInTheDocument();
     expect(screen.getByText(/Limit dengesi hedef bandında/)).toBeInTheDocument();
+  });
+});
+
+describe('proje yönetimi', () => {
+  function fakeWorkspace() {
+    const projects: ProjectInfo[] = [
+      { path: 'fs07c', name: 'FS07C', revision: 3, parameters: 159, catalog: 159, placeholders: 10, tires: ['tir-x'], scenarios: 4 },
+    ];
+    const ws: Workspace = {
+      projects: vi.fn(async () => projects.slice()),
+      createProject: vi.fn(async (b) => {
+        const p = { path: 'fs08', name: b.name, revision: 0, parameters: 0, catalog: 159 };
+        projects.push(p);
+        return p;
+      }),
+      importGatevd: vi.fn(),
+      tires: vi.fn(async () => [{ name: 'a.tir', description: 'Pirelli FSAE Slick' }]),
+      placeholderSets: vi.fn(async () => [{ id: 'set', name: 'Arka', note: 'YER TUTUCU', params: ['a', 'b'] }]),
+      addTire: vi.fn(async () => ({ revision: 4 })),
+      fillPlaceholders: vi.fn(async () => ({ added: ['a'], kept: ['b'], revision: 4 })),
+    };
+    return ws;
+  }
+
+  it('projeleri listeler, yeni proje oluşturur ve yer tutucu doldurur', async () => {
+    const ws = fakeWorkspace();
+    window.location.hash = '#/projects';
+    render(
+      <StoreProvider backend={snapshotBackend({ fs_engineering: SNAP })} workspace={ws}>
+        <App />
+      </StoreProvider>,
+    );
+    expect(await screen.findByText('10 yer tutucu')).toBeInTheDocument();
+    expect(screen.getByText('159/159')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Yeni proje/ }));
+    const dlg = await screen.findByRole('dialog');
+    const create = within(dlg).getByRole('button', { name: 'Oluştur' });
+    expect(create).toBeDisabled();
+    fireEvent.change(within(dlg).getByPlaceholderText('Örn. FS08'), { target: { value: 'FS08' } });
+    await act(async () => fireEvent.click(create));
+    expect(ws.createProject).toHaveBeenCalledWith({ name: 'FS08', vehicle: { season: '', team: 'KOU Formula', class: 'CV' } });
+    // yeni proje açılır ve girilmemiş parametrelere gidilir
+    await waitFor(() => expect(window.location.hash).toBe('#/parameters?group=missing'));
+
+    window.location.hash = '#/projects';
+    fireEvent.click((await screen.findAllByRole('button', { name: /Yer tutucu/ }))[0]);
+    const d2 = await screen.findByRole('dialog');
+    expect(await within(d2).findByText('YER TUTUCU')).toBeInTheDocument();
+    fireEvent.change(within(d2).getAllByRole('textbox').at(-1)!, { target: { value: 'Ahmet' } });
+    await act(async () => fireEvent.click(within(d2).getByRole('button', { name: 'Doldur' })));
+    expect(ws.fillPlaceholders).toHaveBeenCalledWith('fs07c', 'set', 'Ahmet');
+    expect(await screen.findByText(/1 parametre yer tutucuyla dolduruldu; 1 parametre zaten vardı/)).toBeInTheDocument();
   });
 });

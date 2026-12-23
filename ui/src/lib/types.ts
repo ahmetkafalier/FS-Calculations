@@ -27,11 +27,15 @@ export interface ParamRow {
   dimension: string;
   si_value: number | number[] | string | null;
   si_unit: string;
-  source: Source;
-  validation: Validation;
-  revision: number;
+  /** Girilmemiş parametrede null (missing: true). */
+  source: Source | null;
+  validation: Validation | null;
+  revision: number | null;
   note: string;
   choices: string[];
+  missing?: boolean;
+  /** Bu parametreyi girdi olarak kullanan modüller. */
+  used_by?: string[];
   display_value?: number | number[] | null;
   display_unit?: string;
   unit_label?: string;

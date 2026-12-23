@@ -3,6 +3,7 @@ import {
   BookOpenCheck,
   Columns3,
   FileText,
+  FolderOpen,
   Gauge,
   History,
   LayoutGrid,
@@ -21,12 +22,14 @@ import { storage, useStore } from './lib/store';
 import Compare from './pages/Compare';
 import Overview from './pages/Overview';
 import Parameters from './pages/Parameters';
+import Projects from './pages/Projects';
 import Requirements from './pages/Requirements';
 import Revisions from './pages/Revisions';
 
 const Results = lazy(() => import('./pages/Results'));
 
 const NAV: { page: Page; label: string; icon: ReactNode }[] = [
+  { page: 'projects', label: 'Projeler', icon: <FolderOpen className="size-4" /> },
   { page: 'overview', label: 'Genel bakış', icon: <LayoutGrid className="size-4" /> },
   { page: 'requirements', label: 'Gereksinimler', icon: <BookOpenCheck className="size-4" /> },
   { page: 'parameters', label: 'Parametreler', icon: <SlidersHorizontal className="size-4" /> },
@@ -40,6 +43,8 @@ export default function App() {
   const route = useRoute();
   const c = st.evaluation?.requirements.counts;
   const live = st.backend?.mode === 'live';
+  const noProject = st.connected && !st.backend;
+  const page: Page = noProject ? 'projects' : route.page;
   const [newOpen, setNewOpen] = useState(false);
   const scName = st.scenarios.find((x) => x.id === st.scenario)?.name ?? 'Temel';
 
@@ -57,7 +62,7 @@ export default function App() {
               onClick={() => go(n.page)}
               className={cn(
                 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-fg-2 hover:bg-panel-2',
-                route.page === n.page && 'bg-accent-soft font-medium text-accent hover:bg-accent-soft',
+                page === n.page && 'bg-accent-soft font-medium text-accent hover:bg-accent-soft',
               )}
             >
               {n.icon}
@@ -75,11 +80,13 @@ export default function App() {
         <div className="space-y-1 border-t border-line px-5 py-4 text-xs text-fg-3">
           {st.summary && (
             <>
-              <div className="font-medium text-fg-2">{st.summary.name}</div>
+              <button className="font-medium text-fg-2 hover:text-accent" onClick={() => go('projects')} title="Projeler">
+                {st.summary.name}
+              </button>
               <div>Revizyon {st.summary.revision}</div>
             </>
           )}
-          <div>{live ? 'Yerel sunucuya bağlı' : 'Önizleme (salt okunur)'}</div>
+          <div>{live || st.workspace ? 'Yerel sunucuya bağlı' : 'Önizleme (salt okunur)'}</div>
         </div>
       </aside>
 
@@ -98,10 +105,10 @@ export default function App() {
           </select>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">
-              {st.summary?.name ?? '…'}
+              {st.summary?.name ?? (st.connected && !st.backend ? 'Proje açık değil' : '…')}
               {st.scenario !== 'base' && <Badge tone="accent" className="ml-2 align-middle">{scName}</Badge>}
               <span className="ml-2 font-normal text-fg-3">
-                {NAV.find((n) => n.page === route.page)?.label}
+                {NAV.find((n) => n.page === page)?.label}
               </span>
             </div>
           </div>
@@ -175,7 +182,9 @@ export default function App() {
         {newOpen && <NewScenarioDialog onClose={() => setNewOpen(false)} />}
         <main className="min-h-0 flex-1 overflow-auto">
           <div className="mx-auto max-w-[1400px] p-4 md:p-6">
-            {!st.evaluation ? (
+            {page === 'projects' ? (
+              <Projects />
+            ) : !st.evaluation ? (
               <div className="py-24 text-center text-sm text-fg-3">{st.error ? '' : 'Yükleniyor…'}</div>
             ) : (
               <>

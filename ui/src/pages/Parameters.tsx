@@ -21,7 +21,11 @@ export default function Parameters({ route }: { route: Route }) {
   const st = useStore();
   const focus = route.q.get('id');
   const [q, setQ] = useState('');
-  const [group, setGroup] = useState<string>(focus ? focus.split('.')[0] : '');
+  const qGroup = route.q.get('group');
+  const [group, setGroup] = useState<string>(qGroup === 'missing' ? MISSING : focus ? focus.split('.')[0] : '');
+  useEffect(() => {
+    if (qGroup === 'missing') setGroup(MISSING);
+  }, [qGroup]);
   const [editing, setEditing] = useState<ParamRow | null>(null);
   const sweepId = route.q.get('sweep');
   const sweeping = sweepId ? st.params.find((p) => p.id === sweepId) ?? null : null;
@@ -44,9 +48,10 @@ export default function Parameters({ route }: { route: Route }) {
     return [...m.entries()];
   }, [st.params]);
   const pend = new Map(st.pending.map((c) => [c.id, c]));
+  const nMissing = st.params.filter((p) => p.missing).length;
   const rows = st.params.filter(
     (p) =>
-      (!group || p.group === group) &&
+      (!group || (group === MISSING ? p.missing : p.group === group)) &&
       (!onlyOver || p.overridden) &&
       (!q || `${p.name} ${p.id} ${p.description}`.toLocaleLowerCase('tr').includes(q.toLocaleLowerCase('tr'))),
   );
@@ -56,6 +61,9 @@ export default function Parameters({ route }: { route: Route }) {
       <Card className="h-fit">
         <div className="p-2">
           <GroupBtn active={!group} onClick={() => setGroup('')} name="Tümü" n={st.params.length} />
+          {nMissing > 0 && (
+            <GroupBtn active={group === MISSING} onClick={() => setGroup(MISSING)} name="Girilmemiş" n={nMissing} tone="warn" />
+          )}
           {groups.map(([g, { name, n }]) => (
             <GroupBtn key={g} active={group === g} onClick={() => setGroup(g)} name={name} n={n} />
           ))}
@@ -146,6 +154,11 @@ export default function Parameters({ route }: { route: Route }) {
                         <div title={p.description}>{p.name}</div>
                         <Mono>{p.id}</Mono>
                         {p.note && <div className="mt-0.5 text-[11px] text-fg-3">{p.note}</div>}
+                        {p.missing && (p.used_by?.length ?? 0) > 0 && (
+                          <div className="mt-0.5 text-[11px] text-warn" title={p.used_by!.join(', ')}>
+                            {p.used_by!.length} modül bu değeri bekliyor
+                          </div>
+                        )}
                         {p.overridden && (
                           <div className="mt-1 flex items-center gap-1.5">
                             <Badge tone="accent">Senaryo farkı</Badge>
@@ -161,18 +174,26 @@ export default function Parameters({ route }: { route: Route }) {
                             <span className="text-fg-3 line-through">{fmtValue(p.display_value ?? p.si_value)}</span>{' '}
                             <b className="text-accent">{fmtValue(c.value)}</b>
                           </>
+                        ) : p.missing ? (
+                          <span className="text-fg-3">—</span>
                         ) : (
                           fmtValue(p.display_value ?? p.si_value)
                         )}
                       </td>
                       <td className="px-2 py-2 text-fg-3">{p.unit_label}</td>
                       <td className="px-4 py-2">
-                        <Badge tone={SOURCE_TONE[p.source]}>{SOURCE[p.source]}</Badge>
+                        {p.source ? (
+                          <Badge tone={SOURCE_TONE[p.source]}>{SOURCE[p.source]}</Badge>
+                        ) : (
+                          <Badge tone="warn">Girilmedi</Badge>
+                        )}
                       </td>
                       <td className="px-4 py-2">
-                        <Badge tone={p.validation === 'unverified' ? 'muted' : 'pass'}>{VALIDATION[p.validation]}</Badge>
+                        {p.validation && (
+                          <Badge tone={p.validation === 'unverified' ? 'muted' : 'pass'}>{VALIDATION[p.validation]}</Badge>
+                        )}
                       </td>
-                      <td className="num px-2 py-2 text-right text-fg-3">{p.revision}</td>
+                      <td className="num px-2 py-2 text-right text-fg-3">{p.revision ?? ''}</td>
                       <td className="px-2 py-1.5 whitespace-nowrap">
                         {p.overridden && (
                           <Button
@@ -188,7 +209,7 @@ export default function Parameters({ route }: { route: Route }) {
                                 value: NaN,
                                 unit: p.display_unit ?? p.si_unit,
                                 unit_label: p.unit_label ?? '',
-                                source: p.source,
+                                source: p.source ?? 'estimated',
                                 note: '',
                                 previous: Array.isArray(p.display_value) || typeof p.display_value === 'number' ? p.display_value : null,
                                 remove: true,
@@ -198,7 +219,7 @@ export default function Parameters({ route }: { route: Route }) {
                             <RotateCcw className="size-3.5" />
                           </Button>
                         )}
-                        {(p.kind === 'scalar' || p.kind === 'vector3') && (
+                        {(p.kind === 'scalar' || p.kind === 'vector3') && !p.missing && (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -239,7 +260,21 @@ export default function Parameters({ route }: { route: Route }) {
   );
 }
 
-function GroupBtn({ active, onClick, name, n }: { active: boolean; onClick: () => void; name: string; n: number }) {
+const MISSING = '__missing';
+
+function GroupBtn({
+  active,
+  onClick,
+  name,
+  n,
+  tone,
+}: {
+  active: boolean;
+  onClick: () => void;
+  name: string;
+  n: number;
+  tone?: 'warn';
+}) {
   return (
     <button
       onClick={onClick}
@@ -248,8 +283,8 @@ function GroupBtn({ active, onClick, name, n }: { active: boolean; onClick: () =
         active && 'bg-accent-soft font-medium text-accent hover:bg-accent-soft',
       )}
     >
-      <span>{name}</span>
-      <span className="num text-xs text-fg-3">{n}</span>
+      <span className={cn(tone === 'warn' && !active && 'text-warn')}>{name}</span>
+      <span className={cn('num text-xs text-fg-3', tone === 'warn' && 'text-warn')}>{n}</span>
     </button>
   );
 }
@@ -264,12 +299,16 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
       : [];
   const staged = st.pending.find((c) => c.id === p.id);
   const start = staged ? ([] as number[]).concat(staged.value) : cur;
-  const [vals, setVals] = useState<string[]>(start.map((x) => String(x).replace('.', ',')));
+  const nIn = isVec ? 3 : 1;
+  // Girilmemiş parametrede kutular boş başlar (start boş dizi).
+  const [vals, setVals] = useState<string[]>(
+    Array.from({ length: nIn }, (_, i) => (start[i] !== undefined ? String(start[i]).replace('.', ',') : '')),
+  );
   // İçe aktarılmış bir değeri değiştiren kişi artık onu içe aktarmıyor: kaynak bilinçli seçilsin diye öneri değişir.
   const [source, setSource] = useState<Source>(
     staged?.source ??
-      (p.source === 'imported'
-        ? p.group === 'targets'
+      (p.source === 'imported' || p.source === null
+        ? p.group === 'targets' || p.group === 'hardpoints'
           ? 'design_target'
           : 'estimated'
         : p.source === 'placeholder'
@@ -279,7 +318,10 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
   const [note, setNote] = useState(staged?.note ?? '');
   const nums = vals.map((v) => Number(v.replace(',', '.')));
   const outs = nums.map(
-    (n) => Number.isFinite(n) && ((p.display_min != null && n < p.display_min) || (p.display_max != null && n > p.display_max)),
+    (n, i) =>
+      vals[i].trim() !== '' &&
+      Number.isFinite(n) &&
+      ((p.display_min != null && n < p.display_min) || (p.display_max != null && n > p.display_max)),
   );
   const changed = nums.some((n, i) => n !== cur[i]);
   const ok = vals.every((v) => v.trim() !== '') && nums.every(Number.isFinite) && !outs.some(Boolean) && changed;
@@ -340,7 +382,7 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
           ))}
         </div>
         <div className="text-xs text-fg-3">
-          Şu an {fmtValue(p.display_value)} {p.unit_label}. Kabul aralığı {nf(p.display_min)} … {nf(p.display_max)}
+          {p.missing ? 'Henüz girilmedi.' : `Şu an ${fmtValue(p.display_value)} ${p.unit_label ?? ''}.`} Kabul aralığı {nf(p.display_min)} … {nf(p.display_max)}
           {isVec && ' (her bileşen)'}.{outs.some(Boolean) && <span className="ml-1 text-fail">Aralık dışında.</span>}
         </div>
         <Field label="Veri kaynağı" hint="Tahmini değeri ölçülmüş gibi işaretleme: bütün sonuçların güvenilirliği buna dayanır.">

@@ -177,19 +177,82 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
 }
 
 /** Önce canlı sunucuyu dener; yoksa yanındaki snapshot dosyalarını yükler. */
-export async function connect(): Promise<Backend> {
-  const params = new URLSearchParams(window.location.search);
+// ------------------------------------------------------------------ çalışma alanı (proje yönetimi)
+export interface ProjectInfo {
+  path: string;
+  name: string;
+  revision: number;
+  vehicle?: { name?: string; team?: string; season?: string; class?: string };
+  parameters?: number;
+  catalog?: number;
+  placeholders?: number;
+  scenarios?: number;
+  tires?: string[];
+  updated_at?: string;
+}
+export interface TireInfo {
+  name: string;
+  description: string;
+}
+export interface PlaceholderSet {
+  id: string;
+  name: string;
+  note: string;
+  params: string[];
+}
+/** Lastik dosyası: paketteki bir dosya ya da yüklenen dosyanın adı ve metni. */
+export type TireChoice = { builtin: string } | { name: string; text: string };
+
+export interface Workspace {
+  projects(): Promise<ProjectInfo[]>;
+  createProject(b: { name: string; vehicle: { season?: string; team?: string; class?: string } }): Promise<ProjectInfo>;
+  importGatevd(b: {
+    name: string;
+    author: string;
+    gatevd: unknown;
+    tire: TireChoice | null;
+  }): Promise<ProjectInfo & { report: { mapped: number; unmapped: number; warnings: string[] } }>;
+  tires(): Promise<TireInfo[]>;
+  placeholderSets(): Promise<PlaceholderSet[]>;
+  addTire(project: string, author: string, tire: TireChoice): Promise<{ revision: number | null }>;
+  fillPlaceholders(project: string, set: string, author: string): Promise<{ added: string[]; kept: string[]; revision: number }>;
+}
+
+export const liveWorkspace: Workspace = {
+  projects: () => fetch('projects').then((r) => json<ProjectInfo[]>(r)),
+  createProject: (b) => post('projects', b).then((r) => json<ProjectInfo>(r)),
+  importGatevd: (b) => post('projects/import-gatevd', b).then((r) => json(r)),
+  tires: () => fetch('tires').then((r) => json<TireInfo[]>(r)),
+  placeholderSets: () => fetch('placeholder-sets').then((r) => json<PlaceholderSet[]>(r)),
+  addTire: (project, author, tire) => post('view/tire', { project, author, assign: true, ...tire }).then((r) => json(r)),
+  fillPlaceholders: (project, set, author) => post('view/placeholders', { project, set, author }).then((r) => json(r)),
+};
+
+const PROJECT_KEY = 'vep.project';
+
+/** Açılacak proje: adresteki ?project=, sonra son açılan, sonra listedeki ilk. */
+export function pickProject(list: ProjectInfo[], last: string | null): ProjectInfo | undefined {
+  const want = new URLSearchParams(window.location.search).get('project');
+  return list.find((x) => x.path === want) ?? list.find((x) => x.path === last) ?? list[0];
+}
+
+export interface Connection {
+  backend: Backend | null;
+  workspace: Workspace | null;
+  projects: ProjectInfo[];
+}
+
+export async function connect(lastProject: string | null = null): Promise<Connection> {
   try {
     const h = await fetch('health', { signal: AbortSignal.timeout(1500) });
     if (h.ok && (h.headers.get('content-type') ?? '').includes('json')) {
-      const list = await json<{ path: string; name: string }[]>(await fetch('projects'));
-      const want = params.get('project');
-      const p = list.find((x) => x.path === want) ?? list[0];
-      if (!p) throw new Error('Çalışma alanında proje yok. `vep import-gatevd` ile bir proje oluştur.');
-      return liveBackend(p.path);
+      const list = await liveWorkspace.projects();
+      const p = pickProject(list, lastProject);
+      // Proje yoksa da bağlıyız: arayüz Projeler sayfasını açar, proje oradan oluşturulur.
+      return { backend: p ? liveBackend(p.path) : null, workspace: liveWorkspace, projects: list };
     }
-  } catch (e) {
-    if (e instanceof Error && e.message.startsWith('Çalışma alanında')) throw e;
+  } catch {
+    /* sunucu yok: önizleme */
   }
   const snaps: Partial<Record<Units, Snapshot>> = {};
   for (const [u, f] of [
@@ -205,5 +268,7 @@ export async function connect(): Promise<Backend> {
   }
   if (!snaps.fs_engineering && !snaps.si)
     throw new Error('Sunucuya ulaşılamadı ve önizleme verisi yok. `vep serve --workspace <klasör>` ile başlat.');
-  return snapshotBackend(snaps);
+  return { backend: snapshotBackend(snaps), workspace: null, projects: [] };
 }
+
+export { PROJECT_KEY };
