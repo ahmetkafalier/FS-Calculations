@@ -6,7 +6,7 @@ import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } fr
 import { fmtValue, nf, SOURCE, VALIDATION } from '../lib/format';
 import { go, type Route } from '../lib/router';
 import { storage, useStore } from '../lib/store';
-import type { ParamRow, Source } from '../lib/types';
+import type { Derived, ParamRow, Source } from '../lib/types';
 
 const SOURCE_TONE: Record<Source, string> = {
   measured: 'pass',
@@ -62,6 +62,7 @@ export default function Parameters({ route }: { route: Route }) {
       </Card>
 
       <div className="min-w-0 space-y-4">
+        <DerivedBanner />
         {st.pending.length > 0 && (
           <Card className="border-accent/40">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -87,7 +88,7 @@ export default function Parameters({ route }: { route: Route }) {
                       <b className="text-fg">temel değere dön</b>
                     ) : (
                       <>
-                        {nf(c.previous)} → <b className="text-fg">{nf(c.value)}</b> {c.unit_label}
+                        {fmtValue(c.previous)} → <b className="text-fg">{fmtValue(c.value)}</b> {c.unit_label}
                       </>
                     )}
                   </span>
@@ -157,7 +158,7 @@ export default function Parameters({ route }: { route: Route }) {
                         {c ? (
                           <>
                             <span className="text-fg-3 line-through">{fmtValue(p.display_value ?? p.si_value)}</span>{' '}
-                            <b className="text-accent">{nf(c.value)}</b>
+                            <b className="text-accent">{fmtValue(c.value)}</b>
                           </>
                         ) : (
                           fmtValue(p.display_value ?? p.si_value)
@@ -188,7 +189,7 @@ export default function Parameters({ route }: { route: Route }) {
                                 unit_label: p.unit_label ?? '',
                                 source: p.source,
                                 note: '',
-                                previous: typeof p.display_value === 'number' ? p.display_value : null,
+                                previous: Array.isArray(p.display_value) || typeof p.display_value === 'number' ? p.display_value : null,
                                 remove: true,
                               })
                             }
@@ -196,7 +197,7 @@ export default function Parameters({ route }: { route: Route }) {
                             <RotateCcw className="size-3.5" />
                           </Button>
                         )}
-                        {p.kind === 'scalar' && (
+                        {(p.kind === 'scalar' || p.kind === 'vector3') && (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -207,7 +208,7 @@ export default function Parameters({ route }: { route: Route }) {
                             <ChartNoAxesColumn className="size-3.5" />
                           </Button>
                         )}
-                        {p.kind === 'scalar' && (
+                        {(p.kind === 'scalar' || p.kind === 'vector3') && (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -254,19 +255,27 @@ function GroupBtn({ active, onClick, name, n }: { active: boolean; onClick: () =
 
 function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
   const st = useStore();
-  const cur = typeof p.display_value === 'number' ? p.display_value : null;
+  const isVec = p.kind === 'vector3';
+  const cur: number[] = Array.isArray(p.display_value)
+    ? p.display_value
+    : typeof p.display_value === 'number'
+      ? [p.display_value]
+      : [];
   const staged = st.pending.find((c) => c.id === p.id);
-  const [val, setVal] = useState(String(staged?.value ?? cur ?? '').replace('.', ','));
+  const start = staged ? ([] as number[]).concat(staged.value) : cur;
+  const [vals, setVals] = useState<string[]>(start.map((x) => String(x).replace('.', ',')));
   // İçe aktarılmış bir değeri değiştiren kişi artık onu içe aktarmıyor: kaynak bilinçli seçilsin diye öneri değişir.
   const [source, setSource] = useState<Source>(
     staged?.source ?? (p.source === 'imported' ? (p.group === 'targets' ? 'design_target' : 'estimated') : p.source),
   );
   const [note, setNote] = useState(staged?.note ?? '');
-  const num = Number(val.replace(',', '.'));
-  const out =
-    Number.isFinite(num) &&
-    ((p.display_min != null && num < p.display_min) || (p.display_max != null && num > p.display_max));
-  const ok = val.trim() !== '' && Number.isFinite(num) && !out && num !== cur;
+  const nums = vals.map((v) => Number(v.replace(',', '.')));
+  const outs = nums.map(
+    (n) => Number.isFinite(n) && ((p.display_min != null && n < p.display_min) || (p.display_max != null && n > p.display_max)),
+  );
+  const changed = nums.some((n, i) => n !== cur[i]);
+  const ok = vals.every((v) => v.trim() !== '') && nums.every(Number.isFinite) && !outs.some(Boolean) && changed;
+  const labels = isVec ? ['x (ileri)', 'y (sola)', 'z (yukarı)'] : ['Değer'];
   return (
     <Dialog
       open
@@ -282,7 +291,16 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
             variant="primary"
             disabled={!ok}
             onClick={() => {
-              st.stage({ id: p.id, name: p.name, value: num, unit: p.display_unit ?? p.si_unit, unit_label: p.unit_label ?? '', source, note, previous: cur });
+              st.stage({
+                id: p.id,
+                name: p.name,
+                value: isVec ? nums : nums[0],
+                unit: p.display_unit ?? p.si_unit,
+                unit_label: p.unit_label ?? '',
+                source,
+                note,
+                previous: isVec ? cur : (cur[0] ?? null),
+              });
               onClose();
             }}
           >
@@ -299,17 +317,24 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
             değişmez.
           </div>
         )}
-        <Field
-          label={`Değer (${p.unit_label || 'birimsiz'})`}
-          hint={
-            <>
-              Şu an {fmtValue(p.display_value)} {p.unit_label}. Kabul aralığı {nf(p.display_min)} … {nf(p.display_max)}.
-              {out && <span className="ml-1 text-fail">Aralık dışında.</span>}
-            </>
-          }
-        >
-          <Input autoFocus inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} className="num" />
-        </Field>
+        <div className={cn('grid gap-3', isVec && 'grid-cols-3')}>
+          {labels.map((l, i) => (
+            <Field key={l} label={`${l} (${p.unit_label || 'birimsiz'})`}>
+              <Input
+                autoFocus={i === 0}
+                inputMode="decimal"
+                value={vals[i] ?? ''}
+                onChange={(e) => setVals((v) => v.map((x, j) => (j === i ? e.target.value : x)))}
+                className={cn('num', outs[i] && 'border-fail')}
+                aria-label={l}
+              />
+            </Field>
+          ))}
+        </div>
+        <div className="text-xs text-fg-3">
+          Şu an {fmtValue(p.display_value)} {p.unit_label}. Kabul aralığı {nf(p.display_min)} … {nf(p.display_max)}
+          {isVec && ' (her bileşen)'}.{outs.some(Boolean) && <span className="ml-1 text-fail">Aralık dışında.</span>}
+        </div>
         <Field label="Veri kaynağı" hint="Tahmini değeri ölçülmüş gibi işaretleme: bütün sonuçların güvenilirliği buna dayanır.">
           <Select value={source} onChange={(e) => setSource(e.target.value as Source)} className="w-full">
             {Object.entries(SOURCE).map(([k, v]) => (
@@ -367,5 +392,90 @@ function ApplyDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         </Field>
       </div>
     </Dialog>
+  );
+}
+
+
+/** Sert noktalardan hesaplanan değerler girilen tasarım değerlerinden farklıysa güncelleme önerisi (K-015). */
+function DerivedBanner() {
+  const st = useStore();
+  const [d, setD] = useState<Derived | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!st.backend) return;
+    let live = true;
+    st.backend
+      .derived(st.units, st.scenario)
+      .then((x) => live && setD(x))
+      .catch(() => live && setD(null));
+    return () => {
+      live = false;
+    };
+  }, [st.backend, st.units, st.scenario, st.evaluation]);
+  if (!d || !d.available) return null;
+  const diff = d.rows.filter((r) => r.differs);
+  if (diff.length === 0) return null;
+  const live = st.backend?.mode === 'live';
+  return (
+    <Card className="border-info/40">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <div className="flex-1 text-sm">
+          <span className="font-medium">Sert noktalardan hesaplanan {diff.length} değer girilenden farklı.</span>{' '}
+          <span className="text-fg-2">
+            KPI, kaster, roll center gibi değerler hâlâ elle girilenle hesaplanıyor; istersen hesaplananı kaydet.
+          </span>
+        </div>
+        <Button size="sm" variant="ghost" onClick={() => setOpen(!open)}>
+          {open ? 'Gizle' : 'Göster'}
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={!live}
+          title={live ? '' : 'Önizlemede değiştirilemez'}
+          onClick={() =>
+            diff.forEach((r) =>
+              st.stage({
+                id: r.param_id,
+                name: r.name,
+                value: Number(r.computed.toPrecision(6)),
+                unit: r.unit,
+                unit_label: r.unit_label,
+                source: 'calculated',
+                note: `${r.from_output} ${d.module_version ?? ''}, analiz ${d.analysis_id?.slice(0, 8) ?? ''}`,
+                previous: r.current,
+              }),
+            )
+          }
+        >
+          Hepsini bekleyenlere ekle
+        </Button>
+      </div>
+      {open && (
+        <table className="w-full border-t border-line text-sm">
+          <tbody className="divide-y divide-line">
+            {diff.map((r) => (
+              <tr key={r.param_id}>
+                <td className="px-4 py-1.5">
+                  {r.name}
+                  <div>
+                    <Mono>{r.from_output}</Mono>
+                  </div>
+                </td>
+                <td className="num px-3 py-1.5 text-right text-fg-3">{nf(r.current)}</td>
+                <td className="px-1 text-fg-3">→</td>
+                <td className="num px-3 py-1.5 font-medium">
+                  {nf(r.computed)} <span className="font-normal text-fg-3">{r.unit_label}</span>
+                </td>
+                <td className="num px-4 py-1.5 text-right text-xs text-fg-3">
+                  Δ {r.delta !== null && r.delta > 0 ? '+' : ''}
+                  {nf(r.delta, 3)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
   );
 }

@@ -161,6 +161,20 @@ _MAP: dict[str, tuple[str, str, Conv, DataSource]] = {
     "rcal": ("brakes.caliper_outer_radius", "mm", lambda x: x / 1e3, I),
 }
 
+#: Sert noktalar: Gate VD'de üç ayrı anahtar (``a1x``, ``a1y``, ``a1z``), platformda bir vektör (mm → m)
+_VEC: dict[str, str] = {
+    "a1": "hardpoints.front_lower_front_pivot",
+    "a2": "hardpoints.front_lower_rear_pivot",
+    "a3": "hardpoints.front_lower_ball_joint",
+    "b1": "hardpoints.front_upper_front_pivot",
+    "b2": "hardpoints.front_upper_rear_pivot",
+    "b3": "hardpoints.front_upper_ball_joint",
+    "t1": "hardpoints.front_tie_rod_inner",
+    "t2": "hardpoints.front_tie_rod_outer",
+    "p1": "hardpoints.front_pushrod_inner",
+    "p2": "hardpoints.front_pushrod_outer",
+}
+
 #: Gate VD'de sabit olan, platformda parametre olan değerler
 _CONSTANTS: dict[str, tuple[float, str]] = {
     "environment.air_density": (1.2, "Gate VD sabiti RHO = 1,2 kg/m³"),
@@ -276,10 +290,25 @@ def import_gatevd(
             si = conv(x)
             cs.set(pid, si, source=src, note=note.format(k=k, x=x, u=unit))
             rep.mapped.append(MappedValue(k, pid, x, unit, si, src))
+        for k, pid in _VEC.items():
+            keys = [k + ax for ax in "xyz"]
+            if not all(kk in v for kk in keys):
+                rep.warnings.append(f"Gate VD dosyasında '{k}' sert noktası eksik; {pid} atanmadı")
+                continue
+            xs = [float(v[kk]) for kk in keys]
+            cs.set(
+                pid,
+                [x / 1e3 for x in xs],
+                source=I,
+                note=f"Gate VD içe aktarımı, anahtarlar {k}x/y/z = ({xs[0]}, {xs[1]}, {xs[2]}) mm",
+            )
+            for kk, x in zip(keys, xs, strict=True):
+                rep.mapped.append(MappedValue(kk, pid, x, "mm", x / 1e3, I))
         if tire_asset:
             cs.set("tire.model_file", tire_asset, source=I, note="Gate VD 'tmod' = 1 (MF 6.1)")
 
-    rep.unmapped = {k: x for k, x in v.items() if k not in _MAP}
+    vec_keys = {k + ax for k in _VEC for ax in "xyz"}
+    rep.unmapped = {k: x for k, x in v.items() if k not in _MAP and k not in vec_keys}
     session.project.imported_raw = {
         "source": "Gate VD",
         "meta": meta,

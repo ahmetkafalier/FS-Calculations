@@ -17,7 +17,7 @@ def client(fs07c: ProjectSession, monkeypatch: pytest.MonkeyPatch) -> TestClient
 def test_health_modules_catalog(client: TestClient) -> None:
     assert client.get("/health").json()["status"] == "ok"
     ids = [m["id"] for m in client.get("/modules").json()]
-    assert len(ids) == 20 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
+    assert len(ids) == 22 and {"steering_effort", "powertrain", "acceleration", "roll_stiffness"} <= set(ids)
     assert any(d["id"] == "targets.lltd_front" for d in client.get("/catalog").json())
 
 
@@ -97,7 +97,7 @@ def test_ui_view_endpoints(client: TestClient) -> None:
     assert client.get("/view/summary", params={"project": "../.."}).status_code == 400
     ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
     mods = ev["analysis"]["modules"]
-    assert mods[0]["module_id"] == "static_loads" and len(mods) == 20
+    assert mods[0]["module_id"] == "static_loads" and len(mods) == 22
     k = next(o for m in mods for o in m["outputs"] if o["id"] == "steady_state_balance.understeer_gradient")
     assert k["unit_label"] == "°/g" and k["display_value"] == pytest.approx(-0.0634, abs=5e-4)
     r = next(x for x in ev["requirements"]["results"] if x["id"] == "vd.steering_wheel_angle_target")
@@ -163,3 +163,32 @@ def test_advisor_endpoints(client: TestClient) -> None:
     assert len(w["xs"]) == 11 and w["unit_label"] == "%" and w["all_pass"]
     assert client.post("/view/sweep", json={"project": "fs07c", "param": "tire.model_file"}).status_code == 422
     assert client.post("/view/suggest", json={"project": "fs07c", "requirement": "x"}).status_code == 422
+
+
+def test_vector_change_and_derived(client: TestClient) -> None:
+    d = client.get("/view/derived", params={"project": "fs07c"}).json()
+    assert d["available"] and sum(r["differs"] for r in d["rows"]) == 8
+    body = {
+        "reason": "rot iç mafsalı",
+        "author": "t",
+        "changes": [
+            {
+                "param_id": "hardpoints.front_tie_rod_inner",
+                "value": [-118, 200, 160],
+                "unit": "mm",
+                "source": "estimated",
+            }
+        ],
+    }
+    assert client.post("/projects/fs07c/changes", json=body).status_code == 200
+    row = next(
+        r
+        for r in client.get("/view/parameters", params={"project": "fs07c"}).json()
+        if r["id"] == "hardpoints.front_tie_rod_inner"
+    )
+    assert row["display_value"] == pytest.approx([-118, 200, 160]) and row["kind"] == "vector3"
+    bad = {**body, "changes": [{**body["changes"][0], "value": [0, 0, 5000]}]}
+    assert client.post("/projects/fs07c/changes", json=bad).status_code == 422
+    ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
+    bump = next(r for r in ev["requirements"]["results"] if r["id"] == "vd.bump_steer")
+    assert bump["status"] == "fail"

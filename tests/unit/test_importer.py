@@ -29,7 +29,8 @@ def test_full_project_import_is_lossless(tmp_path: Path) -> None:
     assert p["brakes.hydraulic_compliance"].value == pytest.approx(25e-14)
     assert p["chassis.torsional_stiffness"].value == pytest.approx(4.1e3 * 180 / math.pi)
     assert p["environment.air_density"].value == 1.2
-    assert raw["values"]["a1x"] == 150 and "bb" not in raw["values"] and "kpi" not in raw["values"]
+    assert "a1x" not in raw["values"] and raw["values"]["mu0"] == 1.82 and "kpi" not in raw["values"]
+    assert p["hardpoints.front_lower_front_pivot"].value == pytest.approx((0.150, 0.200, 0.107))
     assert p["steering.kingpin_inclination"].value == pytest.approx(math.radians(6))
     assert p["powertrain.max_engine_speed"].value == pytest.approx(11500 * 2 * math.pi / 60)
     assert p["powertrain.brake_specific_fuel_consumption"].value == pytest.approx(380e-3 / 3.6e6)

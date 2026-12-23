@@ -33,6 +33,25 @@ class AdvisorError(ValueError):
     pass
 
 
+_AX = "xyz"
+
+
+def _split(pid: str) -> tuple[str, int | None]:
+    """``hardpoints.front_tie_rod_inner[z]`` → (kimlik, 2): vektör parametrenin tek bileşeni."""
+    if pid.endswith("]") and "[" in pid:
+        base, c = pid[:-1].split("[", 1)
+        if c not in _AX:
+            raise AdvisorError(f"{pid}: bileşen x, y ya da z olmalı")
+        return base, _AX.index(c)
+    return pid, None
+
+
+def _name(pid: str) -> str:
+    base, c = _split(pid)
+    n = CATALOG.get(base).name
+    return n if c is None else f"{n} ({_AX[c]})"
+
+
 class _Ctx:
     def __init__(self, s: ProjectSession, engine: Engine, scenario: str, units: str) -> None:
         self.s, self.engine, self.units = s, engine, units
@@ -45,32 +64,44 @@ class _Ctx:
         return evaluate(rec, params, units=self.units)
 
     def with_value(self, pid: str, x: float) -> Params:
+        base, c = _split(pid)
         p = dict(self.base)
-        p[pid] = self.base[pid].model_copy(update={"value": float(x)})
+        if c is None:
+            p[base] = self.base[base].model_copy(update={"value": float(x)})
+        else:
+            v = list(self.base[base].value)  # type: ignore[arg-type]
+            v[c] = float(x)
+            p[base] = self.base[base].model_copy(update={"value": tuple(v)})
         return p
 
     def unit(self, pid: str) -> str:
-        d = CATALOG.get(pid)
+        d = CATALOG.get(_split(pid)[0])
         return d.display_unit if (d.display_unit and self.units != "si") else DISPLAY_PRESETS[self.units][d.dimension]
 
     def disp(self, pid: str, x: float) -> float:
-        v = from_si(x, self.unit(pid), CATALOG.get(pid).dimension)
+        v = from_si(x, self.unit(pid), CATALOG.get(_split(pid)[0]).dimension)
         assert isinstance(v, float)
         return v
 
     def si(self, pid: str, x: float) -> float:
-        v = to_si(x, self.unit(pid), CATALOG.get(pid).dimension)
+        v = to_si(x, self.unit(pid), CATALOG.get(_split(pid)[0]).dimension)
         assert isinstance(v, float)
         return v
 
 
 def _scalar(ctx: _Ctx, pid: str) -> float:
-    d = CATALOG.get(pid)
-    if d.kind != ValueKind.SCALAR:
-        raise AdvisorError(f"{pid}: yalnız skaler parametreler taranabilir")
-    if pid not in ctx.base:
+    base, c = _split(pid)
+    d = CATALOG.get(base)
+    if base not in ctx.base:
         raise AdvisorError(f"{pid}: projede değer yok")
-    v = ctx.base[pid].value
+    v = ctx.base[base].value
+    if c is not None:
+        if d.kind != ValueKind.VECTOR3:
+            raise AdvisorError(f"{pid}: bileşen yalnız vektör parametrelerde seçilebilir")
+        assert isinstance(v, tuple)
+        return float(v[c])
+    if d.kind != ValueKind.SCALAR:
+        raise AdvisorError(f"{pid}: vektör parametrede bir bileşen seç (ör. {pid}[z])")
     assert isinstance(v, float)
     return v
 
@@ -78,8 +109,10 @@ def _scalar(ctx: _Ctx, pid: str) -> float:
 def _range(
     pid: str, x0: float, lo: float | None = None, hi: float | None = None, rel: float = 0.5
 ) -> tuple[float, float]:
-    lim = CATALOG.get(pid).limits
-    span = abs(x0) * rel if x0 != 0 else 1.0
+    base, c = _split(pid)
+    lim = CATALOG.get(base).limits
+    # koordinatlarda göreli aralık anlamsız (sıfır olabilir): ±100 mm × rel
+    span = 0.1 * rel if c is not None else (abs(x0) * rel if x0 != 0 else 1.0)
     a = lo if lo is not None else max(lim.min if lim.min is not None else -math.inf, x0 - span)
     b = hi if hi is not None else min(lim.max if lim.max is not None else math.inf, x0 + span)
     if lim.min is not None:
@@ -169,11 +202,16 @@ def suggest(
     if r_now.status == Status.PASS:
         out["note"] = "Gereksinim zaten geçiyor."
         return out
-    for pid in levers or list(rq.levers):
-        d = CATALOG.get(pid)
+    expanded: list[str] = []
+    for lv in levers or list(rq.levers):
+        if CATALOG.get(_split(lv)[0]).kind == ValueKind.VECTOR3 and _split(lv)[1] is None:
+            expanded += [f"{lv}[{a}]" for a in _AX]
+        else:
+            expanded.append(lv)
+    for pid in expanded:
         row: dict[str, Any] = {
             "param_id": pid,
-            "name": d.name,
+            "name": _name(pid),
             "unit": ctx.unit(pid),
             "unit_label": pretty_unit(ctx.unit(pid)),
         }
@@ -192,15 +230,21 @@ def suggest(
                 cache[x] = _margin(ctx.report(ctx.with_value(pid, x)).by_id(requirement_id))
             return cache[x]
 
-        xs = sorted({a + (b - a) * j / grid for j in range(grid + 1)} | {x0})
-        ms = [m(x) for x in xs]
-        brackets = []  # (geçmeyen, geçen) komşu noktalar
-        for (xa, ma), (xb, mb) in itertools.pairwise(zip(xs, ms, strict=True)):
-            if math.isnan(ma) or math.isnan(mb):
-                continue
-            if (ma >= 0) != (mb >= 0):
-                brackets.append((xa, xb) if ma < 0 else (xb, xa))
-        passing = [x for x, mm in zip(xs, ms, strict=True) if mm >= 0]
+        # Önce mevcut değerin yakınında (aralığın 1/5'i), sonra bütün aralıkta: dar pencereler kaçmasın.
+        brackets: list[tuple[float, float]] = []  # (geçmeyen, geçen) komşu noktalar
+        passing: list[float] = []
+        near = ((max(a, x0 - (b - a) / 10), min(b, x0 + (b - a) / 10)), (a, b))
+        for lo_, hi_ in near:
+            xs = sorted({lo_ + (hi_ - lo_) * j / grid for j in range(grid + 1)} | {x0})
+            ms = [m(x) for x in xs]
+            for (xa, ma), (xb, mb) in itertools.pairwise(zip(xs, ms, strict=True)):
+                if math.isnan(ma) or math.isnan(mb):
+                    continue
+                if (ma >= 0) != (mb >= 0):
+                    brackets.append((xa, xb) if ma < 0 else (xb, xa))
+            passing = [x for x, mm in zip(xs, ms, strict=True) if mm >= 0]
+            if brackets or passing:
+                break
         if not brackets and not passing:
             out["suggestions"].append(
                 row | {"found": False, "note": "Arama aralığında bu parametreyle tek başına çözüm yok."}
@@ -219,7 +263,7 @@ def suggest(
             x = min(passing, key=lambda v: abs(v - x0))
 
         def passes(v: float, pid: str = pid) -> bool:
-            lim = CATALOG.get(pid).limits
+            lim = CATALOG.get(_split(pid)[0]).limits
             if (lim.min is not None and v < lim.min) or (lim.max is not None and v > lim.max):
                 return False
             return ctx.report(ctx.with_value(pid, v)).by_id(requirement_id).status == Status.PASS
@@ -335,10 +379,9 @@ def sweep(
             }
         )
     rows.sort(key=lambda r: not r["varies"])
-    d = CATALOG.get(param_id)
     return {
         "param_id": param_id,
-        "name": d.name,
+        "name": _name(param_id),
         "unit_label": pretty_unit(ctx.unit(param_id)),
         "current": ctx.disp(param_id, x0),
         "xs": [ctx.disp(param_id, x) for x in xs],

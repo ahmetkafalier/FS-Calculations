@@ -139,6 +139,10 @@ class ParameterValue(BaseModel):
             case ValueKind.VECTOR3:
                 if not isinstance(v, tuple) or len(v) != 3:
                     errs.append(f"{d.id}: 3 bileşenli vektör bekleniyor")
+                elif not all(math.isfinite(x) for x in v):
+                    errs.append(f"{d.id}: sonlu değerler bekleniyor")
+                elif not all(d.limits.contains(float(x)) for x in v):
+                    errs.append(f"{d.id}: {v} {d.si_unit} bileşenlerden biri kabul aralığı dışında")
             case ValueKind.CHOICE:
                 if v not in d.choices:
                     errs.append(f"{d.id}: {v!r} geçerli bir seçenek değil ({', '.join(d.choices)})")
