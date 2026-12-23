@@ -28,6 +28,7 @@ modelleri kullanan, aynı ekibin yazılımıdır. Bu yüzden "regresyon referans
 | `endurance` | 1.0.0 | Doğrulanmamış | El hesabı; Gate VD ile birebir | Yarış sonrası yakıt ölçümü |
 | `suspension_kinematics` | 1.0.0 | Doğrulanmamış | Gate VD ile dört geometride 1e-6 göreli içinde (`test_gatevd_v9.py`) | OptimumKinematics / Adams/Car; araç üzerinde bump steer ölçümü |
 | `link_loads` | 1.0.0 | Doğrulanmamış | Gate VD ile 1e-12 göreli; denge denklemleri kapalı | FEA ya da bağımsız statik çözüm; gerinim ölçer |
+| `rear_suspension_kinematics` | 1.0.0 | Doğrulanmamış | Ön köşe noktaları arka aksa taşınınca ön modülle 1e-9 içinde aynı; roll steer işareti ters (`test_rear_kinematics.py`). FS07C girdisi yer tutucu | Gerçek arka CAD noktaları; OptimumKinematics |
 
 ## Gate VD regresyonu (FS07C, MF 6.1)
 
@@ -95,7 +96,14 @@ mafsallar kaymış; kremayer ileride, jant küçük, pushrod alçak. Kinematik �
 yükleri 1e-12 göreli içinde; 14 V9 gereksinimi dört vakada Gate VD ile aynı durum. Yedi gereksinim Gate VD'nin
 `checks()` vakalarında da aynı (toplam 80 gereksinim).
 
+## Faz 3c: arka köşe ve yer tutucular
+
+Gate VD'de arka köşe olmadığından karşılaştırma referansı yok. Çözücü doğrulaması: ön köşenin noktaları arka aksa
+taşınınca 11 geometri çıktısı 1e-9 göreli içinde aynı, roll steer katkısı ters işaretli. Yer tutucu akışı: 10 arka
+nokta "placeholder" kaynağıyla doldurulunca 6 arka gereksinimin hepsi `provisional` taşıyor, ön köşeye dayananlar
+taşımıyor; "sert noktalardan güncelle" arka satırları geçici işaretliyor (`test_api.py`).
+
 ## Test türleri ve kapsam
 
-`pytest` → 137 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
+`pytest` → 164 test; arayüz `npm test` → 8 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
 entegrasyonu. Satır kapsaması %95 (`pytest --cov=vep_core --cov=vep_api`).

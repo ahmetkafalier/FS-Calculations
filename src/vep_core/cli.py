@@ -72,6 +72,13 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--workspace", type=Path, default=Path.cwd(), help="projelerin bulunduğu klasör")
     sv.add_argument("--port", type=int, default=8000)
     sv.add_argument("--ui", type=Path, default=None, help="derlenmiş arayüz klasörü (varsayılan: ui/dist)")
+    fp = sub.add_parser(
+        "fill-placeholders",
+        help="Eksik parametreleri yer tutucu değerlerle doldur (var olanlara dokunmaz; kaynak 'placeholder')",
+    )
+    fp.add_argument("folder", type=Path)
+    fp.add_argument("file", nargs="?", default="fs07c_rear_hardpoints", help="paketteki ad ya da JSON dosya yolu")
+    fp.add_argument("--author", required=True)
     v = sub.add_parser("revisions", help="Revizyon geçmişi")
     v.add_argument("folder", type=Path)
     args = ap.parse_args(argv)
@@ -113,6 +120,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(f"{pid:45s} {shown:>18s}  [{pv.source.value}, rev {pv.revision}]  {d.name}")
         return 0
+    if args.cmd == "fill-placeholders":
+        from .project.placeholders import fill_placeholders
+
+        added, kept = fill_placeholders(s, args.file, args.author)
+        print(f"{len(added)} parametre yer tutucuyla dolduruldu, {len(kept)} parametre zaten vardı (dokunulmadı).")
+        for pid in added:
+            print("  +", pid)
+        return 0
     if args.cmd == "revisions":
         for rev in s.revisions():
             print(
@@ -139,17 +154,26 @@ def main(argv: list[str] | None = None) -> int:
             if res.gate != gate:
                 gate = res.gate
                 print(f"\n{gate}")
-            print(f"  {icon[res.status.value]} [{res.basis.value}] {res.title}: {res.message}")
+            tmp = " [GEÇİCİ: yer tutucu girdi]" if res.provisional else ""
+            print(f"  {icon[res.status.value]} [{res.basis.value}] {res.title}: {res.message}{tmp}")
         cnt = report.counts
         print(
             f"\n{len(report.results)} gereksinim: {cnt['pass']} geçti, {cnt['warn']} uyarı, {cnt['fail']} kaldı, "
             f"{cnt['info']} bilgi, {cnt['not_evaluated']} değerlendirilemedi, {cnt['not_applicable']} uygulanmaz"
         )
+        prov = [r for r in report.results if r.provisional]
+        if prov:
+            phs = sorted({p for r in prov for p in r.provisional})
+            print(
+                f"{len(prov)} sonuç GEÇİCİ: {len(phs)} yer tutucu parametreye dayanıyor. Gerçek veri girilince "
+                "yeniden değerlendir (vep params ile 'placeholder' kaynaklılara bak)."
+            )
         if not args.no_save:
             print("Kaydedildi:", rec.save(s.folder), save_report(report, s.folder))
         return 1 if cnt["fail"] or cnt["not_evaluated"] else 0
     for run in rec.runs:
-        print(f"[{run.status.value}] {run.module_id} {run.module_version} ({run.validation.value})")
+        tmp = f" GEÇİCİ: {len(run.placeholder_inputs)} yer tutucu girdi" if run.placeholder_inputs else ""
+        print(f"[{run.status.value}] {run.module_id} {run.module_version} ({run.validation.value}){tmp}")
         for k, x in run.outputs.items():
             print(f"    {k:60s} {_fmt(k, x, args.units)}")
         for dg in run.diagnostics:

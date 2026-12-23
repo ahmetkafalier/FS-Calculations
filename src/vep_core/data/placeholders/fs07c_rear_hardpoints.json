@@ -1,0 +1,58 @@
+{
+ "schema": "vep.placeholders/1",
+ "name": "FS07C arka köşe sert noktaları (yer tutucu)",
+ "note": "YER TUTUCU — gerçek veri değil. Arka köşe CAD'den ölçülene kadar akışı çalıştırmak için kondu. Türetme: ön köşenin oranları arka ize (1160 mm) ve aks mesafesine (1540 mm) taşındı; alt ve üst iç mafsal yükseklikleri girilen arka roll center (51 mm) ve kamber geri kazanımını (0,45) verecek, toe link iç yüksekliği sıfır bump steer verecek şekilde çözüldü. Bu yüzden arka tutarlılık gereksinimlerinin geçmesi bir doğrulama DEĞİLDİR.",
+ "unit": "m",
+ "values": {
+  "hardpoints.rear_lower_front_pivot": [
+   -1.38,
+   0.2,
+   0.1144
+  ],
+  "hardpoints.rear_lower_rear_pivot": [
+   -1.7,
+   0.2,
+   0.1144
+  ],
+  "hardpoints.rear_lower_ball_joint": [
+   -1.54,
+   0.545,
+   0.115
+  ],
+  "hardpoints.rear_upper_front_pivot": [
+   -1.41,
+   0.26,
+   0.2834
+  ],
+  "hardpoints.rear_upper_rear_pivot": [
+   -1.67,
+   0.26,
+   0.2834
+  ],
+  "hardpoints.rear_upper_ball_joint": [
+   -1.54,
+   0.525,
+   0.33
+  ],
+  "hardpoints.rear_toe_link_inner": [
+   -1.61,
+   0.22,
+   0.1555
+  ],
+  "hardpoints.rear_toe_link_outer": [
+   -1.61,
+   0.535,
+   0.17
+  ],
+  "hardpoints.rear_pushrod_inner": [
+   -1.54,
+   0.3,
+   0.45
+  ],
+  "hardpoints.rear_pushrod_outer": [
+   -1.54,
+   0.5,
+   0.135
+  ]
+ }
+}

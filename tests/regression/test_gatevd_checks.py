@@ -14,7 +14,7 @@ import pytest
 from tests.conftest import REF, TIR
 from vep_core.modules import default_engine
 from vep_core.project.importers import import_gatevd
-from vep_core.requirements import REQUIREMENTS, Status, evaluate
+from vep_core.requirements import REQUIREMENTS, VEP_EXTENSIONS, Status, evaluate
 
 CASES = json.loads((REF / "gatevd_fs07c_checks.json").read_text(encoding="utf-8"))["cases"]
 SEV = {"ok": Status.PASS, "warn": Status.WARN, "fail": Status.FAIL, "info": Status.INFO}
@@ -32,7 +32,9 @@ def test_requirement_status_matches_gatevd(tmp_path: Path, case: str) -> None:
     checks = CASES[case]["checks"]
     diffs = []
     for rq in REQUIREMENTS:
-        assert rq.gatevd is not None
+        if rq.gatevd is None:  # VEP eklentisi (arka köşe); Gate VD projesinde arka sert nokta yok
+            assert rq.id in VEP_EXTENSIONS and rep.by_id(rq.id).status == Status.NOT_EVALUATED, rq.id
+            continue
         r = rep.by_id(rq.id)
         gv = [SEV[c[1]] for c in checks if c[2].startswith(rq.gatevd)]
         if not gv:
@@ -41,7 +43,7 @@ def test_requirement_status_matches_gatevd(tmp_path: Path, case: str) -> None:
         elif any(x != r.status for x in gv):
             diffs.append((rq.id, r.status, gv))
     assert diffs == []
-    assert rep.counts["not_evaluated"] == 0
+    assert rep.counts["not_evaluated"] == len(VEP_EXTENSIONS)
 
 
 def test_stress_case_really_exercises_failures() -> None:

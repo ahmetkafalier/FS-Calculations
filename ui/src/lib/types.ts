@@ -2,7 +2,7 @@
 
 export type Status = 'pass' | 'info' | 'warn' | 'fail' | 'not_applicable' | 'not_evaluated';
 export type Basis = 'fs_rule' | 'design_target' | 'literature' | 'rule_of_thumb' | 'consistency';
-export type Source = 'measured' | 'calculated' | 'estimated' | 'design_target' | 'imported';
+export type Source = 'measured' | 'calculated' | 'estimated' | 'design_target' | 'imported' | 'placeholder';
 export type Validation = 'unverified' | 'reference_verified' | 'independent_software_verified' | 'experimentally_verified';
 export type Units = 'fs_engineering' | 'si';
 
@@ -71,6 +71,7 @@ export interface ModuleView {
   equations: { id: string; latex: string; description: string; references: string[] }[];
   references: string[];
   input_sources: Record<string, number>;
+  placeholder_inputs?: string[];
   duration_ms: number;
   error: string | null;
 }
@@ -112,6 +113,7 @@ export interface RequirementResult {
   related_gates: string[];
   references: string[];
   missing: string[];
+  provisional?: string[];
 }
 
 export interface RequirementReport {
@@ -158,6 +160,7 @@ export interface Snapshot extends Evaluation {
   advice?: Record<string, Advice>;
   sweeps?: Record<string, Sweep>;
   derived?: Derived;
+  curves?: Curves;
 }
 
 export interface PendingChange {
@@ -183,6 +186,8 @@ export interface DerivedRow {
   differs: boolean;
   delta: number | null;
   source: Source | null;
+  module_version?: string;
+  provisional?: string[];
 }
 
 export interface Derived {
@@ -191,6 +196,23 @@ export interface Derived {
   module_version?: string;
   analysis_id?: string;
   rows: DerivedRow[];
+  notes?: string[];
+}
+
+export interface AxleCurves {
+  toe?: (number | null)[];
+  camber?: (number | null)[];
+  roll_outer_camber?: (number | null)[];
+  roll_inner_camber?: (number | null)[];
+  provisional?: string[];
+  error?: string;
+}
+
+export interface Curves {
+  bump_z_mm: number[];
+  roll_deg: number[];
+  front: AxleCurves;
+  rear: AxleCurves;
 }
 
 export interface ScenarioRow {

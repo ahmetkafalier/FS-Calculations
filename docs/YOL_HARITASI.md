@@ -12,7 +12,8 @@ desteği varsayımıyla kabadır.
 | **2b** ⏳ | Arayüz devamı | ✅ senaryo oluşturma ve karşılaştırma, ✅ öneri motoru (çözüm önerisi, etki analizi), ✅ rapor (HTML → PDF); kalan: rehberli mühendislik modu | — |
 | **2** | Arayüz (ilk plan) | React + TS + Tailwind + shadcn; proje, parametre formları (kaynak ve doğrulama rozetleriyle), analiz sonuçları, senaryo karşılaştırma, revizyon geçmişi, rehberli mühendislik modu | ölçüt: kullanıcı FS07C'yi arayüzden açıp değiştirip analiz edebiliyor |
 | **3a/3b** ✅ | Sert noktalar | sert nokta vektörleri, ön köşe kinematiği, bağlantı yükleri, 14 V9 gereksinimi, sert noktalardan güncelleme önerisi, vektör düzenleme ve bileşen taraması | Gate VD V9 ile birebir |
-| **3c–3d** | Geometri ve kinematik devamı | arka süspansiyon, yalpa ve direksiyonla birleşik süpürmeler ve eğrileri, Three.js görünüm, STEP içe aktarma | OptimumKinematics karşılaştırması |
+| **3c** ✅ | Arka köşe ve eğriler | arka sert noktalar (FS07C için yer tutucu), arka kinematik, 6 arka gereksinim, yer tutucu kaynağı ve geçici sonuç işareti, bump ve yalpa eğrileri | ön köşeyi arka aksa taşıma testi; gerçek arka veriyle yeniden |
+| **3d** | Geometri devamı | arka bağlantı yükleri, direksiyonla birleşik bump, Three.js görünüm, STEP içe aktarma | OptimumKinematics karşılaştırması |
 | **4** | Geçici dinamik ve tur simülasyonu | 7–14 serbestlik dereceli araç modeli, quasi-statik tur simülasyonu (OptimumLap benzeri) | skidpad/ivmelenme pist verisiyle karşılaştırma |
 | **5** | Masaüstü | Tauri 2 + Python sidecar | kurulum paketi |
 | **6+** | Optimizasyon, çok cisimli dinamik, raporlama | CasADi ile parametre optimizasyonu, MBD, otomatik rapor | — |

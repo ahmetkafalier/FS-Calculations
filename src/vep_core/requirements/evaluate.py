@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from ..calc import AnalysisRecord, RunStatus
-from ..params import ParameterValue
+from ..params import DataSource, ParameterValue
 from ..units import DISPLAY_PRESETS, Dimension, from_si, pretty_unit
 from .model import BoundResult, Requirement, RequirementReport, RequirementResult, Status, worst
 
@@ -51,7 +51,10 @@ def evaluate(
     reqs = list(REQUIREMENTS if requirements is None else requirements)
     outputs: dict[str, float] = {}
     failed: dict[str, str] = {}
+    ph_of_output: dict[str, list[str]] = {}
     for run in record.runs:
+        for o in run.outputs:
+            ph_of_output[o] = run.placeholder_inputs
         if run.status in (RunStatus.SUCCESS, RunStatus.WARNING):
             outputs.update(run.outputs)
         else:
@@ -83,6 +86,13 @@ def evaluate(
             "related_gates": list(rq.related_gates),
             "references": list(rq.references),
         }
+        ph: set[str] = set()
+        for i in rq.all_ids:
+            if i in outputs:
+                ph.update(ph_of_output.get(i, ()))
+            elif i in params and params[i].source == DataSource.PLACEHOLDER:
+                ph.add(i)
+        base["provisional"] = sorted(ph)
         if missing:
             why = []
             for i in missing:

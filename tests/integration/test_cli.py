@@ -24,8 +24,14 @@ def test_cli_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
         )
         == 0
     )
+    assert main(["analyze", str(folder)]) == 1  # arka sert noktalar yok
+    out = capsys.readouterr().out
+    assert "Zorunlu girdi eksik: hardpoints.rear_" in out
+    assert main(["fill-placeholders", str(folder), "--author", "t"]) == 0
+    assert "10 parametre yer tutucuyla dolduruldu" in capsys.readouterr().out
     assert main(["analyze", str(folder)]) == 0
     out = capsys.readouterr().out
+    assert "rear_suspension_kinematics 1.0.0 (unverified) GEÇİCİ: 10 yer tutucu girdi" in out
     assert "steady_state_balance.limit_balance" in out and "°/g" in out
     assert list((folder / "runs").glob("*.json"))
     assert main(["revisions", str(folder)]) == 0
@@ -34,12 +40,14 @@ def test_cli_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     capsys.readouterr()
     assert main(["check", str(folder)]) == 0
     out = capsys.readouterr().out
-    assert "80 gereksinim: 78 geçti, 2 uyarı, 0 kaldı" in out and "simit" in out
+    assert "86 gereksinim: 84 geçti, 2 uyarı, 0 kaldı" in out and "simit" in out
+    assert "6 sonuç GEÇİCİ: 10 yer tutucu parametreye dayanıyor" in out
     assert list((folder / "runs").glob("requirements_*.json"))
     out_json = tmp_path / "snap.json"
     assert main(["snapshot", str(folder), str(out_json)]) == 0
     import json
 
     snap = json.loads(out_json.read_text(encoding="utf-8"))
-    assert snap["schema"] == "vep.ui_snapshot/1" and len(snap["parameters"]) == 149
-    assert snap["requirements"]["counts"]["pass"] == 78 and len(snap["analysis"]["modules"]) == 22
+    assert snap["schema"] == "vep.ui_snapshot/1" and len(snap["parameters"]) == 159
+    assert snap["requirements"]["counts"]["pass"] == 84 and len(snap["analysis"]["modules"]) == 23
+    assert snap["curves"]["rear"]["provisional"] and not snap["curves"]["front"]["provisional"]

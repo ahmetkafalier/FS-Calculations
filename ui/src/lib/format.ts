@@ -40,6 +40,7 @@ export const SOURCE: Record<Source, string> = {
   estimated: 'Tahmini',
   design_target: 'Tasarım hedefi',
   imported: 'İçe aktarılmış',
+  placeholder: 'Yer tutucu',
 };
 
 export const VALIDATION: Record<Validation, string> = {

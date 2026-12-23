@@ -25,10 +25,10 @@ Sunucusuz önizleme: `vep snapshot projeler/fs07c ui/public/snapshot.json` (SI i
 
 | Sayfa | İçerik |
 | --- | --- |
-| Genel bakış | Gereksinim durum sayıları, gate matrisi (tıklayınca o gate'in gereksinimleri), temel sonuçlar, dikkat gerekenler, modül durumları, veri kaynağı dağılımı |
+| Genel bakış | Yer tutucu parametre varsa kırmızı bant (kaç parametre, kaç sonuç geçici); gereksinim durum sayıları, gate matrisi (tıklayınca o gate'in gereksinimleri), temel sonuçlar, dikkat gerekenler, modül durumları, veri kaynağı dağılımı |
 | Gereksinimler | Durum, departman, dayanak ve gate süzgeçleri; her gereksinimde sınırlar ve paylar, eksik girdiler, etkili parametreler (tıklayınca parametreye gider), kaynaklar |
 | Parametreler | Gruplar, arama, değer ve birim, veri kaynağı ve doğrulama rozetleri, revizyon. Değişiklikler önce "bekleyen" listesine girer; hepsi tek revizyon olarak, zorunlu bir sebeple kaydedilir ve analiz yeniden çalışır. Kabul aralığı dışındaki değer girilemez |
-| Hesap sonuçları | Modül başına durum, doğrulama düzeyi ve kanıtı, girdi kaynakları, tanılamalar, çıktılar, denklemler (KaTeX), varsayımlar, kaynaklar |
+| Hesap sonuçları | Kinematik modüllerinde ön ve arka eğriler (bump steer, kamber–tekerlek yolu, yalpada yere göre kamber). Modül başına durum, doğrulama düzeyi ve kanıtı, girdi kaynakları, tanılamalar, çıktılar, denklemler (KaTeX), varsayımlar, kaynaklar |
 | Senaryo karşılaştırma | 1–6 senaryo yan yana: gereksinim sayıları, parametre farkları, durumu ya da değeri değişen gereksinimler, değişen hesap çıktıları ve referansa göre farkları (mutlak ve %) |
 | Revizyonlar | Her revizyonun sebebi, yapanı, zamanı, kapsamı (temel ya da senaryo) ve parametre bazında önce → sonra |
 
@@ -90,6 +90,8 @@ sayılır.
 | `POST /view/suggest` | `{project, requirement, scenario, units}`: çözüm önerileri ve yan etkiler |
 | `POST /view/sweep` | `{project, param, scenario, units, lo, hi, points}`: etki analizi |
 | `GET /view/report?project=&scenario=&units=&compare=&sweeps=&author=` | Rapor (HTML) |
+| `GET /view/derived?project=&scenario=&units=` | Sert noktalardan hesaplanan ↔ girilen değerler; yer tutucudan gelenler `provisional` |
+| `GET /view/curves?project=&scenario=` | Ön ve arka köşe eğrileri (mm, derece) |
 | `POST /view/compare` | `{project, scenarios, units}`: karşılaştırma (ilk senaryo referans) |
 | `POST /projects/{p}/changes` | Değişiklik (sebep zorunlu); `scope` senaryo kimliği; `remove: true` farkı kaldırır |
 

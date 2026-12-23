@@ -41,9 +41,30 @@ export default function Overview() {
   const problems = req.results.filter((r) => ['fail', 'not_evaluated', 'warn'].includes(r.status));
   const mods = evaluation.analysis.modules;
   const sources = params.reduce<Record<string, number>>((a, p) => ({ ...a, [p.source]: (a[p.source] ?? 0) + 1 }), {});
+  const placeholders = params.filter((p) => p.source === 'placeholder');
+  const provisional = req.results.filter((r) => r.provisional?.length);
 
   return (
     <div className="space-y-5">
+      {placeholders.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-fail/40 bg-fail/5 px-4 py-3 text-sm">
+          <div className="flex-1">
+            <span className="font-medium">
+              {placeholders.length} parametre yer tutucu; {provisional.length} gereksinim sonucu geçici.
+            </span>{' '}
+            <span className="text-fg-2">
+              Bu değerler gerçek veri değil, akışı çalıştırmak için kondu. Geçici sonuçlar tasarım kararına dayanak olmaz;
+              gerçek değerleri girince kendiliğinden güncellenir.
+            </span>
+          </div>
+          <button
+            onClick={() => go('parameters', { id: placeholders[0].id })}
+            className="rounded-md border border-line bg-panel px-2.5 py-1 text-xs hover:border-accent/50"
+          >
+            Yer tutuculara git
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {(['pass', 'warn', 'fail', 'info', 'not_evaluated', 'not_applicable'] as Status[]).map((s) => (
           <button
@@ -88,6 +109,9 @@ export default function Overview() {
                       <div className="mt-1 truncate text-xs text-fg-2">{g.name}</div>
                       <div className="num mt-1 text-[11px] text-fg-3">
                         {rs.length ? `${rs.filter((r) => r.status === 'pass').length}/${rs.length} geçti` : 'Faz 3'}
+                        {rs.some((r) => r.provisional?.length) && (
+                          <span className="text-fail"> · {rs.filter((r) => r.provisional?.length).length} geçici</span>
+                        )}
                       </div>
                     </button>
                   );

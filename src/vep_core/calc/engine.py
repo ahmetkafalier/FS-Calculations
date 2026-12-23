@@ -66,6 +66,9 @@ class ModuleRun(BaseModel):
     solver: dict[str, Any] = Field(default_factory=dict)
     validation: ValidationStatus = ValidationStatus.UNVERIFIED
     input_sources: dict[str, int] = Field(default_factory=dict, description="Girdilerin veri kaynağı sayımı")
+    placeholder_inputs: list[str] = Field(
+        default_factory=list, description="Doğrudan ya da üst modüller üzerinden dayandığı yer tutucu parametreler"
+    )
     cached_from: str | None = None
     started_at: datetime
     duration_ms: float
@@ -201,6 +204,7 @@ class Engine:
         todo = self.upstream(modules) if modules else list(self.order)
         produced: dict[str, float] = {}
         status_of: dict[str, RunStatus] = {}
+        placeholders_of: dict[str, set[str]] = {}
         runs: list[ModuleRun] = []
         for mid in todo:
             m = self.modules[mid]
@@ -272,8 +276,14 @@ class Engine:
                         )
             ihash = _hash({"m": mid, "v": s.version, "i": {k: inputs[k] for k in sorted(inputs)}})
             src_count: dict[str, int] = {}
+            ph: set[str] = set()
             for r in recs:
                 src_count[r.source.value] = src_count.get(r.source.value, 0) + 1
+                if r.origin == "parameter" and r.source == DataSource.PLACEHOLDER:
+                    ph.add(r.id)
+                elif r.origin in placeholders_of:
+                    ph |= placeholders_of[r.origin]
+            placeholders_of[mid] = ph
             base = dict(
                 run_id=str(uuid.uuid4()),
                 module_id=mid,
@@ -285,6 +295,7 @@ class Engine:
                 references=[r.id for r in s.references],
                 validation=s.validation,
                 input_sources=src_count,
+                placeholder_inputs=sorted(ph),
                 started_at=started,
             )
             if blocked:

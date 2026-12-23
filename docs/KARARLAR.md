@@ -120,6 +120,33 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
    HTML kaçışından geçer.
 4. Denklemler KaTeX CDN'den; ağ yoksa LaTeX kaynağı kalır. KaTeX'i rapora gömmek ~1 MB eklerdi.
 
+## K-016 · Yer tutucu veri ve arka köşe (2026-12-23)
+1. **Yer tutucu ayrı bir veri kaynağıdır** (`DataSource.PLACEHOLDER`, "Yer tutucu"). Gerçek verisi henüz olmayan
+   parametreye akışı çalıştırmak için konur; tahmini değerden farkı, kimsenin savunmadığı bir değer olmasıdır.
+   Proje sahibi arka sert noktaları sonra girmek üzere yer tutucu istedi.
+2. **Geçicilik yayılır.** Motor her modül çalıştırmasına doğrudan ya da üst modüller üzerinden dayandığı yer tutucu
+   parametreleri yazar (`placeholder_inputs`). Gereksinim sonucu da bunları taşır (`provisional`); boş değilse sonuç
+   geçicidir. Durum (geçti/kaldı) değişmez, ama komut satırında, arayüzde (genel bakış bandı, gate kutusu,
+   gereksinim satırı, eğri kartı) ve raporda "GEÇİCİ" yazar.
+3. **Yer tutucu sessizce gerçek veriye dönüşmez.** `vep fill-placeholders` yalnız eksik parametreyi doldurur, var
+   olanın üzerine yazmaz. "Sert noktalardan güncelle" önerisi yer tutucudan hesaplanan değerleri listeler ama
+   bekleyenlere eklemez. Yer tutucu parametre düzenlenince önerilen kaynak "Tasarım hedefi" olur (kişi değiştirebilir).
+4. **FS07C arka yer tutucusu** (`data/placeholders/fs07c_rear_hardpoints.json`): ön köşenin oranları arka ize ve aks
+   mesafesine taşındı; iç mafsal yükseklikleri girilen arka roll center (51 mm) ve kamber geri kazanımını (0,45),
+   toe link iç yüksekliği sıfır bump steer'i verecek şekilde çözüldü. Bu yüzden arka tutarlılık gereksinimlerinin
+   geçmesi doğrulama değildir.
+5. **Arka köşe ön köşeyle aynı çözücü** (`_Corner`); noktalar arka aks merkezine taşınır (x' = x + L), rot yerine sabit
+   toe link. Ön noktaları arka aksa taşıyınca bütün geometri çıktıları 1e-9 içinde aynı (birim test).
+6. **Arka roll steer işareti:** K_rs = (ε_f − ε_r)·φ' (Gillespie 8.3). Dış arka tekerin toe-out'u arka aksı dönüşün
+   dışına çevirir, oversteer ekler; katkı −(dδ_r/dz)·(t_r/2)·φ'. Gate VD'deki "ön roll steer dahil" gereksinimi
+   değişmedi; arka dahil olanı ayrı gereksinim (`vd.understeer_band_with_both_roll_steer`).
+7. **VEP eklentisi gereksinimler** (`VEP_EXTENSIONS`, `gatevd` alanı boş): Gate VD regresyonu bunları atlar; Gate VD'den
+   içe aktarılan projede arka sert nokta olmadığından "değerlendirilemedi" olurlar ve `rear_suspension_kinematics`
+   eksik girdiyle başarısız olur (`vep analyze` çıkış kodu 1). Sessiz varsayılan yok.
+8. **Kinematik eğrileri modül çıktısı değil, görünüm** (`views.kinematic_curves`, `GET /view/curves`): motor
+   çıktıları skaler (K-009/7). Aynı çözücüyle, tekerlek yolu −30…+30 mm (2,5 mm) ve yalpa 0…3° (0,25°). Yalpada dış
+   teker z = +(t/2)·tanφ, yere göre kamber γ(z) + φ; iç teker z = −(t/2)·tanφ, γ(z) − φ.
+
 ## K-015 · Sert noktalar ve kinematik (2026-12-23)
 1. Sert noktalar `hardpoints.*` altında 3 bileşenli vektör parametre (m). Koordinat sistemi Gate VD ile aynı: x
    ileri, y sola, z yukarı, orijin ön aks merkezinin zemindeki izdüşümü; sol ön köşe. İçe aktarıcı Gate VD'nin
