@@ -27,7 +27,9 @@ def test_cli_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert main(["analyze", str(folder)]) == 1  # arka sert noktalar yok
     out = capsys.readouterr().out
     assert "Zorunlu girdi eksik: hardpoints.rear_" in out
-    assert main(["fill-placeholders", str(folder), "--author", "t"]) == 0
+    assert main(["fill-placeholders", str(folder), "--author", "t"]) == 2  # V9 kilitli
+    assert "--unlock" in capsys.readouterr().out
+    assert main(["fill-placeholders", str(folder), "--author", "t", "--unlock"]) == 0
     assert "10 parametre yer tutucuyla dolduruldu" in capsys.readouterr().out
     assert main(["analyze", str(folder)]) == 0
     out = capsys.readouterr().out

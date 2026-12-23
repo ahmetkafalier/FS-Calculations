@@ -21,6 +21,7 @@ from ..params import ParameterValue
 __all__ = [
     "PROJECT_SCHEMA",
     "AssetRef",
+    "LockChange",
     "ParameterChange",
     "Project",
     "Revision",
@@ -72,8 +73,16 @@ class ParameterChange(BaseModel):
     after: ParameterValue | None
 
 
+class LockChange(BaseModel):
+    """Gate kilidinin değişmesi (K-017). ``locked`` yeni durum."""
+
+    model_config = ConfigDict(frozen=True)
+    gate: str
+    locked: bool
+
+
 class Revision(BaseModel):
-    """Bir veya birden çok parametre değişikliği. Sebep zorunludur."""
+    """Bir veya birden çok parametre ya da gate kilidi değişikliği. Sebep zorunludur."""
 
     model_config = ConfigDict(frozen=True)
     number: int = Field(ge=1)
@@ -82,6 +91,7 @@ class Revision(BaseModel):
     reason: str
     scope: str  # 'base' ya da senaryo kimliği
     changes: tuple[ParameterChange, ...]
+    lock_changes: tuple[LockChange, ...] = ()
 
     @field_validator("reason")
     @classmethod
@@ -102,6 +112,9 @@ class Project(BaseModel):
     parameters: dict[str, ParameterValue] = Field(default_factory=dict)
     assets: dict[str, AssetRef] = Field(default_factory=dict)
     scenarios: dict[str, Scenario] = Field(default_factory=dict)
+    locks: dict[str, list[str]] = Field(
+        default_factory=dict, description="Kapsam ('base' ya da senaryo) → kilitli gate'ler, gate sırasıyla (K-017)"
+    )
     imported_raw: dict[str, Any] = Field(
         default_factory=dict, description="Katalogda karşılığı olmayan içe aktarılmış veri; kaybolmasın diye saklanır"
     )

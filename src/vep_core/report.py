@@ -309,6 +309,11 @@ def build_report(
         )
         + "</div>"
     )
+    locked = set(s.locks(scenario))
+    a(
+        f"<p>Gate onayı (kilit): {len(locked)}/18. Kilit bir tasarım onayıdır; kilitli gate'in değeri ancak kilit "
+        "açılarak değişir (K-017).</p>"
+    )
     for dept, gates in GATES:
         a(f'<h3>{_e(dept)}</h3><div class="gates">')
         for g in gates:
@@ -317,6 +322,7 @@ def build_report(
             tone = STATUS[w][1] if w else "muted"
             npass = sum(r.status.value == "pass" for r in rs)
             txt = f"{npass}/{len(rs)} geçti" if rs else "kapsam dışı"
+            txt += " · kilitli" if g in locked else " · onay bekliyor"
             a(f'<div class="{tone}"><strong>{g}</strong>{_e(GATE_NAME[g])}<br>{txt}</div>')
         a("</div>")
     bad = [r for r in res if r.status.value in ("fail", "not_evaluated", "warn", "info")]

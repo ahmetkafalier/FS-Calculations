@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, Pencil, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
+import { ChartNoAxesColumn, Lock, Pencil, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import SweepDialog from '../components/SweepDialog';
@@ -151,7 +151,13 @@ export default function Parameters({ route }: { route: Route }) {
                   return (
                     <tr key={p.id} id={`p-${p.id}`} className={cn('align-top hover:bg-panel-2/60', p.id === focus && 'bg-accent-soft/50')}>
                       <td className="px-4 py-2">
-                        <div title={p.description}>{p.name}</div>
+                        <div title={p.description} className="flex items-center gap-1.5">
+                          {p.gate_locked && (
+                            <Lock className="size-3 shrink-0 text-fg-3" aria-label={`${p.gate} kilitli`} />
+                          )}
+                          {p.name}
+                          {p.gate && <span className="font-mono text-[10px] text-fg-3">{p.gate}</span>}
+                        </div>
                         <Mono>{p.id}</Mono>
                         {p.note && <div className="mt-0.5 text-[11px] text-fg-3">{p.note}</div>}
                         {p.missing && (p.used_by?.length ?? 0) > 0 && (
@@ -289,7 +295,7 @@ function GroupBtn({
   );
 }
 
-function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
+export function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
   const st = useStore();
   const isVec = p.kind === 'vector3';
   const cur: number[] = Array.isArray(p.display_value)
@@ -361,6 +367,11 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
     >
       <div className="space-y-4">
         <Mono>{p.id}</Mono>
+        {p.gate_locked && (
+          <div className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
+            {p.gate} kilitli. Bu değer bekleyenlere eklenebilir; kaydederken kilit açma onayı istenir.
+          </div>
+        )}
         {st.scenario !== 'base' && (
           <div className="rounded-lg bg-accent-soft px-3 py-2 text-xs text-accent">
             Bu değişiklik yalnız "{st.scenarios.find((x) => x.id === st.scenario)?.name}" senaryosuna yazılır; temel set
@@ -406,7 +417,9 @@ function ApplyDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
   const st = useStore();
   const [reason, setReason] = useState('');
   const [author, setAuthor] = useState(storage.get('vep.author') ?? '');
-  const ok = reason.trim().length >= 3 && author.trim().length > 0;
+  const [unlock, setUnlock] = useState(false);
+  const lk = lockedImpact(st);
+  const ok = reason.trim().length >= 3 && author.trim().length > 0 && (lk.touched.length === 0 || unlock);
   return (
     <Dialog
       open={open}
@@ -423,8 +436,9 @@ function ApplyDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
             disabled={!ok || !!st.busy}
             onClick={async () => {
               storage.set('vep.author', author.trim());
-              await st.apply(reason.trim(), author.trim());
+              await st.apply(reason.trim(), author.trim(), lk.touched.length > 0 && unlock);
               setReason('');
+              setUnlock(false);
               onClose();
             }}
           >
@@ -440,8 +454,55 @@ function ApplyDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Field label="Yapan">
           <Input value={author} onChange={(e) => setAuthor(e.target.value)} />
         </Field>
+        {lk.touched.length > 0 && (
+          <LockConsent touched={lk.touched} cascade={lk.cascade} checked={unlock} onChange={setUnlock} />
+        )}
       </div>
     </Dialog>
+  );
+}
+
+/** Bekleyen değişikliklerin dokunduğu kilitli gate'ler ve kilit açılınca onlarla açılacaklar. */
+function lockedImpact(st: ReturnType<typeof useStore>) {
+  const byId = new Map(st.params.map((p) => [p.id, p]));
+  const touched = [
+    ...new Set(st.pending.map((c) => byId.get(c.id)).filter((p) => p?.gate_locked && p.gate).map((p) => p!.gate!)),
+  ];
+  const order = (st.gates?.gates ?? []).map((g) => g.id);
+  const cascade = [
+    ...new Set(touched.flatMap((g) => st.gates?.gates.find((x) => x.id === g)?.cascade ?? [])),
+  ].filter((g) => !touched.includes(g));
+  const sort = (a: string[]) => [...a].sort((x, y) => order.indexOf(x) - order.indexOf(y));
+  return { touched: sort(touched), cascade: sort(cascade) };
+}
+
+export function LockConsent({
+  touched,
+  cascade,
+  checked,
+  onChange,
+}: {
+  touched: string[];
+  cascade: string[];
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="space-y-2 rounded-lg border border-warn/50 bg-warn/5 px-3 py-2.5 text-sm">
+      <div>
+        <b>Kilitli gate'e dokunuyor: {touched.join(', ')}.</b> Kaydedince bu gate'lerin kilidi açılır
+        {cascade.length > 0 && (
+          <>
+            ; onlara bağlı <b>{cascade.join(', ')}</b> da açılır
+          </>
+        )}
+        . Açılan gate'ler Gate akışında yeniden onay (kilit) ister.
+      </div>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        Kilitleri açarak kaydet
+      </label>
+    </div>
   );
 }
 

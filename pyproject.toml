@@ -41,6 +41,7 @@ ignore = ["RUF001", "RUF002", "RUF003", "N802", "N803", "N806", "N815", "N816", 
 # denklem LaTeX'i ve Türkçe açıklamalar tek satırda kalsın
 "src/vep_core/modules/*.py" = ["E501"]
 "src/vep_core/report.py" = ["E501"]  # gömülü CSS ve HTML metinleri
+"src/vep_core/gates.py" = ["E501"]  # Gate VD'den alınan açıklama metinleri
 "tests/*" = ["E501"]
 
 [tool.mypy]

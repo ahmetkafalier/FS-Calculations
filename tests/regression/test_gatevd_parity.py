@@ -25,7 +25,7 @@ CASES = json.loads((REF / "gatevd_fs07c_mf61.json").read_text(encoding="utf-8"))
 
 def run(s: ProjectSession, e: Engine, lltd: float | None = None) -> AnalysisRecord:
     if lltd is not None:
-        with s.change("regresyon vakası", "test") as cs:
+        with s.change("regresyon vakası", "test", unlock=True) as cs:
             cs.set("targets.lltd_front", lltd, "percent", source=DataSource.DESIGN_TARGET)
     return e.run(s.resolve(), asset_resolver=s.asset_path)
 

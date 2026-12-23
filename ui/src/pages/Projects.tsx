@@ -2,9 +2,10 @@ import { CircleDot, FileUp, FolderPlus, PackageOpen, Upload } from 'lucide-react
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
-import type { PlaceholderSet, ProjectInfo, TireChoice, TireInfo } from '../lib/api';
+import { lockedDetail, type LockedDetail, type PlaceholderSet, type ProjectInfo, type TireChoice, type TireInfo } from '../lib/api';
 import { go } from '../lib/router';
 import { storage, useStore } from '../lib/store';
+import { LockConsent } from './Parameters';
 
 type Modal =
   | { kind: 'new' }
@@ -170,22 +171,30 @@ function useAuthor() {
   return [author, setAuthor, save] as const;
 }
 
-/** Diyalog altı: hata mesajı ve gönder düğmesi; istek sürerken düğme kilitli. */
-function useSubmit(run: () => Promise<void>) {
+/** Diyalog altı: hata mesajı ve gönder düğmesi; istek sürerken düğme kilitli.
+ *  Sunucu 409 (kilitli gate) dönerse ``locked`` dolar; kişi onaylayınca ``unlock`` ile yeniden gönderilir. */
+function useSubmit(run: (unlock: boolean) => Promise<void>) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [locked, setLocked] = useState<LockedDetail | null>(null);
+  const [unlock, setUnlock] = useState(false);
   const go = async () => {
     setBusy(true);
     setErr(null);
     try {
-      await run();
+      await run(!!locked && unlock);
     } catch (e) {
-      setErr((e as Error).message);
+      const d = lockedDetail(e);
+      if (d) setLocked(d);
+      else setErr((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
-  return { busy, err, go };
+  const consent = locked ? (
+    <LockConsent touched={locked.gates} cascade={locked.cascade} checked={unlock} onChange={setUnlock} />
+  ) : null;
+  return { busy, err, go, consent, blocked: !!locked && !unlock };
 }
 
 function Footer({ onClose, ok, busy, label, run }: { onClose: () => void; ok: boolean; busy: boolean; label: string; run: () => void }) {
@@ -379,10 +388,9 @@ function TireDialog({ p, onClose, onDone }: { p: ProjectInfo; onClose: () => voi
   const st = useStore();
   const [tire, setTire] = useState<TireChoice | null>(null);
   const [author, setAuthor, saveAuthor] = useAuthor();
-  const ok = !!tire && author.trim().length > 0;
-  const s = useSubmit(async () => {
+  const s = useSubmit(async (unlock) => {
     saveAuthor();
-    const r = await st.workspace!.addTire(p.path, author.trim(), tire!);
+    const r = await st.workspace!.addTire(p.path, author.trim(), tire!, unlock);
     await onDone(`Lastik dosyası "${p.name}" projesine eklendi ve atandı (revizyon ${r.revision}).`, { touched: p.path });
   });
   return (
@@ -391,13 +399,14 @@ function TireDialog({ p, onClose, onDone }: { p: ProjectInfo; onClose: () => voi
       onOpenChange={(o) => !o && onClose()}
       title={`Lastik dosyası: ${p.name}`}
       description="Dosya projeye kopyalanır (sha256 ile kilitlenir) ve lastik modeli parametresi ona bağlanır. Dosya MF 6.1 olarak okunamazsa reddedilir."
-      footer={<Footer onClose={onClose} ok={ok} busy={s.busy} label="Ekle ve ata" run={s.go} />}
+      footer={<Footer onClose={onClose} ok={!!tire && author.trim().length > 0 && !s.blocked} busy={s.busy} label="Ekle ve ata" run={s.go} />}
     >
       <div className="space-y-3">
         <TirePicker value={tire} onChange={setTire} />
         <Field label="Yapan">
           <Input value={author} onChange={(e) => setAuthor(e.target.value)} />
         </Field>
+        {s.consent}
         <ErrorLine err={s.err} />
       </div>
     </Dialog>
@@ -416,10 +425,9 @@ function PlaceholderDialog({ p, onClose, onDone }: { p: ProjectInfo; onClose: ()
     });
   }, []);
   const cur = sets.find((x) => x.id === sel);
-  const ok = !!sel && author.trim().length > 0;
-  const s = useSubmit(async () => {
+  const s = useSubmit(async (unlock) => {
     saveAuthor();
-    const r = await st.workspace!.fillPlaceholders(p.path, sel, author.trim());
+    const r = await st.workspace!.fillPlaceholders(p.path, sel, author.trim(), unlock);
     await onDone(
       r.added.length
         ? `${r.added.length} parametre yer tutucuyla dolduruldu; ${r.kept.length} parametre zaten vardı, dokunulmadı.`
@@ -433,7 +441,7 @@ function PlaceholderDialog({ p, onClose, onDone }: { p: ProjectInfo; onClose: ()
       onOpenChange={(o) => !o && onClose()}
       title={`Yer tutucu: ${p.name}`}
       description="Yalnız eksik parametreler doldurulur, girilmiş değerin üzerine yazılmaz. Bu değerlere dayanan her sonuç 'Geçici' işaretlenir."
-      footer={<Footer onClose={onClose} ok={ok} busy={s.busy} label="Doldur" run={s.go} />}
+      footer={<Footer onClose={onClose} ok={!!sel && author.trim().length > 0 && !s.blocked} busy={s.busy} label="Doldur" run={s.go} />}
     >
       <div className="space-y-3">
         <Field label="Set">
@@ -449,6 +457,7 @@ function PlaceholderDialog({ p, onClose, onDone }: { p: ProjectInfo; onClose: ()
         <Field label="Yapan">
           <Input value={author} onChange={(e) => setAuthor(e.target.value)} />
         </Field>
+        {s.consent}
         <ErrorLine err={s.err} />
       </div>
     </Dialog>

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .modules import default_engine
 from .params import CATALOG, ValueKind
-from .project import ProjectSession, parameter_set_hash
+from .project import LockedGateError, ProjectSession, parameter_set_hash
 from .project.importers import import_gatevd
 from .requirements import Status, evaluate, save_report
 from .units import DISPLAY_PRESETS, from_si, pretty_unit
@@ -79,6 +79,22 @@ def main(argv: list[str] | None = None) -> int:
     fp.add_argument("folder", type=Path)
     fp.add_argument("file", nargs="?", default="fs07c_rear_hardpoints", help="paketteki ad ya da JSON dosya yolu")
     fp.add_argument("--author", required=True)
+    fp.add_argument("--unlock", action="store_true", help="parametrenin gate'i kilitliyse kilidi açarak doldur")
+    gt = sub.add_parser("gates", help="Gate durumları: kilitli, kullanılabilir, kilitlenebilir (K-017)")
+    gt.add_argument("folder", type=Path)
+    gt.add_argument("--scenario", default="base")
+    lkp = sub.add_parser("lock", help="Gate'i kilitle (kurallar denetlenir)")
+    lkp.add_argument("folder", type=Path)
+    lkp.add_argument("gate")
+    lkp.add_argument("--author", required=True)
+    lkp.add_argument("--scenario", default="base")
+    lkp.add_argument("--note", default="")
+    ulp = sub.add_parser("unlock", help="Gate kilidini aç (bağlı gate'ler de açılır)")
+    ulp.add_argument("folder", type=Path)
+    ulp.add_argument("gate")
+    ulp.add_argument("--author", required=True)
+    ulp.add_argument("--reason", required=True)
+    ulp.add_argument("--scenario", default="base")
     v = sub.add_parser("revisions", help="Revizyon geçmişi")
     v.add_argument("folder", type=Path)
     args = ap.parse_args(argv)
@@ -123,16 +139,46 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "fill-placeholders":
         from .project.placeholders import fill_placeholders
 
-        added, kept = fill_placeholders(s, args.file, args.author)
+        try:
+            added, kept = fill_placeholders(s, args.file, args.author, unlock=args.unlock)
+        except LockedGateError as e:
+            print(f"HATA: {e}\nKilidi açarak doldurmak için --unlock ekle.")
+            return 2
         print(f"{len(added)} parametre yer tutucuyla dolduruldu, {len(kept)} parametre zaten vardı (dokunulmadı).")
         for pid in added:
             print("  +", pid)
         return 0
+    if args.cmd in ("gates", "lock", "unlock"):
+        from .gateflow import GateError, gate_rows, lock_gate, unlock_gate
+
+        try:
+            if args.cmd == "lock":
+                lr = lock_gate(s, default_engine(), args.gate, args.author, args.scenario, args.note)
+                n = len(lr["accepted_warnings"])
+                print(f"{args.gate} kilitlendi (revizyon {lr['revision']}); kabul edilen uyarı: {n}")
+                return 0
+            if args.cmd == "unlock":
+                ur = unlock_gate(s, args.gate, args.author, args.reason, args.scenario)
+                print(f"Açılan gate'ler: {', '.join(ur['opened'])} (revizyon {ur['revision']})")
+                return 0
+        except GateError as e:
+            print("HATA:", e)
+            return 2
+        g = gate_rows(s, default_engine(), args.scenario)
+        for row in g["gates"]:
+            mark = "🔒" if row["locked"] else ("○" if row["available"] else "·")
+            c = row["counts"]
+            st = f"{c['pass']} geçti, {c['warn']} uyarı, {c['fail']} kaldı, {c['not_evaluated']} değerlendirilemedi"
+            extra = " KİLİTLİ AMA KURAL KARŞILANMIYOR" if row["stale"] else ""
+            why = f" — {row['blocked_reason']}" if row["blocked_reason"] and not row["locked"] else ""
+            print(f"{mark} {row['id']:3s} {row['name']:24s} {st}{why}{extra}")
+        return 0
     if args.cmd == "revisions":
         for rev in s.revisions():
+            lks = ", ".join(f"{lc.gate}{'🔒' if lc.locked else '🔓'}" for lc in rev.lock_changes)
             print(
                 f"#{rev.number} {rev.timestamp:%Y-%m-%d %H:%M} {rev.author} [{rev.scope}] {rev.reason} "
-                f"({len(rev.changes)} değişiklik)"
+                f"({len(rev.changes)} değişiklik{'; kilit: ' + lks if lks else ''})"
             )
         return 0
     params = s.resolve(args.scenario)

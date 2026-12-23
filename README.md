@@ -2,7 +2,7 @@
 
 Formula Student araçları için modüler araç mühendisliği platformu. İlk doğrulama aracı: **FS07C**.
 
-**Durum: Faz 1, 1b, 1d, 2a, 3a ve 3c tamam: 23 hesap modülü (ön ve arka köşe kinematiği dahil), 86 gereksinim, 159 parametre, senaryo karşılaştırmalı ve öneri motorlu web arayüzü (`vep serve`). FS07C arka sert noktaları şimdilik yer tutucu (K-016).**
+**Durum: Faz 1, 1b, 1d, 2a, 2b, 3a ve 3c tamam (gate akışı ve kilitler dahil): 23 hesap modülü (ön ve arka köşe kinematiği dahil), 86 gereksinim, 159 parametre, senaryo karşılaştırmalı ve öneri motorlu web arayüzü (`vep serve`). FS07C arka sert noktaları şimdilik yer tutucu (K-016).**
 Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 
 ## Faz 1'de olanlar
@@ -41,7 +41,12 @@ vep revisions ~/projeler/fs07c              # değişiklik geçmişi ve sebepler
 vep check ~/projeler/fs07c                  # analiz + gereksinimler
 
 # Arka sert noktalar henüz yoksa: yer tutucuyla doldur (var olana dokunmaz; sonuçlar "GEÇİCİ" işaretli)
-vep fill-placeholders ~/projeler/fs07c --author "Ahmet"
+vep fill-placeholders ~/projeler/fs07c --author "Ahmet" --unlock
+
+# Gate akışı (K-017): durum, kilitle, kilidi aç
+vep gates ~/projeler/fs07c
+vep unlock ~/projeler/fs07c V3 --author "Ahmet" --reason "LLTD yeniden"
+vep lock ~/projeler/fs07c V3 --author "Ahmet" --note "uyarı kabul"
 ```
 
 Arayüz (proje oluşturma, Gate VD içe aktarma, lastik dosyası ve yer tutucular arayüzden de yapılır; terminal

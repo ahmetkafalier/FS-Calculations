@@ -9,7 +9,7 @@ import {
   type ProjectInfo,
   type Workspace,
 } from './api';
-import type { Evaluation, ParamRow, PendingChange, RevisionRow, ScenarioRow, Summary, Units } from './types';
+import type { Evaluation, GatesView, ParamRow, PendingChange, RevisionRow, ScenarioRow, Summary, Units } from './types';
 
 interface State {
   backend: Backend | null;
@@ -32,6 +32,10 @@ interface State {
   evaluation: Evaluation | null;
   revisions: RevisionRow[];
   pending: PendingChange[];
+  /** Gate durumları (kilitli, kullanılabilir, kilitlenebilir); önizlemede kaydedilmiş hâli. */
+  gates: GatesView | null;
+  lockGate: (gate: string, author: string, note: string) => Promise<boolean>;
+  unlockGate: (gate: string, author: string, reason: string) => Promise<boolean>;
   setUnits: (u: Units) => void;
   setScenario: (id: string) => void;
   createScenario: (s: NewScenario) => Promise<void>;
@@ -39,7 +43,8 @@ interface State {
   stage: (c: PendingChange) => void;
   unstage: (id: string) => void;
   clearPending: () => void;
-  apply: (reason: string, author: string) => Promise<void>;
+  /** Bekleyenleri tek revizyonla kaydeder; ``unlock`` kilitli gate'lerin kilidini (ve bağlılarını) açar. */
+  apply: (reason: string, author: string, unlock?: boolean) => Promise<void>;
   dismissError: () => void;
 }
 
@@ -92,6 +97,7 @@ export function StoreProvider({
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [revisions, setRevisions] = useState<RevisionRow[]>([]);
   const [pending, setPending] = useState<PendingChange[]>([]);
+  const [gates, setGates] = useState<GatesView | null>(null);
 
   useEffect(() => {
     if (injected) return;
@@ -125,6 +131,7 @@ export function StoreProvider({
       setParams(p);
       setEvaluation(ev);
       setRevisions(r);
+      setGates(await b.gates(sc).catch(() => null));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -147,6 +154,7 @@ export function StoreProvider({
         setPending([]);
         setScenarioState('base');
         setEvaluation(null);
+        setGates(null);
         setBackend(liveBackend(path));
       },
       refreshProjects: async () => {
@@ -168,6 +176,33 @@ export function StoreProvider({
       evaluation,
       revisions,
       pending,
+      gates,
+      lockGate: async (gate, author, note) => {
+        if (!backend) return false;
+        setBusy(`${gate} kilitleniyor`);
+        try {
+          await backend.lockGate(scenario, gate, author, note);
+          await load(backend, units, scenario);
+          return true;
+        } catch (e) {
+          setError((e as Error).message);
+          setBusy(null);
+          return false;
+        }
+      },
+      unlockGate: async (gate, author, reason) => {
+        if (!backend) return false;
+        setBusy(`${gate} kilidi açılıyor`);
+        try {
+          await backend.unlockGate(scenario, gate, author, reason);
+          await load(backend, units, scenario);
+          return true;
+        } catch (e) {
+          setError((e as Error).message);
+          setBusy(null);
+          return false;
+        }
+      },
       setUnits: (u) => {
         storage.set('vep.units', u);
         setPending([]);
@@ -203,11 +238,11 @@ export function StoreProvider({
       stage: (c) => setPending((p) => [...p.filter((x) => x.id !== c.id), c]),
       unstage: (id) => setPending((p) => p.filter((x) => x.id !== id)),
       clearPending: () => setPending([]),
-      apply: async (reason, author) => {
+      apply: async (reason, author, unlock = false) => {
         if (!backend) return;
         setBusy('Değişiklikler kaydediliyor');
         try {
-          await backend.applyChanges(reason, author, scenario, pending);
+          await backend.applyChanges(reason, author, scenario, pending, unlock);
           setPending([]);
           await load(backend, units, scenario);
         } catch (e) {
@@ -232,6 +267,7 @@ export function StoreProvider({
       evaluation,
       revisions,
       pending,
+      gates,
       load,
     ],
   );

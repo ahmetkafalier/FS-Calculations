@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 
 import { Badge, Card, CardHeader, cn, DOT, StatusBadge } from '../components/ui';
 import { GATES, MODULE_STATUS, nf, STATUS, worst } from '../lib/format';
@@ -31,7 +31,7 @@ const TILE: Record<string, string> = {
 };
 
 export default function Overview() {
-  const { evaluation, summary, params } = useStore();
+  const { evaluation, summary, params, gates } = useStore();
   if (!evaluation) return null;
   const req = evaluation.requirements;
   const byGate = new Map<string, RequirementResult[]>();
@@ -45,6 +45,7 @@ export default function Overview() {
     return { ...a, [k]: (a[k] ?? 0) + 1 };
   }, {});
   const placeholders = params.filter((p) => p.source === 'placeholder');
+  const lockedSet = new Set(gates?.locked ?? []);
   const missing = params.filter((p) => p.missing && (p.used_by?.length ?? 0) > 0);
   const blocked = mods.filter((m) => m.status === 'failed' || m.status === 'blocked');
   const provisional = req.results.filter((r) => r.provisional?.length);
@@ -122,12 +123,15 @@ export default function Overview() {
                   return (
                     <button
                       key={g.id}
-                      onClick={() => go('requirements', { gate: g.id })}
+                      onClick={() => go('gates', { gate: g.id })}
                       title={`${g.id} · ${g.name}`}
                       className={cn('rounded-lg border px-3 py-2.5 text-left transition hover:brightness-[0.98]', TILE[tone])}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-semibold">{g.id}</span>
+                        <span className="flex items-center gap-1 font-mono text-xs font-semibold">
+                          {g.id}
+                          {lockedSet.has(g.id) && <Lock className="size-3 text-fg-3" aria-label="kilitli" />}
+                        </span>
                         {w && <span className={cn('size-2 rounded-full', DOT[tone])} />}
                       </div>
                       <div className="mt-1 truncate text-xs text-fg-2">{g.name}</div>

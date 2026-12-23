@@ -14,11 +14,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from vep_core import __version__, views
+from vep_core import __version__, gateflow, views
 from vep_core.calc import AnalysisRecord
 from vep_core.modules import default_engine
 from vep_core.params import CATALOG, DataSource, ValidationStatus, ValueKind
-from vep_core.project import ProjectError, ProjectSession, manage, parameter_set_hash
+from vep_core.project import LockedGateError, ProjectError, ProjectSession, manage, parameter_set_hash
 from vep_core.project.model import VehicleInfo
 from vep_core.requirements import RequirementReport, evaluate, save_report
 from vep_core.units import DISPLAY_PRESETS, from_si
@@ -118,6 +118,9 @@ class ChangeRequest(BaseModel):
     author: str
     scope: str = "base"
     changes: list[ChangeIn]
+    unlock: bool = Field(
+        default=False, description="Kilitli gate'in parametresi değişiyorsa kilidi (ve bağlılarını) aç"
+    )
 
 
 @app.post("/projects/{project:path}/changes")
@@ -125,7 +128,7 @@ def change(project: str, req: ChangeRequest) -> dict[str, Any]:
     s = _open(project)
     before = s.project.revision
     try:
-        with s.change(req.reason, req.author, req.scope) as cs:
+        with s.change(req.reason, req.author, req.scope, unlock=req.unlock) as cs:
             for c in req.changes:
                 if c.remove:
                     cs.remove(c.param_id)
@@ -133,6 +136,8 @@ def change(project: str, req: ChangeRequest) -> dict[str, Any]:
                     raise ValueError(f"{c.param_id}: değer yok")
                 else:
                     cs.set(c.param_id, c.value, c.unit, source=c.source, validation=c.validation, note=c.note)
+    except LockedGateError as e:
+        raise _locked(e) from e
     except (ProjectError, ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
     if s.project.revision == before:
@@ -239,6 +244,48 @@ def projects() -> list[dict[str, Any]]:
     return out
 
 
+def _locked(e: LockedGateError) -> HTTPException:
+    """409: kilitli gate. Arayüz onay isteyip ``unlock: true`` ile yeniden gönderir."""
+    return HTTPException(409, {"message": str(e), "gates": e.gates, "cascade": e.cascade})
+
+
+# ---------------------------------------------------------------------------- gate akışı (K-017)
+@app.get("/view/gates")
+def view_gates(project: str, scenario: str = "base") -> dict[str, Any]:
+    s = _open(project)
+    try:
+        return gateflow.gate_rows(s, ENGINE, scenario)
+    except (ProjectError, KeyError) as e:
+        raise HTTPException(404, str(e)) from e
+
+
+class GateIn(BaseModel):
+    project: str
+    gate: str
+    author: str = Field(min_length=1)
+    scenario: str = "base"
+    note: str = ""
+    reason: str = ""
+
+
+@app.post("/view/gates/lock")
+def view_lock(req: GateIn) -> dict[str, Any]:
+    s = _open(req.project)
+    try:
+        return gateflow.lock_gate(s, ENGINE, req.gate, req.author, req.scenario, req.note)
+    except ProjectError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/view/gates/unlock")
+def view_unlock(req: GateIn) -> dict[str, Any]:
+    s = _open(req.project)
+    try:
+        return gateflow.unlock_gate(s, req.gate, req.author, req.reason, req.scenario)
+    except ProjectError as e:
+        raise HTTPException(422, str(e)) from e
+
+
 # ---------------------------------------------------------------------------- proje yönetimi (arayüz)
 class VehicleIn(BaseModel):
     name: str = ""
@@ -325,6 +372,7 @@ class ProjectTireIn(TireIn):
     project: str
     author: str = Field(min_length=1)
     assign: bool = True
+    unlock: bool = False
 
 
 @app.post("/view/tire")
@@ -332,7 +380,11 @@ def view_tire(req: ProjectTireIn) -> dict[str, Any]:
     """Projeye .tir ekler ve (``assign``) ``tire.model_file``'ı ona bağlar; yeni revizyon."""
     s = _open(req.project)
     try:
-        return manage.add_tire(s, req.author, name=req.name, text=req.text, builtin=req.builtin, assign=req.assign)
+        return manage.add_tire(
+            s, req.author, name=req.name, text=req.text, builtin=req.builtin, assign=req.assign, unlock=req.unlock
+        )
+    except LockedGateError as e:
+        raise _locked(e) from e
     except ProjectError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -341,6 +393,7 @@ class PlaceholderIn(BaseModel):
     project: str
     set: str = Field(min_length=1)
     author: str = Field(min_length=1)
+    unlock: bool = False
 
 
 @app.post("/view/placeholders")
@@ -351,7 +404,10 @@ def view_placeholders(req: PlaceholderIn) -> dict[str, Any]:
     if req.set not in {x["id"] for x in manage.placeholder_sets()}:
         raise HTTPException(422, f"Yer tutucu seti yok: {req.set}")
     s = _open(req.project)
-    added, kept = fill_placeholders(s, req.set, req.author)
+    try:
+        added, kept = fill_placeholders(s, req.set, req.author, unlock=req.unlock)
+    except LockedGateError as e:
+        raise _locked(e) from e
     return {"added": added, "kept": kept, "revision": s.project.revision}
 
 

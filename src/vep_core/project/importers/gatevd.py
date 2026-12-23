@@ -306,13 +306,23 @@ def import_gatevd(
                 rep.mapped.append(MappedValue(kk, pid, x, "mm", x / 1e3, I))
         if tire_asset:
             cs.set("tire.model_file", tire_asset, source=I, note="Gate VD 'tmod' = 1 (MF 6.1)")
+        # Gate VD'deki onaylar (kilitler) olduğu gibi gelir; kural dışı kalan (ön koşulu açık) kilit düşer (K-017).
+        from ...gates import GI, settle
+
+        lk = {g for g, on in locked.items() if on and g in GI}
+        kept = settle(lk)
+        if lk - kept:
+            rep.warnings.append(
+                "Ön koşulu kilitli olmadığı için alınmayan Gate VD kilitleri: " + ", ".join(sorted(lk - kept))
+            )
+        cs.set_locks(kept)
 
     vec_keys = {k + ax for k in _VEC for ax in "xyz"}
     rep.unmapped = {k: x for k, x in v.items() if k not in _MAP and k not in vec_keys}
     session.project.imported_raw = {
         "source": "Gate VD",
         "meta": meta,
-        "note": "Katalogda karşılığı olmayan Gate VD girdileri (Gate VD birimleriyle) ve kilit durumları.",
+        "note": "Katalogda karşılığı olmayan Gate VD girdileri (Gate VD birimleriyle) ve Gate VD'deki kilit durumları.",
         "values": rep.unmapped,
         "locked": locked,
     }

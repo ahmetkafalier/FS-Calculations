@@ -120,6 +120,28 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
    HTML kaçışından geçer.
 4. Denklemler KaTeX CDN'den; ağ yoksa LaTeX kaynağı kalır. KaTeX'i rapora gömmek ~1 MB eklerdi.
 
+## K-017 · Gate akışı ve kilitler (2026-12-23)
+1. **Gate yapısı Gate VD'den.** 18 gate, 4 departman (VD, Şasi, Aero, Güç aktarma), ön koşullar (`req`) ve gate
+   açıklamaları Gate VD `domain/gates.ts`'ten (`vep_core/gates.py`). Parametrenin gate'i, Gate VD anahtarının içe
+   aktarıcıdaki eşlemesinden gelir; Gate VD'de olmayan VEP parametreleri `_EXTRA` ile bağlanır (lastik dosyası V2, arka
+   sert noktalar V9, motor ve yakıt sabitleri P1–P3). Ortam sabitleri ve test koşulları gate'e bağlı değildir.
+2. **Kurallar Gate VD `gateEngine` ile aynı.** Gate, departmanındaki önceki gate'ler ve `req` listesi kilitliyse
+   kullanılabilir. Kilit açılınca artık kullanılabilir olmayan kilitli gate'ler de açılır (`settle`); FS07C'de lastik
+   kilidi 13 bağlı gate'i açar, Gate VD kaydıyla aynı.
+3. **Kilitleme koşulu.** Gate'in gereksinimlerinde "kaldı" yoksa kilitlenir; uyarılar kabul edilerek kilitlenir ve
+   kabul edilen uyarılar revizyon sebebine yazılır. VEP farkları: "değerlendirilemedi" ve yer tutucuya dayanan (geçici)
+   sonuç da kilidi engeller (eksik ya da uydurma veriyle onay yok, K-016).
+4. **Kilitli gate'in parametresi kilit açılmadan değişmez.** Kontrol tek yerde, `ProjectSession.change`'te: komut
+   satırı, API ve arayüz aynı kurala bağlı. `unlock=True` verilirse o gate'ler ve bağlıları aynı revizyonda açılır;
+   API 409 döner, arayüz onay ister. Kilit değişiklikleri revizyona (`lock_changes`) yazılır.
+5. **İçe aktarılan Gate VD kilitleri olduğu gibi alınır** (kural dışı kalanlar düşer). VEP gereksinimleri o an
+   kilidi karşılamıyorsa gate "kilitli · kural karşılanmıyor" (`stale`) gösterilir; FS07C'de V9 (arka gereksinimler).
+   Kilit, sonuçlar değişince kendiliğinden açılmaz; gösterilir.
+6. **Senaryolar kilitsiz başlar.** Senaryo bir deneme alanıdır; kilitler kapsam başına tutulur (`project.locks`), bir
+   senaryoda yeniden onaylanabilir. Temel sette yapılan değişiklik senaryo kilitlerini denetlemez.
+7. **Arayüzde Gate akışı** Gate VD'deki gibi: kullanılabilir ve kilitsiz gate'in değerleri düzenlenir, kilitlenince
+   sıradaki gate açılır. Parametreler sayfası serbest düzenlemeyi korur; kilitli değer için kaydederken onay ister.
+
 ## K-016 · Yer tutucu veri ve arka köşe (2026-12-23)
 1. **Yer tutucu ayrı bir veri kaynağıdır** (`DataSource.PLACEHOLDER`, "Yer tutucu"). Gerçek verisi henüz olmayan
    parametreye akışı çalıştırmak için konur; tahmini değerden farkı, kimsenin savunmadığı bir değer olmasıdır.

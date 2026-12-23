@@ -15,6 +15,8 @@
 - Yalpa eğrisi sabit yalpa merkezli: gövde yalpa ederken roll center göçü ve lastik esnemesi hesaba girmiyor.
 - KPI, kaster, roll center gibi değerler sert noktalardan kendiliğinden güncellenmez (K-015/4); "sert noktalardan
   güncelle" önerisiyle kaydedilir.
+- Gate kilitleri sonuçlar değişince kendiliğinden açılmaz; "kural karşılanmıyor" olarak gösterilir (K-017/5).
+  Temel setteki değişiklik senaryo kilitlerini denetlemez (K-017/6).
 - Bağlantı yükleri statik; darbe ve yorulma katsayıları, burç esnekliği yok.
 - Direksiyon mekanizması düzlemsel (üstten bakış); KPI, kaster ve süspansiyon hareketi mekanizmaya girmiyor.
 - Direksiyon kuvvetinde hizalama momenti MF Mz yerine fırça modeli pnömatik iziyle; iz katsayısı

@@ -113,6 +113,7 @@ def add_tire(
     text: str | None = None,
     builtin: str | None = None,
     assign: bool = True,
+    unlock: bool = False,
 ) -> dict[str, Any]:
     """Projeye .tir ekler; ``assign`` ise ``tire.model_file`` bu dosyaya bağlanır (revizyonla)."""
     with tempfile.TemporaryDirectory() as td:
@@ -126,7 +127,7 @@ def add_tire(
             )
     rev = None
     if assign:
-        with s.change(reason=f"Lastik modeli dosyası: {path.name}", author=author) as cs:
+        with s.change(reason=f"Lastik modeli dosyası: {path.name}", author=author, unlock=unlock) as cs:
             cs.set(
                 "tire.model_file", ref.id, source=DataSource.MEASURED, note=f"{path.name} (sha256 {ref.sha256[:12]})"
             )

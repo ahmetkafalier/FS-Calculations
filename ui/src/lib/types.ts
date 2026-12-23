@@ -36,6 +36,9 @@ export interface ParamRow {
   missing?: boolean;
   /** Bu parametreyi girdi olarak kullanan modüller. */
   used_by?: string[];
+  /** Parametrenin gate'i (ortam sabitleri ve test koşullarında null) ve kilitli olup olmadığı. */
+  gate?: string | null;
+  gate_locked?: boolean;
   display_value?: number | number[] | null;
   display_unit?: string;
   unit_label?: string;
@@ -143,6 +146,38 @@ export interface RevisionRow {
   scope: string;
   count: number;
   changes: RevisionChange[];
+  lock_changes?: { gate: string; name: string; locked: boolean }[];
+}
+
+export interface GateRow {
+  id: string;
+  dept: string;
+  name: string;
+  full: string;
+  why: string;
+  req: string[];
+  locked: boolean;
+  available: boolean;
+  can_lock: boolean;
+  blocked_reason: string | null;
+  warnings: number;
+  counts: Record<Status, number>;
+  blockers: string[];
+  requirements: string[];
+  params: string[];
+  missing_params: string[];
+  /** Kilitliyse: açılırsa onunla açılacak gate'ler. */
+  cascade: string[];
+  /** Kilitli ama kuralı şu an karşılamıyor. */
+  stale: boolean;
+}
+
+export interface GatesView {
+  scenario: string;
+  departments: { id: string; name: string }[];
+  locked: string[];
+  gates: GateRow[];
+  analysis_id: string;
 }
 
 export interface Evaluation {
@@ -165,6 +200,7 @@ export interface Snapshot extends Evaluation {
   sweeps?: Record<string, Sweep>;
   derived?: Derived;
   curves?: Curves;
+  gates?: GatesView;
 }
 
 export interface PendingChange {
