@@ -1,13 +1,17 @@
 # Bilinen sınırlamalar (Faz 1–1c)
 
 ## Kapsam
-- Katalogda 139 parametre var. Gate VD'nin 37 girdisi `imported_raw` altında ham hâliyle duruyor: 30 sert nokta
-  koordinatı (V9) ve doğrusal lastik modelinin 7 katsayısı.
+- Katalogda 149 parametre var. Gate VD'nin yalnız doğrusal lastik modeline ait 7 girdisi `imported_raw` altında ham
+  hâliyle duruyor.
 - Gereksinimlerde FS kuralı ve başlangıç kuralı eşikleri sabit; proje bazında değiştirilemiyor (K-010/2). Düzeltme
   önerisi (hangi parametre hangi değere) üretilmiyor; yalnız etkili parametreler (`levers`) listeleniyor.
 - Gate VD'nin doğrusal lastik modeli taşınmadı. MF 6.1 dosyası olmayan bir Gate VD projesi içe aktarılabilir, ama denge
   modülleri lastik dosyası atanana kadar çalışmaz (eksik girdi hatası verir, sessizce varsayılan kullanmaz).
-- Sert noktalı 3B süspansiyon kinematiği ve bağlantı yükleri (V9) henüz taşınmadı (Faz 3).
+- Kinematik yalnız sol ön köşe (çift salıncak, pushrod, ön rot). Arka süspansiyon, gövde yalpasıyla birleşik
+  süpürme, direksiyonla birlikte bump ve 3B görünüm henüz yok (Faz 3c–3d).
+- KPI, kaster, roll center gibi değerler sert noktalardan kendiliğinden güncellenmez (K-015/4); "sert noktalardan
+  güncelle" önerisiyle kaydedilir.
+- Bağlantı yükleri statik; darbe ve yorulma katsayıları, burç esnekliği yok.
 - Direksiyon mekanizması düzlemsel (üstten bakış); KPI, kaster ve süspansiyon hareketi mekanizmaya girmiyor.
 - Direksiyon kuvvetinde hizalama momenti MF Mz yerine fırça modeli pnömatik iziyle; iz katsayısı
   (`tire.pneumatic_trail_initial`) ölçülmüş değil.

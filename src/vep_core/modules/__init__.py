@@ -1,5 +1,6 @@
 from ..calc.engine import Engine
 from .aero_brakes import AeroPerformance, BrakeHydraulics, Braking, CornerEntry
+from .kinematics import LinkLoads, SuspensionKinematics
 from .powertrain import Acceleration, Endurance, MassBudget, Powertrain, Restrictor
 from .static import RollGeometry, StaticLoads, StaticStability
 from .steering import SteeringEffort, SteeringKinematics, SteeringTargets, WheelGeometry
@@ -14,6 +15,7 @@ __all__ = [
     "ChassisTorsion",
     "CornerEntry",
     "Endurance",
+    "LinkLoads",
     "MassBudget",
     "Powertrain",
     "Restrictor",
@@ -25,6 +27,7 @@ __all__ = [
     "SteeringEffort",
     "SteeringKinematics",
     "SteeringTargets",
+    "SuspensionKinematics",
     "TireStatic",
     "WheelGeometry",
     "default_engine",
@@ -33,7 +36,7 @@ __all__ = [
 
 
 def default_engine() -> Engine:
-    """Faz 1, 1b ve 1c modülleri."""
+    """Faz 1, 1b, 1c ve 3a modülleri."""
     return Engine(
         [
             StaticLoads(),
@@ -51,6 +54,8 @@ def default_engine() -> Engine:
             SteeringKinematics(),
             WheelGeometry(),
             SteeringEffort(),
+            SuspensionKinematics(),
+            LinkLoads(),
             MassBudget(),
             Powertrain(),
             Restrictor(),

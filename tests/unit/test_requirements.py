@@ -108,3 +108,22 @@ def test_catalog_integrity() -> None:
         assert r.gate[0] in "VSAP"
         if r.basis == Basis.FS_RULE:
             assert r.references, r.id
+
+
+def test_derived_updates(fs07c: ProjectSession, engine: Engine) -> None:
+    from vep_core.views import derived_updates
+
+    r = derived_updates(fs07c, engine)
+    rows = {x["param_id"]: x for x in r["rows"]}
+    assert r["available"] and len(rows) == 10
+    assert rows["steering.kingpin_inclination"]["computed"] == pytest.approx(5.9806, abs=1e-4)
+    assert rows["steering.rack_inner_joint_x"]["differs"] is False
+    with fs07c.change("kinematikten güncelle", "t") as cs:
+        for x in r["rows"]:
+            if x["differs"]:
+                cs.set(x["param_id"], x["computed"], x["unit"], source=DataSource.CALCULATED)
+    assert not any(x["differs"] for x in derived_updates(fs07c, engine)["rows"])
+    with fs07c.change("sert noktayı sil", "t") as cs:
+        cs.remove("hardpoints.front_tie_rod_inner")
+    r2 = derived_updates(fs07c, engine)
+    assert not r2["available"] and "front_tie_rod_inner" in r2["note"]

@@ -63,7 +63,7 @@ HTTP: `GET /requirements` kataloğu, `POST /projects/{p}/requirements` raporu ve
 3. Dayanağı ve kaynağı doldur; FS kuralında kural maddesi zorunlu (katalog bütünlük testi).
 4. Gate VD karşılığı varsa `gatevd` başlığını yaz; regresyon testi durumu karşılaştırır.
 
-## Katalog (66 gereksinim)
+## Katalog (80 gereksinim)
 
 | Gate | Kimlik | Gereksinim | Dayanak | Sınır (ihlalde) |
 | --- | --- | --- | --- | --- |
@@ -103,6 +103,20 @@ HTTP: `GET /requirements` kataloğu, `POST /projects/{p}/requirements` raporu ve
 | V8 | `vd.steering_wheel_angle_realized` | Gerçekleşen simit açısı (ortadan kilide) ≤ 120° | Başlangıç kuralı | ≤ 120 ° (uyarı) |
 | V8 | `vd.steering_torque` | Hedef ivmede simit torku ≤ sınır | Tasarım hedefi | ≤ `targets.max_steering_torque` (kalır) |
 | V8 | `vd.parking_torque` | Duran araçta (fren açık) simit torku ≤ sınır | Tasarım hedefi | ≤ `targets.max_steering_torque` (uyarı) |
+| V9 | `hardpoints.kingpin_inclination` | Sert noktalardan KPI ↔ V7 hedefi (±0,3°) | Tutarlılık | ≤ 0,3 ° (kalır) |
+| V9 | `hardpoints.caster` | Sert noktalardan kaster ↔ V7 hedefi (±0,3°) | Tutarlılık | ≤ 0,3 ° (kalır) |
+| V9 | `hardpoints.kingpin_offset` | Göbekte kingpin ofseti ↔ V7 hedefi (±2 mm) | Tutarlılık | ≤ 2 mm (kalır) |
+| V9 | `hardpoints.caster_offset` | Göbekte kaster ofseti ↔ V7 hedefi (±2 mm) | Tutarlılık | ≤ 2 mm (kalır) |
+| V9 | `hardpoints.roll_center` | Sert noktalardan ön roll center ↔ V4 hedefi (±5 mm) | Tutarlılık | ≤ 5 mm (kalır) |
+| V9 | `hardpoints.camber_recovery` | Sert noktalardan kamber geri kazanımı ↔ V4 hedefi (±0,05) | Tutarlılık | ≤ 0,05 (kalır) |
+| V9 | `hardpoints.steering_arm_length` | Sert noktalardan direksiyon kolu ↔ V8 (±2 mm) | Tutarlılık | ≤ 2 mm (kalır) |
+| V9 | `hardpoints.steering_arm_angle` | Sert noktalardan direksiyon kolu açısı ↔ V8 (±1°) | Tutarlılık | ≤ 1 ° (kalır) |
+| V9 | `hardpoints.rack_x` | Sert noktalardan kremayer konumu ↔ V8 (±2 mm) | Tutarlılık | ≤ 2 mm (kalır) |
+| V9 | `hardpoints.rack_y` | Sert noktalardan kremayer iç mafsal aralığı ↔ V8 (±2 mm) | Tutarlılık | ≤ 2 mm (kalır) |
+| V9 | `vd.bump_steer` | Bump steer: ±25 mm'de toe değişimi ≤ 0,1° (0,25° üstü kalır) | Başlangıç kuralı | ≤ 0,1 ° (uyarı); ≤ 0,25 ° (kalır) |
+| V9 | `vd.understeer_band_with_roll_steer` | Understeer gradyanı (ön roll steer dahil) hedef bandında | Tasarım hedefi | ≥ `targets.understeer_gradient_min` (kalır); ≤ `targets.understeer_gradient_max` (kalır) |
+| V9 | `vd.ball_joints_in_rim` | Rotiller jant içinde (10 mm gövde payıyla) | Başlangıç kuralı | ≤ `wheel.rim_inner_radius` − 10 mm (kalır) |
+| V9 | `vd.pushrod_angle` | Pushrod yatayla ≥ 20° | Başlangıç kuralı | ≥ 20 ° (uyarı) |
 | S1 | `mass.total_vs_budget` | Entegre kütle ≤ VD kütle bütçesi | Tasarım hedefi | ≤ `vehicle.mass_total` + 0,5 kg (kalır) |
 | S1 | `mass.front_fraction` | Entegre ağırlık dağılımı VD hedefinin ±1 puanında | Tasarım hedefi | ≤ 1 % (kalır) |
 | S1 | `mass.cg_height` | Entegre CG yüksekliği ≤ VD hedefi + 5 mm | Tasarım hedefi | ≤ `vehicle.cg_height` + 5 mm (kalır) |
@@ -145,6 +159,6 @@ Gösterimde `°/g` ve `g`, 9,80665 m/s² ile çevrilir; Gate VD eşikleri 9,81 i
 | V3 limite yakın davranış (1 g'de doğrusal modelle yerel K) | MF 6.1 ile limitin %75–85'inde hesaplanan yerel K (`vd.local_understeer_near_limit`) yerini aldı |
 | V5 sürüş katılığı < lastik katılığı; V8 bağlantı tam kilide kadar çalışıyor; P2 en az bir vites | Bunlar modülün çalışma koşulu. Modül hata verir ve bağlı gereksinimler `not_evaluated` olur; `vep check` 1 döner |
 | Bilgi metinleri (Ackermann yorumu, spindle, simit torkunun limite yaklaşırken değişimi, geri tepme, geçiş yavaşlaması, pedal yolu, disk sıcaklığı, fren kazancı) | Sınırı olmayan açıklamalar; değerler modül çıktılarında |
-| V9 sert nokta kontrolleri | V9 kinematiği Faz 3'te |
+| V9 "süspansiyon mekanizması çözülüyor" ve "bağlantı yükleri" | Mekanizma kapanmazsa ya da bağlantı sistemi tekilse modül hata verir; yük değerleri modül çıktısı (sınırsız bilgi) |
 | Düzeltme önerileri (`fx`) ve izin verilen aralıklar (`RANGES`) | Öneri motoru olarak ayrıca yapılacak; şimdilik `levers` alanı hangi parametrelerin etkili olduğunu söylüyor |
 | Gate başına tekrarlanan kontroller (kütle bütçesi S1/A2/P3, azami hız A2/P2) | Tek gereksinim, `related_gates` ile |

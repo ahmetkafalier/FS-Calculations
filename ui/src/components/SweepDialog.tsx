@@ -5,7 +5,7 @@ import { nf, STATUS } from '../lib/format';
 import { go } from '../lib/router';
 import { useStore } from '../lib/store';
 import type { ParamRow, Sweep } from '../lib/types';
-import { Button, cn, Dialog, Field, Input } from './ui';
+import { Button, cn, Dialog, Field, Input, Segmented } from './ui';
 
 const CELL: Record<string, string> = {
   pass: 'bg-pass/70',
@@ -27,6 +27,9 @@ export default function SweepDialog({ p, onClose }: { p: ParamRow; onClose: () =
   const [lo, setLo] = useState('');
   const [hi, setHi] = useState('');
   const [onlyVar, setOnlyVar] = useState(true);
+  const isVec = p.kind === 'vector3';
+  const [comp, setComp] = useState<'x' | 'y' | 'z'>('z');
+  const target = isVec ? `${p.id}[${comp}]` : p.id;
 
   const run = useCallback(
     async (range?: { lo?: number; hi?: number }) => {
@@ -34,7 +37,7 @@ export default function SweepDialog({ p, onClose }: { p: ParamRow; onClose: () =
       setLoading(true);
       setErr(null);
       try {
-        const w = await st.backend.sweep(st.units, st.scenario, p.id, range);
+        const w = await st.backend.sweep(st.units, st.scenario, target, range);
         setData(w);
         setLo(String(Number(w.xs[0].toPrecision(4))).replace('.', ','));
         setHi(String(Number(w.xs[w.xs.length - 1].toPrecision(4))).replace('.', ','));
@@ -44,7 +47,7 @@ export default function SweepDialog({ p, onClose }: { p: ParamRow; onClose: () =
         setLoading(false);
       }
     },
-    [st.backend, st.units, st.scenario, p.id],
+    [st.backend, st.units, st.scenario, target],
   );
   useEffect(() => {
     void run();
@@ -64,12 +67,28 @@ export default function SweepDialog({ p, onClose }: { p: ParamRow; onClose: () =
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Etki analizi: ${p.name}`}
+      title={`Etki analizi: ${p.name}${isVec ? ` (${comp})` : ''}`}
       description="Parametre aralık boyunca değiştirilir, diğerleri sabit kalır; her noktada bütün gereksinimler değerlendirilir. Hiçbir şey kaydedilmez."
       wide
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-2">
+          {isVec && (
+            <Field label="Bileşen">
+              <Segmented<'x' | 'y' | 'z'>
+                value={comp}
+                onChange={(c) => {
+                  setComp(c);
+                  setData(null);
+                }}
+                options={[
+                  { value: 'x', label: 'x' },
+                  { value: 'y', label: 'y' },
+                  { value: 'z', label: 'z' },
+                ]}
+              />
+            </Field>
+          )}
           <Field label={`Alt (${p.unit_label ?? ''})`}>
             <Input value={lo} onChange={(e) => setLo(e.target.value)} className="num w-28" inputMode="decimal" />
           </Field>

@@ -21,6 +21,7 @@ __all__ = [
     "GROUPS",
     "compare",
     "create_scenario",
+    "derived_updates",
     "display_outputs",
     "evaluate_project",
     "parameter_rows",
@@ -46,6 +47,7 @@ GROUPS = {
     "mass": "Kütle bütçesi",
     "targets": "Hedefler",
     "tests": "Test koşulları",
+    "hardpoints": "Sert noktalar",
 }
 
 
@@ -268,6 +270,7 @@ def snapshot(
         "scenarios": scenario_rows(s),
         "comparison": compare(s, engine, [r["id"] for r in scenario_rows(s)][:6], units),
         **_advice(s, engine, scenario, units, rep),
+        "derived": derived_updates(s, engine, scenario, units),
     }
 
 
@@ -444,3 +447,62 @@ def compare(s: ProjectSession, engine: Engine, scenarios: list[str], units: str 
                 }
             )
     return {"scenarios": summary, "parameters": params, "requirements": reqs, "outputs": outs}
+
+
+# ------------------------------------------------------------------------------------------- türetilmiş değerler
+#: Sert noktalardan hesaplanan büyüklük → tasarımda elle girilen karşılığı (K-015)
+DERIVED = (
+    ("suspension_kinematics.kingpin_inclination", "steering.kingpin_inclination"),
+    ("suspension_kinematics.caster", "steering.caster"),
+    ("suspension_kinematics.kingpin_offset_at_hub", "steering.kingpin_offset_at_hub"),
+    ("suspension_kinematics.caster_offset_at_hub", "steering.caster_offset_at_hub"),
+    ("suspension_kinematics.roll_center_height", "suspension.roll_center_height_front"),
+    ("suspension_kinematics.camber_recovery", "suspension.camber_recovery_front"),
+    ("suspension_kinematics.steering_arm_length", "steering.arm_length"),
+    ("suspension_kinematics.steering_arm_angle", "steering.arm_angle"),
+    ("suspension_kinematics.rack_inner_joint_x", "steering.rack_inner_joint_x"),
+    ("suspension_kinematics.rack_inner_joint_y", "steering.rack_inner_joint_y"),
+)
+
+
+def derived_updates(
+    s: ProjectSession, engine: Engine, scenario: str = "base", units: str = "fs_engineering"
+) -> dict[str, Any]:
+    """Sert noktalardan hesaplanan değerler ile girilen değerler; farklı olanlar güncelleme önerisidir.
+
+    Hesap zinciri bilinçli olarak otomatik bağlanmaz (K-015): girilen değer kişinin kararıdır. Kişi isterse bu
+    listeyi "Hesaplanmış" kaynağıyla ve analiz kimliği notuyla kaydeder.
+    """
+    params = s.resolve(scenario)
+    rec = engine.run(params, asset_resolver=s.asset_path)
+    run = next((r for r in rec.runs if r.module_id == "suspension_kinematics"), None)
+    if run is None or run.status.value not in ("success", "warning"):
+        why = "; ".join(d.message for d in run.diagnostics) if run else "modül yok"
+        return {"available": False, "note": f"Kinematik hesaplanamadı: {why}", "rows": []}
+    rows = []
+    for out, pid in DERIVED:
+        x = run.outputs[out]
+        d = CATALOG.get(pid)
+        unit = _unit(d.dimension, units, d.display_unit if units != "si" else None)
+        cur = params.get(pid)
+        cv = cur.value if cur is not None and isinstance(cur.value, float) else None
+        rows.append(
+            {
+                "param_id": pid,
+                "name": d.name,
+                "from_output": out,
+                "computed": _disp(x, unit, d.dimension),
+                "current": _disp(cv, unit, d.dimension) if cv is not None else None,
+                "unit": unit,
+                "unit_label": pretty_unit(unit),
+                "differs": cv is None or not _close(float(x), float(cv)),
+                "delta": _disp(x, unit, d.dimension) - _disp(cv, unit, d.dimension) if cv is not None else None,
+                "source": cur.source.value if cur is not None else None,
+            }
+        )
+    return {
+        "available": True,
+        "module_version": run.module_version,
+        "analysis_id": rec.analysis_id,
+        "rows": rows,
+    }

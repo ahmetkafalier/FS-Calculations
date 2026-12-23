@@ -26,6 +26,8 @@ modelleri kullanan, aynı ekibin yazılımıdır. Bu yüzden "regresyon referans
 | `restrictor` | 1.0.0 | Referansla | Heywood Ek C; ψ(1,4) = 0,5787 | Akış tezgâhı |
 | `acceleration` | 1.0.0 | Doğrulanmamış | Gate VD ile birebir (aynı Euler adımı); vites süresi ve oran eğilimleri | 75 m zaman ölçümü, veri kaydı |
 | `endurance` | 1.0.0 | Doğrulanmamış | El hesabı; Gate VD ile birebir | Yarış sonrası yakıt ölçümü |
+| `suspension_kinematics` | 1.0.0 | Doğrulanmamış | Gate VD ile dört geometride 1e-6 göreli içinde (`test_gatevd_v9.py`) | OptimumKinematics / Adams/Car; araç üzerinde bump steer ölçümü |
+| `link_loads` | 1.0.0 | Doğrulanmamış | Gate VD ile 1e-12 göreli; denge denklemleri kapalı | FEA ya da bağımsız statik çözüm; gerinim ölçer |
 
 ## Gate VD regresyonu (FS07C, MF 6.1)
 
@@ -85,6 +87,13 @@ Referans: `tests/reference/gatevd_fs07c_checks.json` (Gate VD `c34b543`, `checks
 LLTD %48, balans %58 ve 32 girdinin birden değiştirildiği zorlama vakası (Gate VD'de 21 kalan, 13 uyarı). 66
 gereksinimin hepsi dört vakada Gate VD ile aynı durumu veriyor. Seçilen tasarımda iki uyarı var: hedef ve gerçekleşen
 simit kilit açısı 120°'nin üstünde (137,6° ve 134,6°).
+
+## Faz 3a: sert noktalar (V9) Gate VD'ye karşı
+
+Referans: `tests/reference/gatevd_fs07c_v9.json`. Dört geometri: seçilen tasarım; rot 15 mm alçak; üst rotil ve iç
+mafsallar kaymış; kremayer ileride, jant küçük, pushrod alçak. Kinematik çıktılar 1e-6 göreli, bağlantı ve rotil
+yükleri 1e-12 göreli içinde; 14 V9 gereksinimi dört vakada Gate VD ile aynı durum. Yedi gereksinim Gate VD'nin
+`checks()` vakalarında da aynı (toplam 80 gereksinim).
 
 ## Test türleri ve kapsam
 

@@ -66,3 +66,24 @@ def test_sweep_errors(fs07c: ProjectSession, engine: Engine) -> None:
         sweep(fs07c, engine, "targets.lltd_front", points=2)
     with pytest.raises(AdvisorError):
         sweep(fs07c, engine, "targets.lltd_front", lo=60, hi=50)
+
+
+def test_vector_component_levers_and_sweep(fs07c: ProjectSession, engine: Engine) -> None:
+    with fs07c.change("rotu alçalt", "t") as cs:
+        v = fs07c.resolve()["hardpoints.front_tie_rod_inner"].value
+        cs.set("hardpoints.front_tie_rod_inner", [v[0], v[1], 0.160], source=DataSource.ESTIMATED)  # type: ignore[index]
+        w = fs07c.resolve()["hardpoints.front_tie_rod_outer"].value
+        cs.set("hardpoints.front_tie_rod_outer", [w[0], w[1], 0.210], source=DataSource.ESTIMATED)  # type: ignore[index]
+    r = suggest(fs07c, engine, "vd.bump_steer")
+    assert r["requirement"]["status"] == "fail"
+    z = next(x for x in r["suggestions"] if x["param_id"] == "hardpoints.front_tie_rod_inner[z]")
+    assert z["found"] and z["name"].endswith("(z)") and z["unit_label"] == "mm"
+    assert 160 < z["proposed"] < 175
+    s = sweep(fs07c, engine, "hardpoints.front_tie_rod_inner[z]")
+    assert s["xs"][0] == pytest.approx(130) and s["xs"][-1] == pytest.approx(190)  # ±30 mm
+    ((lo, hi, *_),) = s["all_pass"]
+    assert lo < z["proposed"] < hi or z["proposed"] == pytest.approx(lo, abs=1)
+    with pytest.raises(AdvisorError):
+        sweep(fs07c, engine, "hardpoints.front_tie_rod_inner")  # bileşen seçilmeli
+    with pytest.raises(AdvisorError):
+        sweep(fs07c, engine, "hardpoints.front_tie_rod_inner[w]")

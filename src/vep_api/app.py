@@ -388,3 +388,13 @@ def view_report(
     except (ProjectError, KeyError, ValueError) as e:
         raise HTTPException(422, str(e)) from e
     return HTMLResponse(html)
+
+
+@app.get("/view/derived")
+def view_derived(project: str, scenario: str = "base", units: str = "fs_engineering") -> dict[str, Any]:
+    """Sert noktalardan hesaplanan değerler ↔ girilen tasarım değerleri."""
+    s = _open(project)
+    try:
+        return views.derived_updates(s, ENGINE, scenario, _units(units))
+    except (ProjectError, KeyError) as e:
+        raise HTTPException(404, str(e)) from e

@@ -488,7 +488,7 @@ def parking_moment(
 class SteeringEffort(CalculationModule):
     spec = ModuleSpec(
         id="steering_effort",
-        version="1.0.0",
+        version="1.1.0",
         title="Direksiyon kuvveti: hedef yanal ivmede simit torku, kilitte tork, fren geri tepmesi, park torku",
         description=(
             "Skidpad yarıçapında hedef yanal ivmede ön tekerlerin direksiyon ekseni etrafındaki momentleri (mekanik iz, "
@@ -549,6 +549,8 @@ class SteeringEffort(CalculationModule):
             _p("steering_effort.mean_wheel_angle", D.ANGLE, "Hedef ivmede ortalama ön teker açısı"),
             _p("steering_effort.outer_wheel_load", D.FORCE),
             _p("steering_effort.inner_wheel_load", D.FORCE),
+            _p("steering_effort.outer_lateral_force", D.FORCE, "Dış ön teker yanal kuvveti (kapasite oranında)"),
+            _p("steering_effort.inner_lateral_force", D.FORCE),
             _p("steering_effort.steering_wheel_torque_at_lock", D.TORQUE, "Tam kilitte, yanal kuvvet yok"),
             _p("steering_effort.brake_kickback_torque", D.TORQUE, "Azami frende %10 ön fren kuvveti farkıyla"),
             _p("steering_effort.outer_camber_with_steer", D.ANGLE, "Yalpa + direksiyon, hedef ivmede"),
@@ -693,6 +695,8 @@ class SteeringEffort(CalculationModule):
                 "steering_effort.mean_wheel_angle": dav,
                 "steering_effort.outer_wheel_load": Fo,
                 "steering_effort.inner_wheel_load": Fi,
+                "steering_effort.outer_lateral_force": Fyo,
+                "steering_effort.inner_lateral_force": Fyi,
                 "steering_effort.steering_wheel_torque_at_lock": lock,
                 "steering_effort.brake_kickback_torque": kick,
                 "steering_effort.outer_camber_with_steer": i["roll_stiffness.outer_camber_front_at_target"]

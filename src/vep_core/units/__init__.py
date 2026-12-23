@@ -71,6 +71,7 @@ class Dimension(StrEnum):
     DENSITY = "density"
     SPECIFIC_HEAT = "specific_heat"
     MASS_FLOW = "mass_flow"
+    ANGLE_PER_LENGTH = "angle_per_length"
     SPECIFIC_ENERGY = "specific_energy"
     SPECIFIC_FUEL_CONSUMPTION = "specific_fuel_consumption"
 
@@ -105,6 +106,7 @@ _SI: dict[Dimension, str] = {
     Dimension.DENSITY: "kg/m**3",
     Dimension.SPECIFIC_HEAT: "J/(kg*K)",
     Dimension.MASS_FLOW: "kg/s",
+    Dimension.ANGLE_PER_LENGTH: "rad/m",
     Dimension.SPECIFIC_ENERGY: "J/kg",
     Dimension.SPECIFIC_FUEL_CONSUMPTION: "kg/J",
 }
@@ -128,6 +130,7 @@ DISPLAY_PRESETS: dict[str, dict[Dimension, str]] = {
         Dimension.ANGULAR_VELOCITY: "rpm",
         Dimension.POWER: "kW",
         Dimension.MASS_FLOW: "g/s",
+        Dimension.ANGLE_PER_LENGTH: "deg/mm",
         Dimension.SPECIFIC_ENERGY: "MJ/kg",
         Dimension.SPECIFIC_FUEL_CONSUMPTION: "g/(kW*h)",
         Dimension.ENERGY: "kJ",
@@ -197,6 +200,7 @@ _PRETTY = {
     "J/(kg*K)": "J/(kg·K)",
     "g/(kW*h)": "g/kWh",
     "degC": "°C",
+    "deg/mm": "°/mm",
 }
 
 

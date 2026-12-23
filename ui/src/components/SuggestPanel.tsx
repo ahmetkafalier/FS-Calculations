@@ -15,6 +15,7 @@ export default function SuggestPanel({ requirementId }: { requirementId: string 
   const [err, setErr] = useState<string | null>(null);
   const live = st.backend?.mode === 'live';
   const staged = new Set(st.pending.map((p) => p.id));
+  const isStaged = (pid: string) => staged.has(pid.replace(/\[[xyz]\]$/, ''));
 
   const run = async () => {
     if (!st.backend) return;
@@ -54,7 +55,10 @@ export default function SuggestPanel({ requirementId }: { requirementId: string 
       {advice.suggestions.map((s) => (
         <div key={s.param_id} className="rounded-lg border border-line bg-panel px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">
-            <button className="text-sm font-medium hover:text-accent" onClick={() => go('parameters', { id: s.param_id })}>
+            <button
+              className="text-sm font-medium hover:text-accent"
+              onClick={() => go('parameters', { id: s.param_id.replace(/\[[xyz]\]$/, '') })}
+            >
               {s.name}
             </button>
             {s.found ? (
@@ -70,22 +74,41 @@ export default function SuggestPanel({ requirementId }: { requirementId: string 
                 size="sm"
                 variant="ghost"
                 className="ml-auto"
-                disabled={!live || staged.has(s.param_id)}
+                disabled={!live || isStaged(s.param_id)}
                 title={live ? '' : 'Önizlemede değiştirilemez'}
-                onClick={() =>
-                  st.stage({
-                    id: s.param_id,
-                    name: s.name,
-                    value: s.proposed!,
-                    unit: s.unit,
-                    unit_label: s.unit_label,
-                    source: s.source_hint ?? 'estimated',
-                    note: `Öneri motoru: ${advice.requirement.title}`,
-                    previous: s.current ?? null,
-                  })
-                }
+                onClick={() => {
+                  // Vektör bileşeni ("kimlik[z]"): bütün vektör, yalnız o bileşen değişmiş olarak bekleyenlere girer.
+                  const m = /^(.*)\[([xyz])\]$/.exec(s.param_id);
+                  const row = m ? st.params.find((p) => p.id === m[1]) : null;
+                  const vec = row && Array.isArray(row.display_value) ? row.display_value : null;
+                  const prev = st.pending.find((p) => p.id === (m ? m[1] : s.param_id));
+                  const baseVec = prev && Array.isArray(prev.value) ? prev.value : vec;
+                  st.stage(
+                    m && baseVec
+                      ? {
+                          id: m[1],
+                          name: row!.name,
+                          value: baseVec.map((x, i) => (i === 'xyz'.indexOf(m[2]) ? s.proposed! : x)),
+                          unit: s.unit,
+                          unit_label: s.unit_label,
+                          source: s.source_hint ?? 'estimated',
+                          note: `Öneri motoru: ${advice.requirement.title}`,
+                          previous: vec,
+                        }
+                      : {
+                          id: s.param_id,
+                          name: s.name,
+                          value: s.proposed!,
+                          unit: s.unit,
+                          unit_label: s.unit_label,
+                          source: s.source_hint ?? 'estimated',
+                          note: `Öneri motoru: ${advice.requirement.title}`,
+                          previous: s.current ?? null,
+                        },
+                  );
+                }}
               >
-                {staged.has(s.param_id) ? 'Bekleyenlerde' : 'Bekleyenlere ekle'}
+                {isStaged(s.param_id) ? 'Bekleyenlerde' : 'Bekleyenlere ekle'}
               </Button>
             )}
           </div>

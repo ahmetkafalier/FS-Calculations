@@ -157,18 +157,40 @@ export interface Snapshot extends Evaluation {
   comparison: Comparison;
   advice?: Record<string, Advice>;
   sweeps?: Record<string, Sweep>;
+  derived?: Derived;
 }
 
 export interface PendingChange {
   id: string;
   name: string;
-  value: number;
+  value: number | number[];
   unit: string;
   unit_label: string;
   source: Source;
   note: string;
-  previous: number | null;
+  previous: number | number[] | null;
   remove?: boolean;
+}
+
+export interface DerivedRow {
+  param_id: string;
+  name: string;
+  from_output: string;
+  computed: number;
+  current: number | null;
+  unit: string;
+  unit_label: string;
+  differs: boolean;
+  delta: number | null;
+  source: Source | null;
+}
+
+export interface Derived {
+  available: boolean;
+  note?: string;
+  module_version?: string;
+  analysis_id?: string;
+  rows: DerivedRow[];
 }
 
 export interface ScenarioRow {

@@ -120,6 +120,28 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
    HTML kaçışından geçer.
 4. Denklemler KaTeX CDN'den; ağ yoksa LaTeX kaynağı kalır. KaTeX'i rapora gömmek ~1 MB eklerdi.
 
+## K-015 · Sert noktalar ve kinematik (2026-12-23)
+1. Sert noktalar `hardpoints.*` altında 3 bileşenli vektör parametre (m). Koordinat sistemi Gate VD ile aynı: x
+   ileri, y sola, z yukarı, orijin ön aks merkezinin zemindeki izdüşümü; sol ön köşe. İçe aktarıcı Gate VD'nin
+   `a1x/a1y/a1z` gibi üçlülerini birleştirir.
+2. `suspension_kinematics` ve `link_loads` Gate VD `suspension3d` ve `linkLoads` ile aynı çözümü kullanır. Newton
+   toleransları metre cinsine çevrildi (1e-6 mm → 1e-9 m); dört vakada kinematik 1e-6, yükler 1e-12 göreli
+   içinde aynı.
+3. **Pushrod açısı yatay düzlemle ölçülür.** Gate VD açıyı düşeyle hesaplayıp mesajda "yatayla" diyordu ve "≥ 20°"
+   kontrolü bu yüzden niyetin tersini yapıyordu (neredeyse dikey pushrod'da uyarı). Gate VD'nin bilinen sorunlarına
+   yazıldı. FS07C'de iki ölçüm de geçiyor.
+4. **Hesap zinciri otomatik bağlanmadı.** KPI, kaster, roll center, kamber geri kazanımı ve direksiyon kolu
+   değerleri tasarım parametresi olarak kalır; denge ve direksiyon modülleri bunları kullanır. Sebep: sert noktalar
+   tasarımın geç bir aşamasında gelir ve erken aşamada bu analizler sert noktasız çalışabilmeli; aynı büyüklüğün iki
+   kaynağı olmamalı. Bunun yerine (a) V9 gereksinimleri hesaplanan ile girilenin toleransta olduğunu kontrol eder,
+   (b) `views.derived_updates` farklı olanları "Hesaplanmış" kaynağıyla ve analiz kimliği notuyla güncelleme önerisi
+   olarak verir; kişi kaydeder.
+5. Öneri motoru vektör parametrelerin bileşenleriyle çalışır (`kimlik[z]`). Koordinatlarda arama aralığı mevcut
+   değer ± 100 mm (tarama ± 30 mm); önce mevcut değerin yakınında, bulamazsa bütün aralıkta arar (dar pencereler
+   kaçmasın).
+6. `steering_effort` 1.1.0: dış ve iç teker yanal kuvvetleri çıktı oldu (bağlantı yükleri için). Önceki çıktılar
+   değişmedi.
+
 ## K-007 · Yerçekimi açık bir parametre (2026-12-23)
 **Bağlam:** Gate VD sabit G = 9,81 kullanıyor; standart değer 9,80665. **Karar:** `environment.gravity` proje
 parametresi. Gate VD içe aktarımı 9,81 yazar ve Gate VD'deki "°/g", "g" değerlerini 9,81 ile çevirir; böylece Gate VD
