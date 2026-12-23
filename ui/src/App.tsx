@@ -1,10 +1,23 @@
-import { AlertTriangle, BookOpenCheck, Columns3, Gauge, History, LayoutGrid, Loader2, Play, Plus, SlidersHorizontal, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  BookOpenCheck,
+  Columns3,
+  FileText,
+  Gauge,
+  History,
+  LayoutGrid,
+  Loader2,
+  Play,
+  Plus,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 
 import { Badge, Button, cn, Segmented } from './components/ui';
 import NewScenarioDialog from './components/NewScenarioDialog';
 import { go, useRoute, type Page } from './lib/router';
-import { useStore } from './lib/store';
+import { storage, useStore } from './lib/store';
 import Compare from './pages/Compare';
 import Overview from './pages/Overview';
 import Parameters from './pages/Parameters';
@@ -125,6 +138,19 @@ export default function App() {
               { value: 'si', label: 'SI' },
             ]}
           />
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!st.backend}
+            title="Yazdırılabilir mühendislik raporu: gereksinimler, senaryolar, uygun aralıklar, modüller, parametreler"
+            onClick={() => {
+              if (!st.backend) return;
+              const others = st.scenarios.map((x) => x.id).filter((x) => x !== st.scenario).slice(0, 5);
+              window.open(st.backend.reportUrl(st.units, st.scenario, others, storage.get('vep.author') ?? ''), '_blank');
+            }}
+          >
+            <FileText className="size-3.5" /> Rapor
+          </Button>
           <Button size="sm" variant="primary" onClick={() => void st.evaluate()} disabled={!live || !!st.busy} title={live ? '' : 'Önizlemede analiz çalıştırılamaz'}>
             <Play className="size-3.5" /> Analizi çalıştır
           </Button>

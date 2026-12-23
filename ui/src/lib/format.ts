@@ -45,8 +45,8 @@ export const SOURCE: Record<Source, string> = {
 export const VALIDATION: Record<Validation, string> = {
   unverified: 'Doğrulanmamış',
   reference_verified: 'Referansla',
-  independent_software: 'Bağımsız yazılımla',
-  experimental: 'Deneysel',
+  independent_software_verified: 'Bağımsız yazılımla',
+  experimentally_verified: 'Deneysel',
 };
 
 export const MODULE_STATUS: Record<string, { label: string; tone: string }> = {

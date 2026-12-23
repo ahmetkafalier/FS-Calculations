@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from vep_core import __version__, views
@@ -365,3 +366,25 @@ def view_sweep(req: SweepIn) -> dict[str, Any]:
         return sweep(s, ENGINE, req.param, req.scenario, _units(req.units), req.lo, req.hi, req.points)
     except (AdvisorError, ProjectError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
+
+
+@app.get("/view/report", response_class=HTMLResponse)
+def view_report(
+    project: str,
+    scenario: str = "base",
+    units: str = "fs_engineering",
+    compare: str = "",
+    sweeps: str | None = None,
+    author: str = "",
+) -> HTMLResponse:
+    """Yazdırılabilir mühendislik raporu (tarayıcıdan PDF). ``compare``/``sweeps``: virgülle ayrılmış kimlikler."""
+    from vep_core.report import DEFAULT_SWEEPS, build_report
+
+    s = _open(project)
+    comp = [x for x in compare.split(",") if x]
+    sw = DEFAULT_SWEEPS if sweeps is None else tuple(x for x in sweeps.split(",") if x)
+    try:
+        html = build_report(s, ENGINE, scenario, _units(units), comp or None, sw, author)
+    except (ProjectError, KeyError, ValueError) as e:
+        raise HTTPException(422, str(e)) from e
+    return HTMLResponse(html)
