@@ -113,6 +113,16 @@ basmada, viraj teker yükü statikten büyük (`tests/unit/test_rear_kinematics.
 (SwiftShader WebGL) V9 sayfasında görünüm, tekerlek yolu kaydırıcısı ve nokta seçimi denendi; birim testi WebGL'siz
 kartı sınar (`app.test.tsx`).
 
+## 3B yükler, tablodan giriş, yedek (K-020)
+
+`test_api.py::test_poses_carry_link_loads`: görünümdeki ön köşe yükleri analizdeki `link_loads` çıktılarıyla 1e-12
+göreli içinde aynı; pushrod dış ucu önizlemede değişince tümsek pushrod kuvveti değişiyor; projede olmayan parametre
+`loads_note`'a düşüyor. `test_project_export_zip`: zip içinde project.json ve revizyonlar. `hardpoints.test.tsx`:
+ayırıcı/ondalık virgül/başlık/yorum, kimlik ve Türkçe adla eşleşme, bilinmeyen, tekrar ve sayı olmayan satırların
+satır numarasıyla reddi; indirilen şablon geri yapıştırılınca 20 noktanın hiçbiri değişmiyor; yapıştırılan iki nokta
+bekleyen değişikliğe giriyor; yük tablosu ve kaydırıcı kilidi. Chrome'da (SwiftShader) tümsek yük görünümü ve
+yapıştırma diyaloğu denendi.
+
 ## Sunucu kurulumu (K-018)
 
 `test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,

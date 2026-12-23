@@ -226,3 +226,19 @@ gösterimde 1,5005 g görünür.
 4. Teker yüklü yarıçapta şematik bir halkadır, jant ve lastik genişliği temsili. Sağ köşeler sol köşenin aynasıdır
    (K-015/1: tasarım simetrik kabul ediliyor).
 5. Three.js ayrı parça olarak yüklenir (yaklaşık 140 kB gzip); ana paket büyümez. WebGL yoksa kart açıklama gösterir.
+
+## K-020 · 3B görünümde yükler, tablodan sert nokta girişi, proje yedeği (2026-12-23)
+1. `POST /view/poses` her aks için `loads` döner: `link_loads` ve `rear_link_loads` çıktıları (statik konum, üç yük
+   durumu), analizdeki değerlerin aynısı. Bekleyen sert nokta değişiklikleri yüklere de uygulanır; projede değeri
+   olmayan bir parametre ilk kez giriliyorsa yük önizlemesine girmez ve `loads_note` bunu söyler.
+2. Arayüzde yük durumu seçilince çubuklar çekme kırmızı, basma mavi renklenir; kalınlık o durumdaki iki akstaki en
+   büyük |F|'ye göre ölçeklenir. Yükler statik konumda hesaplandığı için yük görünümünde tekerlek yolu sıfıra kilitlenir.
+   |F| < 1 mN sıfır gösterilir (simetrik geometride sayısal gürültü).
+3. Tablodan yapıştırma yalnız bekleyen değişiklik üretir; kayıt her zamanki akıştan geçer (zorunlu sebep, kilit
+   onayı, revizyon). Kaynak varsayılanı "Tasarım hedefi" (CAD değeri); kişi "Ölçülmüş" ya da "Tahmini" seçebilir.
+   Eşleştirme kimlik, öneksiz kimlik ya da arayüz adıyla; tanınmayan, tekrarlanan ve sayı olmayan satırlar alınmaz
+   ve satır numarasıyla gösterilir. Sessiz düzeltme yok.
+4. CSV şablonu Türkçe Excel için `;` ayırıcı, ondalık virgül, UTF-8 BOM. Şablon olduğu gibi geri yapıştırılırsa hiçbir
+   değer değişmez; x/y/z'si boş bırakılan satırlar atlanır.
+5. `GET /projects/{proje}/export` proje klasörünün tamamını zip olarak verir (yedek; nokta ile başlayan dosyalar ve
+   bağlantılar hariç). Geri yükleme: zip'i çalışma alanına açmak.

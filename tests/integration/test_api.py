@@ -370,3 +370,41 @@ def test_kinematic_poses(client: TestClient, fs07c: ProjectSession) -> None:
     assert p["overrides"] == ["hardpoints.front_tie_rod_inner"]
     assert client.get("/view/summary", params={"project": "fs07c"}).json()["revision"] == rev
     assert client.post("/view/poses", json={"project": "fs07c", "overrides": {"yok.x": 1}}).status_code == 422
+
+
+def test_poses_carry_link_loads(client: TestClient, fs07c: ProjectSession) -> None:
+    """3B görünümdeki yükler analizdeki link_loads çıktılarının aynısı; önizleme değişikliği yükleri değiştirir."""
+    from vep_core.modules import default_engine
+
+    rec = default_engine().run(fs07c.resolve(), asset_resolver=fs07c.asset_path)
+    d = client.post("/view/poses", json={"project": "fs07c"}).json()
+    L = d["front"]["loads"]
+    assert [c["id"] for c in L["cases"]] == ["cornering", "braking", "bump"]
+    assert [m["id"] for m in L["members"]][-1] == "pushrod"
+    for c in ("cornering", "braking", "bump"):
+        for m, v in L["forces"][c].items():
+            assert v == pytest.approx(rec.output(f"link_loads.{c}_{m}"), rel=1e-12), (c, m)
+    assert L["provisional"] == []
+    assert d["rear"]["loads"] is None and "hesaplanamadı" in d["rear"]["loads_error"]
+    p = client.post(
+        "/view/poses",
+        json={"project": "fs07c", "overrides": {"hardpoints.front_pushrod_outer": [-0.01, 0.5, 0.12]}},
+    ).json()
+    assert p["front"]["loads"]["forces"]["bump"]["pushrod"] != pytest.approx(L["forces"]["bump"]["pushrod"])
+    q = client.post(
+        "/view/poses",
+        json={"project": "fs07c", "overrides": {"hardpoints.rear_toe_link_inner": [-1.5, 0.2, 0.15]}},
+    ).json()
+    assert "rear_toe_link_inner" in q["loads_note"]
+
+
+def test_project_export_zip(client: TestClient, fs07c: ProjectSession) -> None:
+    import io
+    import zipfile
+
+    r = client.get("/projects/fs07c/export")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert 'filename="fs07c_r' in r.headers["content-disposition"]
+    names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+    assert "fs07c/project.json" in names and any(n.startswith("fs07c/revisions/") for n in names)
+    assert client.get("/projects/../x/export").status_code in (400, 404)

@@ -49,9 +49,24 @@ interface Props {
   showMirror: boolean;
   selected: string | null;
   onPick: (p: PickedPoint | null) => void;
+  /** Seçili yük durumu: çubuklar çekme (kırmızı) / basma (mavi) renginde, kalınlık |F| ile. */
+  loadCase?: string | null;
 }
 
-export default function Hardpoints3D({ data, poseIndex, showMirror, selected, onPick }: Props) {
+/** Eleman → (iç nokta, dış nokta). Arka köşede rot yerine toe link. */
+const MEMBER_LINK: Record<string, [string, string]> = {
+  lower_front: ['lower_front_pivot', 'lower_ball_joint'],
+  lower_rear: ['lower_rear_pivot', 'lower_ball_joint'],
+  upper_front: ['upper_front_pivot', 'upper_ball_joint'],
+  upper_rear: ['upper_rear_pivot', 'upper_ball_joint'],
+  tie_rod: ['tie_rod_inner', 'tie_rod_outer'],
+  toe_link: ['tie_rod_inner', 'tie_rod_outer'],
+  pushrod: ['pushrod_inner', 'pushrod_outer'],
+};
+export const TENSION = 0xdc2626;
+export const COMPRESSION = 0x2563eb;
+
+export default function Hardpoints3D({ data, poseIndex, showMirror, selected, onPick, loadCase = null }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const state = useRef<{
     renderer: THREE.WebGLRenderer;
@@ -154,15 +169,21 @@ export default function Hardpoints3D({ data, poseIndex, showMirror, selected, on
     s.pickables = [];
     const L = data.wheelbase ?? 1.5;
     s.car.add(ground(L));
+    // yük ölçeği: seçili durumda iki akstaki en büyük |F|
+    let fmax = 0;
+    if (loadCase)
+      for (const ax of [data.front, data.rear])
+        for (const v of Object.values(ax.loads?.forces[loadCase] ?? {})) fmax = Math.max(fmax, Math.abs(v));
     for (const [key, ax] of [
       ['front', data.front],
       ['rear', data.rear],
     ] as const) {
       const pose = ax.poses.length ? ax.poses[Math.min(poseIndex, ax.poses.length - 1)] : null;
-      drawCorner(s.car, s.pickables, key, ax, pose, false, selected);
-      if (showMirror) drawCorner(s.car, s.pickables, key, ax, pose, true, null);
+      const forces = loadCase && fmax > 0 ? (ax.loads?.forces[loadCase] ?? null) : null;
+      drawCorner(s.car, s.pickables, key, ax, pose, false, selected, forces, fmax);
+      if (showMirror) drawCorner(s.car, s.pickables, key, ax, pose, true, null, null, 0);
     }
-  }, [data, poseIndex, showMirror, selected]);
+  }, [data, poseIndex, showMirror, selected, loadCase]);
 
   return <div ref={host} className="h-[440px] w-full touch-none overflow-hidden rounded-lg bg-panel-2" />;
 }
@@ -218,6 +239,8 @@ function drawCorner(
   pose: AxlePoses['poses'][number] | null,
   isMirror: boolean,
   selected: string | null,
+  forces: Record<string, number> | null,
+  fmax: number,
 ) {
   const tr = (p: number[]) => (isMirror ? mirror(p) : p);
   const op = isMirror ? 0.35 : 1;
@@ -226,10 +249,22 @@ function drawCorner(
     const p = moving ?? ax.points[name];
     return p ? tr(p) : null;
   };
-  for (const [a, b, color] of LINKS) {
-    const pa = P(a);
-    const pb = P(b);
-    if (pa && pb) g.add(tube(pa, pb, isMirror ? C.mirror : color, 0.007, op));
+  if (forces) {
+    // yük görünümü: eleman kuvvetine göre renk ve kalınlık (statik konum)
+    for (const [m, f] of Object.entries(forces)) {
+      const [a, b] = MEMBER_LINK[m] ?? [];
+      const pa = a && P(a);
+      const pb = b && P(b);
+      if (!pa || !pb) continue;
+      const color = Math.abs(f) < 1e-3 ? C.inboard : f > 0 ? TENSION : COMPRESSION;
+      g.add(tube(pa, pb, color, 0.003 + 0.011 * (Math.abs(f) / fmax), 0.95));
+    }
+  } else {
+    for (const [a, b, color] of LINKS) {
+      const pa = P(a);
+      const pb = P(b);
+      if (pa && pb) g.add(tube(pa, pb, isMirror ? C.mirror : color, 0.007, op));
+    }
   }
   // upright: alt rotil – üst rotil – rot dış ucu üçgeni
   const L = P('lower_ball_joint');

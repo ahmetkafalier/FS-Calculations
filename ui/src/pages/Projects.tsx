@@ -1,4 +1,4 @@
-import { CircleDot, FileUp, FolderPlus, PackageOpen, Upload } from 'lucide-react';
+import { CircleDot, Download, FileUp, FolderPlus, PackageOpen, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
@@ -158,6 +158,14 @@ function ProjectCard({
         <Button size="sm" variant="ghost" onClick={onPlaceholders} title="Eksik parametreleri yer tutucuyla doldur">
           <PackageOpen className="size-3.5" /> Yer tutucu
         </Button>
+        <a
+          href={`projects/${p.path.split('/').map(encodeURIComponent).join('/')}/export`}
+          download
+          title="Proje klasörünün tamamı (parametreler, revizyonlar, analizler, lastik) zip olarak"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-fg-2 hover:bg-panel-2"
+        >
+          <Download className="size-3.5" /> Yedek
+        </a>
       </div>
     </Card>
   );

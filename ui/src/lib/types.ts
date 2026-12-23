@@ -171,6 +171,16 @@ export interface AxlePoses {
   wheel_radius?: number;
   track?: number;
   static_camber?: number;
+  /** Statik konumda bağlantı yükleri (N; + çekme, − basma). Yoksa hesaplanamadı. */
+  loads?: LinkLoads | null;
+  loads_error?: string;
+}
+
+export interface LinkLoads {
+  cases: { id: string; name: string }[];
+  members: { id: string; name: string }[];
+  forces: Record<string, Record<string, number>>;
+  provisional: string[];
 }
 
 export interface Poses {
@@ -179,6 +189,7 @@ export interface Poses {
   front: AxlePoses;
   rear: AxlePoses;
   overrides: string[];
+  loads_note?: string;
 }
 
 export interface GateRow {
