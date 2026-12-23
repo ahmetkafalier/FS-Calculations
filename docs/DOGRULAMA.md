@@ -137,6 +137,20 @@ Gate VD karşılığı yok; fiziksel tutarlılık testleri (`tests/unit/test_roc
 Arayüz: yük tablosundaki yay-damper satırı = pushrod × kuvvet oranı (`hardpoints.test.tsx`). Chrome'da 3B rocker
 çizimi, tümsek yükleri ve MR eğrisi denendi.
 
+## Pushrod bağlantısı (K-022)
+
+`tests/unit/test_pushrod_mount.py`:
+- Alt ve üst salıncak bağlantısında upright ve taşıyan salıncak ayrı ayrı kuvvet ve moment dengesinde (< 1e-6);
+  pivot reaksiyonlarının eksen boyu bileşenleri eşit.
+- Pushrod dış ucu alt rotilin üstüne konunca alt salıncak ve upright modelleri aynı mekanizma: pushrod, rot ve üst
+  salıncak kuvvetleri 1e-9 göreli içinde aynı; alt rotil bileşkesi salıncak modelinde bacaklar + pushrod.
+- Salıncağa bağlı pushrod dış ucunun pivotlara uzaklığı tekerlek yolunda değişmiyor; upright bağlantısından farklı.
+- Aynı rocker'la alt salıncak bağlantısı daha düşük MR veriyor; statik kuvvet oranı bağlantıdan bağımsız.
+- Girilmeyen bağlantı uyarı veriyor; bilinmeyen seçenek reddediliyor; 3B görünüm ve eğriler kaydedilmiş bağlantıyı
+  kullanıyor, bekleyen bağlantı değişikliği önizleniyor.
+
+Gate VD ön bağlantı yükü regresyonu değişmedi (bağlantı girilmemiş Gate VD projesi = upright).
+
 ## Sunucu kurulumu (K-018)
 
 `test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,

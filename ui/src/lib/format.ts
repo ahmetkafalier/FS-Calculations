@@ -7,9 +7,16 @@ export const nf = (x: number | null | undefined, digits = 4): string => {
   return x.toLocaleString('tr-TR', { maximumSignificantDigits: digits });
 };
 
+/** Seçenekli parametrelerin Türkçe adları (bilinmeyen seçenek olduğu gibi gösterilir). */
+export const CHOICE_LABEL: Record<string, string> = {
+  upright: 'Upright',
+  lower_arm: 'Alt salıncak',
+  upper_arm: 'Üst salıncak',
+};
+
 export const fmtValue = (v: number | number[] | string | null | undefined, digits = 4): string => {
   if (Array.isArray(v)) return `(${v.map((x) => nf(x, digits)).join('; ')})`;
-  if (typeof v === 'string') return v;
+  if (typeof v === 'string') return CHOICE_LABEL[v] ?? v;
   return nf(v ?? null, digits);
 };
 

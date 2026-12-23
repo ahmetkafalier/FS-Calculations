@@ -1336,6 +1336,30 @@ CATALOG = Catalog(
             display_unit="mm",
             limits=Limits(min=-3.0, max=2.0),
         ),
+        # --- Pushrod dış ucu bağlantısı (K-022)
+        ParameterDefinition(
+            id="hardpoints.front_pushrod_mount",
+            name="Ön pushrod dış ucu bağlantısı",
+            description=(
+                "Pushrod dış ucunun bağlı olduğu parça: upright, alt salıncak ya da üst salıncak. Tekerlek yolunda "
+                "pushrod dış ucunun hareketini (dolayısıyla rocker hareket oranını) ve bağlantı yüklerini belirler. "
+                "Girilmezse upright kabul edilir ve hesap uyarı verir (Gate VD modeli)."
+            ),
+            dimension=D.DIMENSIONLESS,
+            kind=ValueKind.CHOICE,
+            choices=("upright", "lower_arm", "upper_arm"),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_pushrod_mount",
+            name="Arka pushrod dış ucu bağlantısı",
+            description=(
+                "Arka köşede pushrod dış ucunun bağlı olduğu parça: upright, alt salıncak ya da üst salıncak. "
+                "Girilmezse upright kabul edilir ve hesap uyarı verir."
+            ),
+            dimension=D.DIMENSIONLESS,
+            kind=ValueKind.CHOICE,
+            choices=("upright", "lower_arm", "upper_arm"),
+        ),
         # --- Rocker ve yay-damper (K-021)
         ParameterDefinition(
             id="hardpoints.front_rocker_pivot",

@@ -671,7 +671,9 @@ def view_derived(project: str, scenario: str = "base", units: str = "fs_engineer
 class PosesIn(BaseModel):
     project: str
     scenario: str = "base"
-    overrides: dict[str, float | list[float]] = Field(default_factory=dict, description="SI; kaydedilmez, önizleme")
+    overrides: dict[str, float | list[float] | str] = Field(
+        default_factory=dict, description="SI (seçenekli parametrede seçenek adı); kaydedilmez, önizleme"
+    )
 
 
 @app.post("/view/poses")

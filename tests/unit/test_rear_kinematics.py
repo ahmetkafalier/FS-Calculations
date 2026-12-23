@@ -65,7 +65,9 @@ def test_rear_link_loads_module_equilibrium(fs07c: ProjectSession) -> None:
     P = fs07c.resolve()
     rec = default_engine().run(P, asset_resolver=fs07c.asset_path)
     run = next(x for x in rec.runs if x.module_id == "rear_link_loads")
-    assert run.status.value == "success" and len(run.placeholder_inputs) == 10
+    # bağlantı girilmedi → upright kabul edilir ve uyarı verilir (K-022)
+    assert run.status.value == "warning" and len(run.placeholder_inputs) == 10
+    assert [d.code for d in run.diagnostics] == ["pushrod_mount_assumed"]
     o = run.outputs
     i = {k: (list(v.value) if isinstance(v.value, tuple) else v.value) for k, v in P.items()}
     k = _rear_corner(i)

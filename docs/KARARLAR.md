@@ -262,3 +262,23 @@ gösterimde 1,5005 g görünür.
    yay-damper 200 mm yatay; yay-damper kolu girilen MR'yi (0,72 / 0,76) verecek şekilde çözüldü. Bu yüzden MR
    gereksinimlerinin geçmesi doğrulama değildir.
 8. `vep fill-placeholders` set adı verilmezse paketteki tüm setleri tek revizyonda doldurur.
+
+## K-022 · Pushrod dış ucu bağlantısı seçilebilir (2026-12-23)
+1. Yeni seçenekli parametreler `hardpoints.front_pushrod_mount` ve `hardpoints.rear_pushrod_mount` (V9): `upright`,
+   `lower_arm`, `upper_arm`. FS07C'de pushrod salıncağa bağlı (Ahmet); nokta alt rotile çok yakın olduğu için alt
+   salıncak seçildi.
+2. Kinematik: salıncağa bağlı pushrod dış ucu, salıncağın pivot ekseni etrafında salıncakla aynı açıyla döner.
+   Köşe kinematiği (toe, kamber, RC) değişmez; değişen pushrod dış ucunun yolu ve dolayısıyla rocker hareket oranı.
+   FS07C yer tutucu rocker'ıyla upright varsayımı MR'yi yaklaşık %7 yüksek gösteriyordu.
+3. Yükler: salıncağa bağlıyken önce upright çözülür (taşıyan salıncağın rotil kuvveti 3 bileşen, diğer salıncağın
+   iki bacağı, rot); sonra salıncak: pushrod kuvveti pivot ekseni etrafında moment dengesinden (tam), pivot
+   reaksiyonlarının eksene dik bileşenleri moment dengesinden (tam). Eksen boyunca bileşen statik olarak belirsizdir;
+   iki burca eşit paylaştırılır (varsayım). Taşıyan salıncağın "bacak" çıktıları pivot reaksiyonunun bacak
+   yönündeki bileşenidir; salıncak eğilme de taşır. Taşıyan salıncağın rotili pushrod yükünü de taşır.
+4. Bağlantı girilmezse upright kabul edilir (Gate VD modeli) ve `link_loads`, `rear_link_loads`, `rocker_kinematics`,
+   `rear_rocker_kinematics` uyarı verir (`pushrod_mount_assumed`). Gate VD'den içe aktarılan projelerin sonuçları
+   böylece aynı kalır; fark açıkça görünür.
+5. Modül sürümleri: `link_loads`, `rear_link_loads`, `rocker_kinematics`, `rear_rocker_kinematics` 1.1.0.
+6. Yer tutucu rocker'lar alt salıncak bağlantısına göre yeniden çözüldü.
+7. CLI: `vep set <proje> <parametre> <değer…> --source --reason --author [--unit] [--unlock]` (tek parametre,
+   yeni revizyon). Arayüzde seçenekli parametreler listeden seçilir.

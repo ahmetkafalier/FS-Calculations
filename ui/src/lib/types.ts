@@ -190,6 +190,9 @@ export interface AxlePoses {
   /** Statik konumda bağlantı yükleri (N; + çekme, − basma). Yoksa hesaplanamadı. */
   loads?: LinkLoads | null;
   rocker?: RockerInfo;
+  /** K-022: pushrod dış ucunun bağlı olduğu parça; assumed ise girilmedi, upright kabul edildi. */
+  pushrod_mount?: string;
+  pushrod_mount_assumed?: boolean;
   loads_error?: string;
 }
 
@@ -267,12 +270,12 @@ export interface Snapshot extends Evaluation {
 export interface PendingChange {
   id: string;
   name: string;
-  value: number | number[];
+  value: number | number[] | string;
   unit: string;
   unit_label: string;
   source: Source;
   note: string;
-  previous: number | number[] | null;
+  previous: number | number[] | string | null;
   remove?: boolean;
 }
 

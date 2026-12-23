@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vep_api.app import app
+from vep_core.params import DataSource
 from vep_core.project import ProjectSession
 
 
@@ -242,6 +243,10 @@ def test_placeholders_mark_results_provisional(client: TestClient, fs07c: Projec
     assert ev["requirements"]["counts"]["not_evaluated"] == 2  # rocker noktaları henüz yok (K-021)
     added_r, _ = fill_placeholders(fs07c, "fs07c_rockers", "test", unlock=True)
     assert len(added_r) == 8
+    # FS07C'de pushrod alt salıncağa bağlı (K-022); yer tutucu rocker buna göre çözüldü
+    with fs07c.change(reason="Pushrod alt salıncakta", author="test", unlock=True) as cs:
+        for ax in ("front", "rear"):
+            cs.set(f"hardpoints.{ax}_pushrod_mount", "lower_arm", source=DataSource.DESIGN_TARGET)
     ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
     assert ev["requirements"]["counts"]["not_evaluated"] == 0
     res = {r["id"]: r for r in ev["requirements"]["results"]}
@@ -283,7 +288,7 @@ def test_project_management_from_ui(client: TestClient, fs07c: ProjectSession) -
     assert client.post("/projects", json={"name": "FS08 Ön çalışma"}).json()["path"] == "fs08_on_calisma_2"
     assert client.post("/projects", json={"name": ""}).status_code == 422
     rows = client.get("/view/parameters", params={"project": "fs08_on_calisma"}).json()
-    assert len(rows) == 167 and all(x["missing"] for x in rows)
+    assert len(rows) == 169 and all(x["missing"] for x in rows)
     mass = next(x for x in rows if x["id"] == "vehicle.mass_total")
     assert "static_loads" in mass["used_by"] and mass["unit_label"] == "kg" and mass["display_value"] is None
     ev = client.post("/view/evaluate", json={"project": "fs08_on_calisma", "save": False}).json()
@@ -340,7 +345,7 @@ def test_gate_endpoints(client: TestClient) -> None:
     g = client.get("/view/gates", params={"project": "fs07c"}).json()
     assert len(g["gates"]) == 18 and len(g["locked"]) == 18 and g["departments"][0]["name"] == "Araç dinamiği"
     v9 = next(x for x in g["gates"] if x["id"] == "V9")
-    assert v9["stale"] and len(v9["params"]) == 28
+    assert v9["stale"] and len(v9["params"]) == 30
     r = client.post("/view/gates/unlock", json={"project": "fs07c", "gate": "V8", "author": "t", "reason": "kol boyu"})
     assert r.status_code == 200 and r.json()["opened"] == ["V8", "V9"]
     assert (
