@@ -6,7 +6,6 @@ bu klasörün dışına çıkan yol reddedilir.
 
 from __future__ import annotations
 
-import fcntl
 import os
 from pathlib import Path
 from typing import Any
@@ -16,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from vep_api import auth
+from vep_api import auth, filelock
 from vep_core import __version__, gateflow, views
 from vep_core.calc import AnalysisRecord
 from vep_core.modules import default_engine
@@ -52,18 +51,11 @@ async def guard(request: Request, call_next: Any) -> Response:
 
 
 def _acquire_write_lock() -> int:
-    path = workspace() / ".vep-write.lock"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
-    fcntl.flock(fd, fcntl.LOCK_EX)
-    return fd
+    return filelock.acquire(workspace() / ".vep-write.lock")
 
 
 def _release_write_lock(fd: int) -> None:
-    try:
-        fcntl.flock(fd, fcntl.LOCK_UN)
-    finally:
-        os.close(fd)
+    filelock.release(fd)
 
 
 class LoginIn(BaseModel):

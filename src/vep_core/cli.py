@@ -32,6 +32,9 @@ def _fmt(pid: str, x: float, preset: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # Windows konsolunda Türkçe karakter ve simge yüzünden çökmesin
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(prog="vep", description="KOU Formula Vehicle Engineering Platform")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("import-gatevd", help="Gate VD JSON dosyasından yeni proje")
@@ -73,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--port", type=int, default=8000)
     sv.add_argument("--ui", type=Path, default=None, help="derlenmiş arayüz klasörü (varsayılan: ui/dist)")
     sv.add_argument("--host", default="127.0.0.1", help="sunucuda 0.0.0.0 (ters vekil arkasında)")
+    sv.add_argument("--open", action="store_true", help="sunucu açılınca tarayıcıda aç")
     fp = sub.add_parser(
         "fill-placeholders",
         help="Eksik parametreleri yer tutucu değerlerle doldur (var olanlara dokunmaz; kaynak 'placeholder')",
@@ -107,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
             print("UYARI:", w)
         return 0
     if args.cmd == "serve":
-        return _serve(args.workspace, args.port, args.ui, args.host)
+        return _serve(args.workspace, args.port, args.ui, args.host, args.open)
     s = ProjectSession.open(args.folder)
     if args.cmd == "snapshot":
         import json
@@ -230,7 +234,9 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if rec.status.value in ("success", "warning") else 1
 
 
-def _serve(ws: Path, port: int, ui: Path | None, host: str = "127.0.0.1") -> int:  # pragma: no cover - sunucu döngüsü
+def _serve(  # pragma: no cover - sunucu döngüsü
+    ws: Path, port: int, ui: Path | None, host: str = "127.0.0.1", open_browser: bool = False
+) -> int:
     import os
 
     try:
@@ -238,10 +244,14 @@ def _serve(ws: Path, port: int, ui: Path | None, host: str = "127.0.0.1") -> int
     except ImportError:
         print("uvicorn gerekli: pip install 'vehicle-engineering-platform[api]'")
         return 1
+    ws.mkdir(parents=True, exist_ok=True)
     os.environ["VEP_WORKSPACE"] = str(ws.resolve())
     from vep_api.app import app, mount_ui
 
-    ui_dir = ui or Path(__file__).resolve().parents[2] / "ui" / "dist"
+    # Öncelik: --ui, geliştirme derlemesi (ui/dist), paketle gelen derleme (vep_api/static; Node.js gerekmez)
+    dev = Path(__file__).resolve().parents[2] / "ui" / "dist"
+    pkg = Path(__file__).resolve().parents[1] / "vep_api" / "static"
+    ui_dir = ui or (dev if (dev / "index.html").exists() else pkg)
     if (ui_dir / "index.html").exists():
         mount_ui(ui_dir)
         print(f"Arayüz: http://127.0.0.1:{port}/   API belgeleri: http://127.0.0.1:{port}/docs")
@@ -249,6 +259,12 @@ def _serve(ws: Path, port: int, ui: Path | None, host: str = "127.0.0.1") -> int
         print(f"Derlenmiş arayüz yok ({ui_dir}); yalnız API: http://127.0.0.1:{port}/docs")
     if host != "127.0.0.1" and not os.environ.get("VEP_TEAM_PASSWORD"):
         print("UYARI: dışarıya açık sunucuda VEP_TEAM_PASSWORD tanımlı değil; adresi bilen herkes düzenleyebilir.")
+    if open_browser:
+        import threading
+        import webbrowser
+
+        threading.Timer(2.0, webbrowser.open, args=(f"http://127.0.0.1:{port}/",)).start()
+    print(f"Çalışma alanı: {ws.resolve()}   Durdurmak için Ctrl+C.")
     # Ters vekil (Caddy, nginx) arkasında https bilgisi X-Forwarded-Proto'dan gelir (güvenli çerez için).
     uvicorn.run(app, host=host, port=port, proxy_headers=True, forwarded_allow_ips="*")
     return 0

@@ -22,6 +22,16 @@ Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 | HTTP API | `vep_api` | çalışıyor, testli |
 | Komut satırı (`vep`) | `vep_core.cli` | çalışıyor, testli |
 
+## En kolay yol: tek tıkla yerelde aç
+
+1. [Python 3.12+](https://www.python.org/downloads/) kur (Windows'ta "Add python.exe to PATH" işaretli).
+2. Repoyu indir (GitHub → Code → Download ZIP ya da `git clone`).
+3. **Windows:** `baslat.bat` dosyasına çift tıkla. **macOS/Linux:** `./baslat.sh`.
+
+İlk açılışta sanal ortam kurulur (birkaç dakika), sonra tarayıcıda `http://127.0.0.1:8000/` açılır. Projeler repo
+klasöründeki `calisma_alani/` altında durur (git'e girmez). Node.js gerekmez: derlenmiş arayüz paketle gelir
+(`src/vep_api/static`). Durdurmak için pencerede Ctrl+C.
+
 ## Kurulum
 
 ```bash
@@ -53,9 +63,11 @@ Arayüz (proje oluşturma, Gate VD içe aktarma, lastik dosyası ve yer tutucula
 yalnız sunucuyu başlatmak için gerekir):
 
 ```bash
-cd ui && npm ci && npm run build && cd ..   # bir kez
-vep serve --workspace ~/projeler            # http://127.0.0.1:8000/ → Projeler
+vep serve --workspace ~/projeler --open     # http://127.0.0.1:8000/ → Projeler
 ```
+
+Arayüzü değiştirdiysen paketteki derlemeyi yenile: `cd ui && npm ci && npm run build:paket` (çıktı
+`src/vep_api/static`, git'e girer; `npm run build` geliştirme için `ui/dist`'e yazar ve önceliklidir).
 
 API:
 

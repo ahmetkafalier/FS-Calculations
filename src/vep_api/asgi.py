@@ -19,6 +19,6 @@ from vep_api.app import app, mount_ui
 
 __all__ = ["app"]
 
-_ui = Path(os.environ.get("VEP_UI_DIR", Path(__file__).resolve().parents[2] / "ui" / "dist"))
+_ui = Path(os.environ.get("VEP_UI_DIR", Path(__file__).resolve().parent / "static"))
 if (_ui / "index.html").exists():
     mount_ui(_ui)

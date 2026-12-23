@@ -7,6 +7,6 @@ const api = 'http://127.0.0.1:8000';
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
-  server: { proxy: Object.fromEntries(['/health', '/projects', '/view', '/requirements', '/catalog', '/modules'].map((p) => [p, api])) },
+  server: { proxy: Object.fromEntries(['/health', '/auth', '/projects', '/view', '/requirements', '/catalog', '/modules', '/tires', '/placeholder-sets'].map((p) => [p, api])) },
   test: { environment: 'jsdom' },
 });
