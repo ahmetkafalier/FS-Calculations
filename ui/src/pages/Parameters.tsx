@@ -73,7 +73,6 @@ export default function Parameters({ route }: { route: Route }) {
 
       <div className="min-w-0 space-y-4">
         <DerivedBanner />
-        {group === 'hardpoints' && <HardpointsCard />}
         {st.pending.length > 0 && (
           <Card className="border-accent/40">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -112,6 +111,7 @@ export default function Parameters({ route }: { route: Route }) {
             </div>
           </Card>
         )}
+        {group === 'hardpoints' && <HardpointsCard onParameters />}
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-56 flex-1">

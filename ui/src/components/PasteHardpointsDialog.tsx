@@ -55,7 +55,7 @@ export default function PasteHardpointsDialog({ open, onClose }: { open: boolean
               close();
             }}
           >
-            {changed.length} noktayı bekleyenlere ekle
+            {changed.length} noktayı bekleyenlere ekle (henüz kaydetmez)
           </Button>
         </>
       }
