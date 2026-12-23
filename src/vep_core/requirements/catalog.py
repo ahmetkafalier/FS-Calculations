@@ -1011,6 +1011,49 @@ REQUIREMENTS: tuple[Requirement, ...] = (
         rationale="Yatay düzleme yakın pushrod teker yükü başına büyük eksenel kuvvet taşır.",
         levers=("hardpoints.rear_pushrod_outer", "hardpoints.rear_pushrod_inner"),
     ),
+    # ------------------------------------------------------------------ V9 rocker (K-021)
+    R(
+        "hardpoints.motion_ratio_front",
+        "V9",
+        VD,
+        "Rocker geometrisinden ön hareket oranı ↔ V5 girdisi (±0,02; ±0,05 üstü kalır)",
+        CON,
+        absdiff("rocker_kinematics.motion_ratio", "suspension.motion_ratio_front"),
+        (le(0.02, WARN), le(0.05)),
+        D.DIMENSIONLESS,
+        rationale=(
+            "Teker sertliği MR² ile ölçeklenir: 0,72'de 0,02 fark ≈ %6 teker sertliği. V5'teki yay ve ARB hesapları "
+            "girilen MR'yi kullanır (VEP başlangıç kuralı)."
+        ),
+        levers=(
+            "suspension.motion_ratio_front",
+            "hardpoints.front_damper_rocker",
+            "hardpoints.front_rocker_pivot",
+            "hardpoints.front_pushrod_inner",
+        ),
+        related_gates=("V5",),
+    ),
+    R(
+        "hardpoints.motion_ratio_rear",
+        "V9",
+        VD,
+        "Rocker geometrisinden arka hareket oranı ↔ V5 girdisi (±0,02; ±0,05 üstü kalır)",
+        CON,
+        absdiff("rear_rocker_kinematics.motion_ratio", "suspension.motion_ratio_rear"),
+        (le(0.02, WARN), le(0.05)),
+        D.DIMENSIONLESS,
+        rationale=(
+            "Teker sertliği MR² ile ölçeklenir. V5'teki yay ve ARB hesapları girilen MR'yi kullanır "
+            "(VEP başlangıç kuralı)."
+        ),
+        levers=(
+            "suspension.motion_ratio_rear",
+            "hardpoints.rear_damper_rocker",
+            "hardpoints.rear_rocker_pivot",
+            "hardpoints.rear_pushrod_inner",
+        ),
+        related_gates=("V5",),
+    ),
     # ------------------------------------------------------------------ S1 / A2 / P3 kütle bütçesi
     R(
         "mass.total_vs_budget",

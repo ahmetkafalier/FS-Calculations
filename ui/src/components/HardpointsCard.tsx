@@ -31,6 +31,10 @@ const NAMES: Record<string, string> = {
   tie_rod_outer: 'Rot / toe link dış ucu',
   pushrod_inner: 'Pushrod iç ucu (rocker)',
   pushrod_outer: 'Pushrod dış ucu',
+  rocker_pivot: 'Rocker pivotu',
+  rocker_axis_point: 'Rocker ekseni ikinci nokta',
+  damper_rocker: 'Yay-damper rocker ucu',
+  damper_chassis: 'Yay-damper şasi ucu',
 };
 
 /** Radyan → derece, sayısal gürültü (< 1e-6°) sıfır gösterilir. */
@@ -90,7 +94,7 @@ export default function HardpointsCard({ onParameters = false }: { onParameters?
   const cases = (data.front.loads ?? data.rear.loads)?.cases ?? [];
   const z = data.z_mm[i];
   const nOver = Object.keys(overrides).length;
-  const prov = (['front', 'rear'] as const).filter((a) => data[a].provisional.length);
+  const prov = (['front', 'rear'] as const).filter((a) => data[a].provisional.length || data[a].rocker?.provisional.length);
   const pose = picked ? data[picked.axle].poses[i] : null;
   const pickedNow =
     picked && pose && (picked.name in pose)
@@ -208,6 +212,8 @@ export default function HardpointsCard({ onParameters = false }: { onParameters?
                 ) : p ? (
                   <>
                     toe {deg(p.toe)}°, kamber {deg(p.camber)}° (+ toe-out, + üst dışa)
+                    {p.motion_ratio != null && <>, MR {nf(p.motion_ratio, 3)}</>}
+                    {data[a].rocker?.error && <span className="text-fg-3"> · rocker: {data[a].rocker!.error}</span>}
                   </>
                 ) : (
                   <span className="text-warn">bu tekerlek yolunda mekanizma kapanmıyor</span>
@@ -265,6 +271,13 @@ function LoadTable({ data, loadCase }: { data: Poses; loadCase: string }) {
       </span>
     );
   const name = (f ?? r)?.cases.find((c) => c.id === loadCase)?.name ?? loadCase;
+  // yay-damper: pushrod kuvveti × rocker kuvvet oranı (statik konum, K-021)
+  const force = (ax: Poses['front'], L: typeof f, m: string) => {
+    if (m !== 'damper') return L?.forces[loadCase]?.[m];
+    const fp = L?.forces[loadCase]?.pushrod;
+    const k = ax.rocker?.error ? undefined : ax.rocker?.force_ratio;
+    return fp === undefined || k === undefined ? undefined : k * fp;
+  };
   return (
     <div className="overflow-x-auto rounded-lg border border-line">
       <table className="w-full text-sm">
@@ -274,20 +287,22 @@ function LoadTable({ data, loadCase }: { data: Poses; loadCase: string }) {
         <thead className="bg-panel-2 text-xs text-fg-2">
           <tr>
             <th className="px-3 py-1.5 text-left font-medium">Eleman</th>
-            <th className="px-3 py-1.5 text-right font-medium">Ön köşe</th>
             <th className="px-3 py-1.5 text-right font-medium">
-              Arka köşe{r?.provisional.length ? <span className="ml-1 text-fail">(geçici)</span> : null}
+              Ön köşe
+              {f?.provisional.length || data.front.rocker?.provisional.length ? <span className="ml-1 text-fail">(geçici)</span> : null}
+            </th>
+            <th className="px-3 py-1.5 text-right font-medium">
+              Arka köşe
+              {r?.provisional.length || data.rear.rocker?.provisional.length ? <span className="ml-1 text-fail">(geçici)</span> : null}
             </th>
           </tr>
         </thead>
         <tbody className="num">
-          {rows.map(([m, label]) => (
+          {[...rows, ['damper', 'Yay-damper (rocker oranıyla)'] as const].map(([m, label]) => (
             <tr key={m} className="border-t border-line">
               <td className="px-3 py-1.5">{label}</td>
-              <td className="px-3 py-1.5 text-right">{cell(f?.forces[loadCase]?.[m])}</td>
-              <td className="px-3 py-1.5 text-right">
-                {cell(r?.forces[loadCase]?.[m === 'tie_rod' ? 'toe_link' : m])}
-              </td>
+              <td className="px-3 py-1.5 text-right">{cell(force(data.front, f, m))}</td>
+              <td className="px-3 py-1.5 text-right">{cell(force(data.rear, r, m === 'tie_rod' ? 'toe_link' : m))}</td>
             </tr>
           ))}
         </tbody>

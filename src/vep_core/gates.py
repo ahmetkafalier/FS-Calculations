@@ -293,6 +293,11 @@ _EXTRA: dict[str, str] = {
             "pushrod_outer",
         )
     },
+    **{
+        f"hardpoints.{ax}_{k}": "V9"
+        for ax in ("front", "rear")
+        for k in ("rocker_pivot", "rocker_axis_point", "damper_rocker", "damper_chassis")
+    },
 }
 
 

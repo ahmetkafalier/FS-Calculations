@@ -82,7 +82,9 @@ def main(argv: list[str] | None = None) -> int:
         help="Eksik parametreleri yer tutucu değerlerle doldur (var olanlara dokunmaz; kaynak 'placeholder')",
     )
     fp.add_argument("folder", type=Path)
-    fp.add_argument("file", nargs="?", default="fs07c_rear_hardpoints", help="paketteki ad ya da JSON dosya yolu")
+    fp.add_argument(
+        "file", nargs="?", default=None, help="paketteki ad ya da JSON dosya yolu (verilmezse paketteki tüm setler)"
+    )
     fp.add_argument("--author", required=True)
     fp.add_argument("--unlock", action="store_true", help="parametrenin gate'i kilitliyse kilidi açarak doldur")
     gt = sub.add_parser("gates", help="Gate durumları: kilitli, kullanılabilir, kilitlenebilir (K-017)")
@@ -145,7 +147,10 @@ def main(argv: list[str] | None = None) -> int:
         from .project.placeholders import fill_placeholders
 
         try:
-            added, kept = fill_placeholders(s, args.file, args.author, unlock=args.unlock)
+            from .project.manage import placeholder_sets
+
+            names = [args.file] if args.file else [p["id"] for p in placeholder_sets()]
+            added, kept = fill_placeholders(s, names, args.author, unlock=args.unlock)
         except LockedGateError as e:
             print(f"HATA: {e}\nKilidi açarak doldurmak için --unlock ekle.")
             return 2

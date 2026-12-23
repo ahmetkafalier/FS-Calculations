@@ -11,7 +11,22 @@ const FRONT = 'var(--color-accent, #2563eb)';
 const REAR = '#d97706';
 
 /** Basit çizgi grafiği: x ekseni ortak, birkaç seri. Eksenler sıfırı içerir. */
-function LineChart({ title, x, xLabel, yLabel, series }: { title: string; x: number[]; xLabel: string; yLabel: string; series: Series[] }) {
+function LineChart({
+  title,
+  x,
+  xLabel,
+  yLabel,
+  series,
+  zero = true,
+}: {
+  title: string;
+  x: number[];
+  xLabel: string;
+  yLabel: string;
+  series: Series[];
+  /** false: y ekseni sıfırı içermek zorunda değil (ör. hareket oranı ~0,7 çevresinde). */
+  zero?: boolean;
+}) {
   const W = 270,
     H = 175,
     L = 50,
@@ -20,11 +35,13 @@ function LineChart({ title, x, xLabel, yLabel, series }: { title: string; x: num
     B = 34;
   const ys = series.flatMap((s) => s.y.filter((v): v is number => v !== null && Number.isFinite(v)));
   if (ys.length === 0) return null;
-  let y0 = Math.min(0, ...ys),
-    y1 = Math.max(0, ...ys);
-  if (y1 - y0 < 1e-6) {
-    y0 -= 0.05;
-    y1 += 0.05;
+  let y0 = zero ? Math.min(0, ...ys) : Math.min(...ys),
+    y1 = zero ? Math.max(0, ...ys) : Math.max(...ys);
+  if (y1 - y0 < (zero ? 1e-6 : 0.05)) {
+    const m = (y0 + y1) / 2,
+      h = zero ? 0.05 : 0.025;
+    y0 = Math.min(y0, m - h);
+    y1 = Math.max(y1, m + h);
   }
   const pad = (y1 - y0) * 0.08;
   y0 -= pad;
@@ -124,6 +141,7 @@ export default function CurvesCard() {
   ];
   const avail = axles.filter(([, a]) => ok(a));
   const prov = axles.filter(([, a]) => ok(a) && a.provisional?.length).map(([n]) => n);
+  const provMr = axles.filter(([, a]) => ok(a) && a.motion_ratio_provisional?.length).map(([n]) => n);
   const pick = (k: keyof AxleCurves, dash = false, suffix = '') =>
     avail.map(([n, a, col]) => ({ name: `${n}${suffix}`, color: col, dash, y: a[k] as (number | null)[] }));
   return (
@@ -131,7 +149,14 @@ export default function CurvesCard() {
       <CardHeader
         title="Kinematik eğrileri"
         sub="Sol köşe; tekerlek yolu + sıkışma. Yalpa eğrisinde kamber yere göre (+ üst dışa)."
-        right={prov.length ? <Badge tone="fail">Geçici: {prov.join(', ')} yer tutucu sert noktalardan</Badge> : undefined}
+        right={
+          prov.length || provMr.length ? (
+            <div className="flex flex-wrap justify-end gap-1.5">
+              {prov.length > 0 && <Badge tone="fail">Geçici: {prov.join(', ')} yer tutucu sert noktalardan</Badge>}
+              {provMr.length > 0 && <Badge tone="fail">Hareket oranı geçici: {provMr.join(', ')} yer tutucu rocker</Badge>}
+            </div>
+          ) : undefined
+        }
       />
       <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
         <LineChart title="Bump steer" x={c.bump_z_mm} xLabel="Tekerlek yolu [mm]" yLabel="Toe [°] (+ toe-out)" series={pick('toe')} />
@@ -143,6 +168,18 @@ export default function CurvesCard() {
           yLabel="Kamber [°]"
           series={[...pick('roll_outer_camber', false, ' dış'), ...pick('roll_inner_camber', true, ' iç')]}
         />
+        {avail.some(([, a]) => a.motion_ratio) && (
+          <LineChart
+            title="Hareket oranı – tekerlek yolu (rocker)"
+            x={c.bump_z_mm}
+            xLabel="Tekerlek yolu [mm]"
+            yLabel="MR (yay / teker)"
+            zero={false}
+            series={avail
+              .filter(([, a]) => a.motion_ratio)
+              .map(([n, a, col]) => ({ name: n, color: col, dash: false, y: a.motion_ratio as (number | null)[] }))}
+          />
+        )}
       </div>
       {axles
         .filter(([, a]) => a.error)

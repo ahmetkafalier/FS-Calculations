@@ -636,6 +636,7 @@ def kinematic_curves(s: ProjectSession, scenario: str = "base") -> dict[str, Any
         _rear_corner,
         corner_curves,
     )
+    from .modules.rocker import ROCKER_POINTS, Rocker
 
     params = s.resolve(scenario)
     rd = 180 / math.pi
@@ -661,11 +662,28 @@ def kinematic_curves(s: ProjectSession, scenario: str = "base") -> dict[str, Any
             co = corner_curves(k, (z, -z))["camber"]
             outer.append(None if co[0] is None else co[0] * rd + ph)
             inner.append(None if co[1] is None else co[1] * rd - ph)
+        side = "front" if track_id == "vehicle.track_front" else "rear"
+        rids = [f"hardpoints.{side}_{n}" for n in ROCKER_POINTS]
+        mr: list[float | None] | None = None
+        mr_err = None
+        if all(i in params for i in rids):
+            try:
+                r = Rocker(k, {n: _v3(params[i].value) for n, i in zip(ROCKER_POINTS, rids, strict=True)})
+                mr = [r.motion_ratio(z / 1e3) for z in BUMP_Z_MM]
+            except (ValueError, ZeroDivisionError) as e:
+                mr_err = str(e)
+        else:
+            mr_err = "rocker noktaları girilmedi"
         return {
             "toe": [None if v is None else v * rd for v in b["toe"]],
             "camber": [None if v is None else v * rd for v in b["camber"]],
             "roll_outer_camber": outer,
             "roll_inner_camber": inner,
+            "motion_ratio": mr,
+            "motion_ratio_error": mr_err,
+            "motion_ratio_provisional": sorted(
+                i for i in [*ids, *rids] if mr and params[i].source.value == "placeholder"
+            ),
             "provisional": sorted(i for i in ids if params[i].source.value == "placeholder"),
         }
 
@@ -675,6 +693,10 @@ def kinematic_curves(s: ProjectSession, scenario: str = "base") -> dict[str, Any
         "front": axle(CORNER_INPUTS, _corner, "vehicle.track_front"),
         "rear": axle(REAR_CORNER_INPUTS, _rear_corner, "vehicle.track_rear"),
     }
+
+
+def _v3(v: Any) -> tuple[float, float, float]:
+    return (float(v[0]), float(v[1]), float(v[2]))
 
 
 POSE_Z_MM = tuple(range(-30, 31, 5))
@@ -700,6 +722,7 @@ def kinematic_poses(
         _rear_corner,
         corner_poses,
     )
+    from .modules.rocker import rocker_poses
     from .params import CATALOG as CAT
 
     params = s.resolve(scenario)
@@ -715,6 +738,33 @@ def kinematic_poses(
         vals[pid] = list(v) if isinstance(v, (list, tuple)) else v
     if bad:
         raise KeyError("Bilinmeyen parametre: " + ", ".join(bad))
+
+    def rocker(k: Any, side: str, poses: list[dict[str, Any]]) -> dict[str, Any]:
+        """Rocker noktaları ve tekerlek yolunda hareketi; pozlara pushrod iç ucu ve yay-damper ucu eklenir (K-021)."""
+        from .modules.rocker import ROCKER_POINTS, Rocker
+
+        rid = {n: f"hardpoints.{side}_{n}" for n in ROCKER_POINTS}
+        info: dict[str, Any] = {
+            "points": {n: vals.get(i) for n, i in rid.items()},
+            "param_ids": rid,
+            "provisional": sorted(
+                i
+                for i in rid.values()
+                if i in params and params[i].source.value == "placeholder" and i not in (overrides or {})
+            ),
+        }
+        miss = [i for i in rid.values() if i not in vals]
+        if miss:
+            return info | {"error": f"{len(miss)} rocker noktası girilmedi"}
+        try:
+            r = Rocker(k, {n: _v3(vals[i]) for n, i in rid.items()})
+            rp = rocker_poses(r, POSE_Z_MM)
+            ratio = r.force_ratio()
+        except (ValueError, ZeroDivisionError) as e:
+            return info | {"error": str(e)}
+        for p in poses:
+            p.update(rp.get(p["z_mm"], {}))
+        return info | {"force_ratio": ratio, "damper_length_static": r.Ld0}
 
     def axle(ports: Any, build: Any, names: tuple[str, ...], track: str, camber: str) -> dict[str, Any]:
         ids = [p.id for p in ports]
@@ -734,9 +784,11 @@ def kinematic_poses(
             k = build({i: vals[i] for i in ids})
         except (ValueError, ZeroDivisionError) as e:
             return base | {"error": str(e), "poses": []}
+        poses = corner_poses(k, POSE_Z_MM)
         return base | {
             "loads": None,
-            "poses": corner_poses(k, POSE_Z_MM),
+            "rocker": rocker(k, "front" if names is HARDPOINTS else "rear", poses),
+            "poses": poses,
             "wheel_radius": float(vals["tire.loaded_radius"]),
             "track": float(vals[track]),
             "static_camber": float(vals[camber]),

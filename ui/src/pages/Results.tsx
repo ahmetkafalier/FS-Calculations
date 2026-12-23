@@ -59,7 +59,7 @@ export default function Results({ route }: { route: Route }) {
       </Card>
       {m && (
         <div className="min-w-0 space-y-4">
-          {(m.module_id === 'suspension_kinematics' || m.module_id === 'rear_suspension_kinematics') && <CurvesCard />}
+          {['suspension_kinematics', 'rear_suspension_kinematics', 'rocker_kinematics', 'rear_rocker_kinematics'].includes(m.module_id) && <CurvesCard />}
           <ModuleDetail m={m} focus={focus} />
         </div>
       )}

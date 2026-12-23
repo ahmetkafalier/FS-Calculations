@@ -123,6 +123,20 @@ satır numarasıyla reddi; indirilen şablon geri yapıştırılınca 20 noktan�
 bekleyen değişikliğe giriyor; yük tablosu ve kaydırıcı kilidi. Chrome'da (SwiftShader) tümsek yük görünümü ve
 yapıştırma diyaloğu denendi.
 
+## Rocker ve hareket oranı (K-021)
+
+Gate VD karşılığı yok; fiziksel tutarlılık testleri (`tests/unit/test_rocker.py`):
+- Her konumda pushrod boyu ve rocker noktalarının pivota uzaklığı 1e-9 m içinde korunuyor.
+- ∫ MR dz (−25…+25 mm, Simpson, 50 aralık) yay-damper boy değişimine 1e-5 göreli içinde eşit.
+- Kuvvet oranı (moment dengesi) virtual work'ten bulunan −δL_p/δL_d ile 1e-5 göreli içinde aynı.
+- Yay-damper kolu iki katına çıkınca (yön ve damper ekseni aynı) statik MR tam iki katı, kuvvet oranı yarısı.
+- Arka rocker arka aks kaydırmasını kullanıyor; statikte rocker açısı 0.
+- Tanımsız eksen, çakışan yay-damper uçları, eksen üzerindeki rocker noktası hata mesajıyla reddediliyor.
+- Yer tutucu rocker'lar girilen MR'yi 0,001 içinde veriyor (çözüldükleri hedef; doğrulama değil).
+
+Arayüz: yük tablosundaki yay-damper satırı = pushrod × kuvvet oranı (`hardpoints.test.tsx`). Chrome'da 3B rocker
+çizimi, tümsek yükleri ve MR eğrisi denendi.
+
 ## Sunucu kurulumu (K-018)
 
 `test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,

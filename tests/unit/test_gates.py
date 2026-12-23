@@ -23,15 +23,16 @@ def test_rules_match_gatevd() -> None:
 def test_every_design_parameter_has_a_gate() -> None:
     free = [d.id for d in CATALOG if gate_of(d.id) is None]
     assert all(p.startswith(("environment.", "tests.")) for p in free), free
-    assert len(gate_params("V9")) == 20 and gate_of("tire.model_file") == "V2"
+    assert len(gate_params("V9")) == 28 and gate_of("tire.model_file") == "V2"
     assert gate_of("targets.lltd_front") == "V3"
 
 
 def test_import_keeps_gatevd_locks_and_flags_stale(fs07c: ProjectSession, engine: Engine) -> None:
     assert set(fs07c.locks()) == ALL
     rows = {r["id"]: r for r in gate_rows(fs07c, engine)["gates"]}
-    # V9: arka sert noktalar Gate VD'de yok → VEP'in 6 arka gereksinimi değerlendirilemedi; onay Gate VD'den geliyor
-    assert rows["V9"]["locked"] and rows["V9"]["stale"] and rows["V9"]["counts"]["not_evaluated"] == 6
+    # V9: arka sert noktalar ve rocker'lar Gate VD'de yok → VEP'in 6 arka ve 2 hareket oranı gereksinimi
+    # değerlendirilemedi; onay Gate VD'den geliyor
+    assert rows["V9"]["locked"] and rows["V9"]["stale"] and rows["V9"]["counts"]["not_evaluated"] == 8
     assert rows["V6"]["locked"] and not rows["V6"]["stale"] and rows["V6"]["warnings"] == 1
     assert rows["V2"]["cascade"][:2] == ["V3", "V4"]
 
@@ -93,7 +94,7 @@ def test_scenarios_start_unlocked(fs07c: ProjectSession) -> None:
 def test_provisional_results_block_lock(fs07c: ProjectSession, engine: Engine) -> None:
     from vep_core.project.placeholders import fill_placeholders
 
-    fill_placeholders(fs07c, "fs07c_rear_hardpoints", "t", unlock=True)
+    fill_placeholders(fs07c, ["fs07c_rear_hardpoints", "fs07c_rockers"], "t", unlock=True)
     rows = {r["id"]: r for r in gate_rows(fs07c, engine)["gates"]}
     v9 = rows["V9"]
     assert v9["available"] and not v9["locked"] and v9["counts"]["not_evaluated"] == 0

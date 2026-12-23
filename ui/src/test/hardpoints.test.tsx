@@ -49,10 +49,11 @@ describe('sert nokta tablosu', () => {
     expect(csv.startsWith('\uFEFFkimlik;ad;x_mm;y_mm;z_mm\r\n')).toBe(true);
     const r = parseHardpointTable(csv, PARAMS);
     expect(r.errors).toEqual([]);
-    expect(r.rows).toHaveLength(20);
-    for (const x of r.rows) expect(x.value).toEqual(x.previous);
+    expect(r.rows).toHaveLength(28);
+    // şablon 4 ondalık mm yazar: değerler 1e-4 mm içinde aynı (önizleme bunu 'aynı' sayar)
+    for (const x of r.rows) x.value.forEach((v, k) => expect(v).toBeCloseTo(x.previous![k], 4));
     const blank = csv.replace(/(hardpoints\.rear_lower_ball_joint;[^;]*);[^;]*;[^;]*;[^\r]*/, '$1;;;');
-    expect(parseHardpointTable(blank, PARAMS).rows).toHaveLength(19);
+    expect(parseHardpointTable(blank, PARAMS).rows).toHaveLength(27);
   });
 });
 
@@ -71,7 +72,13 @@ describe('3B kart', () => {
     const f = SNAP.poses!.front.loads!.forces.bump.pushrod;
     expect(f).toBeLessThan(0);
     expect(push).toHaveTextContent(nf(f, 4));
-    expect(within(table).getByText('(geçici)')).toBeInTheDocument();
+    expect(within(table).getAllByText('(geçici)')).toHaveLength(2); // ön: yer tutucu rocker, arka: köşe + rocker
+    // yay-damper = pushrod × rocker kuvvet oranı (K-021)
+    const damper = within(table).getByText('Yay-damper (rocker oranıyla)').closest('tr')!;
+    const k = SNAP.poses!.front.rocker!.force_ratio!;
+    expect(damper).toHaveTextContent(nf(k * f, 4));
+    const info = screen.getAllByText('Ön köşe').find((el) => el.tagName === 'SPAN')!;
+    expect(info.parentElement).toHaveTextContent(/MR 0,72/);
     expect(screen.getByLabelText('Tekerlek yolu')).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Gösterme' }));
     expect(screen.queryByRole('table', { name: /eleman eksenel/ })).toBeNull();

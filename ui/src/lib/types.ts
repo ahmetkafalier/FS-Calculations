@@ -159,6 +159,22 @@ export interface Pose {
   spin_axis: number[];
   toe: number;
   camber: number;
+  /** Rocker varsa (K-021): rocker'la dönen noktalar, yay-damper boyu (m) ve hareket oranı. */
+  pushrod_inner?: number[];
+  damper_rocker?: number[];
+  damper_length?: number;
+  rocker_angle?: number;
+  motion_ratio?: number | null;
+}
+
+export interface RockerInfo {
+  points: Record<string, number[] | null>;
+  param_ids: Record<string, string>;
+  provisional: string[];
+  error?: string;
+  /** Statik: yay-damper kuvveti / pushrod kuvveti. */
+  force_ratio?: number;
+  damper_length_static?: number;
 }
 
 /** Bir köşe (sol): sert noktalar ve tekerlek yolunda mekanizma; taşıt koordinatları (x ileri, y sola, z yukarı), m. */
@@ -173,6 +189,7 @@ export interface AxlePoses {
   static_camber?: number;
   /** Statik konumda bağlantı yükleri (N; + çekme, − basma). Yoksa hesaplanamadı. */
   loads?: LinkLoads | null;
+  rocker?: RockerInfo;
   loads_error?: string;
 }
 
@@ -288,6 +305,10 @@ export interface AxleCurves {
   camber?: (number | null)[];
   roll_outer_camber?: (number | null)[];
   roll_inner_camber?: (number | null)[];
+  /** Rocker geometrisinden hareket oranı (yay / teker), bump_z_mm üzerinde; rocker yoksa null. */
+  motion_ratio?: (number | null)[] | null;
+  motion_ratio_error?: string | null;
+  motion_ratio_provisional?: string[];
   provisional?: string[];
   error?: string;
 }
