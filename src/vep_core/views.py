@@ -19,12 +19,15 @@ from .units import DISPLAY_PRESETS, Dimension, from_si, pretty_unit
 
 __all__ = [
     "GROUPS",
+    "compare",
+    "create_scenario",
     "display_outputs",
     "evaluate_project",
     "parameter_rows",
     "project_summary",
     "requirement_catalog",
     "revision_rows",
+    "scenario_rows",
     "snapshot",
 ]
 
@@ -113,7 +116,16 @@ def _value_row(pid: str, v: ParameterValue, units: str) -> dict[str, Any]:
 def parameter_rows(s: ProjectSession, scenario: str = "base", units: str = "fs_engineering") -> list[dict[str, Any]]:
     resolved = s.resolve(scenario)
     order = {g: n for n, g in enumerate(GROUPS)}
-    rows = [_value_row(pid, v, units) for pid, v in resolved.items()]
+    over = s.project.scenarios[scenario].overrides if scenario != "base" else {}
+    base = s.project.parameters
+    rows = []
+    for pid, v in resolved.items():
+        row = _value_row(pid, v, units)
+        row["overridden"] = pid in over
+        if pid in over and pid in base:
+            b = _value_row(pid, base[pid], units)
+            row["base_display_value"] = b.get("display_value", b["si_value"])
+        rows.append(row)
     return sorted(rows, key=lambda r: (order.get(r["group"], 99), r["id"]))
 
 
@@ -253,4 +265,156 @@ def snapshot(
         "requirements": rep.model_dump(mode="json", by_alias=True),
         "requirement_catalog": requirement_catalog(),
         "revisions": revision_rows(s, units),
+        "scenarios": scenario_rows(s),
+        "comparison": compare(s, engine, [r["id"] for r in scenario_rows(s)][:6], units),
     }
+
+
+# ---------------------------------------------------------------------------------------------------- senaryolar
+def scenario_rows(s: ProjectSession) -> list[dict[str, Any]]:
+    rows = [
+        {
+            "id": "base",
+            "name": "Temel",
+            "description": "Projenin temel parametre seti",
+            "overrides": 0,
+            "override_ids": [],
+        }
+    ]
+    for sc in s.project.scenarios.values():
+        rows.append(
+            {
+                "id": sc.id,
+                "name": sc.name,
+                "description": sc.description,
+                "overrides": len(sc.overrides),
+                "override_ids": sorted(sc.overrides),
+            }
+        )
+    return rows
+
+
+def create_scenario(
+    s: ProjectSession, sid: str, name: str, description: str, author: str, copy_from: str | None = None
+) -> dict[str, Any]:
+    """Yeni senaryo; ``copy_from`` verilirse o senaryonun farkları tek revizyonla kopyalanır."""
+    s.add_scenario(sid, name, description)
+    if copy_from and copy_from != "base":
+        src = s.project.scenarios[copy_from]
+        with s.change(f"'{src.name}' senaryosundan kopyalandı", author, sid) as cs:
+            for pid, pv in src.overrides.items():
+                cs.set(
+                    pid,
+                    pv.value if not isinstance(pv.value, tuple) else list(pv.value),
+                    source=pv.source,
+                    validation=pv.validation,
+                    note=pv.source_note,
+                )
+    return next(r for r in scenario_rows(s) if r["id"] == sid)
+
+
+def _close(a: Any, b: Any) -> bool:
+    if isinstance(a, float) and isinstance(b, float):
+        if not (math.isfinite(a) and math.isfinite(b)):
+            return (math.isnan(a) and math.isnan(b)) or a == b
+        return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
+    return bool(a == b)
+
+
+def compare(s: ProjectSession, engine: Engine, scenarios: list[str], units: str = "fs_engineering") -> dict[str, Any]:
+    """Senaryoları yan yana: özet, parametre farkları, gereksinim ve çıktı değerleri. İlk senaryo referanstır."""
+    if not 1 <= len(scenarios) <= 6:
+        raise ValueError("1 ile 6 arasında senaryo seç")
+    names = {r["id"]: r["name"] for r in scenario_rows(s)}
+    evals = {sid: evaluate_project(s, engine, sid, units) for sid in scenarios}
+    resolved = {sid: s.resolve(sid) for sid in scenarios}
+    ref = scenarios[0]
+
+    summary = []
+    for sid in scenarios:
+        rec, rep = evals[sid]
+        summary.append(
+            {
+                "id": sid,
+                "name": names[sid],
+                "overrides": 0 if sid == "base" else len(s.project.scenarios[sid].overrides),
+                "analysis_status": rec.status.value,
+                "analysis_id": rec.analysis_id,
+                "parameter_set_hash": rec.parameter_set_hash,
+                "counts": rep.counts,
+            }
+        )
+
+    params = []
+    ids = sorted(set().union(*(set(r) for r in resolved.values())))
+    for pid in ids:
+        vals = [resolved[sid].get(pid) for sid in scenarios]
+        if all(v is not None for v in vals) and all(_close(v.value, vals[0].value) for v in vals if v):  # type: ignore[union-attr]
+            continue
+        cells = []
+        for sid, v in zip(scenarios, vals, strict=True):
+            row = _value_row(pid, v, units) if v is not None else None
+            cells.append(
+                {
+                    "display_value": row.get("display_value", row["si_value"]) if row else None,
+                    "source": row["source"] if row else None,
+                    "overridden": sid != "base" and pid in s.project.scenarios[sid].overrides,
+                }
+            )
+        d = CATALOG.get(pid)
+        unit = _unit(d.dimension, units, d.display_unit if units != "si" else None)
+        params.append(
+            {
+                "id": pid,
+                "name": d.name,
+                "group_name": GROUPS.get(pid.split(".")[0], ""),
+                "unit_label": pretty_unit(unit),
+                "values": cells,
+            }
+        )
+
+    reqs = []
+    for i, r0 in enumerate(evals[ref][1].results):
+        rs = [evals[sid][1].results[i] for sid in scenarios]
+        differs = any(r.status != r0.status for r in rs) or any(
+            not _close(r.value if r.value is not None else math.nan, r0.value if r0.value is not None else math.nan)
+            for r in rs
+        )
+        reqs.append(
+            {
+                "id": r0.id,
+                "gate": r0.gate,
+                "title": r0.title,
+                "basis": r0.basis.value,
+                "unit_label": r0.unit_label,
+                "status_differs": any(r.status != r0.status for r in rs),
+                "value_differs": differs,
+                "cells": [{"status": r.status.value, "display_value": r.display_value} for r in rs],
+            }
+        )
+
+    outs = []
+    disp = {sid: display_outputs(evals[sid][0], engine, units) for sid in scenarios}
+    for mi, m0 in enumerate(disp[ref]):
+        rows = {sid: {o["id"]: o for o in disp[sid][mi]["outputs"]} for sid in scenarios}
+        all_ids = list(dict.fromkeys(oid for sid in scenarios for oid in rows[sid]))
+        for oid in all_ids:
+            ocells = [rows[sid].get(oid) for sid in scenarios]
+            ovals = [c["si_value"] if c else None for c in ocells]
+            differs = any(
+                (v is None) != (ovals[0] is None)
+                or (v is not None and ovals[0] is not None and not _close(v, ovals[0]))
+                for v in ovals
+            )
+            first = next(c for c in ocells if c)
+            outs.append(
+                {
+                    "id": oid,
+                    "module_id": m0["module_id"],
+                    "description": first["description"],
+                    "unit_label": first["unit_label"],
+                    "differs": differs,
+                    "values": [c["display_value"] if c else None for c in ocells],
+                }
+            )
+    return {"scenarios": summary, "parameters": params, "requirements": reqs, "outputs": outs}

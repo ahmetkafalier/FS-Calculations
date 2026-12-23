@@ -1,19 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { connect, type Backend } from './api';
-import type { Evaluation, ParamRow, PendingChange, RevisionRow, Summary, Units } from './types';
+import { connect, type Backend, type NewScenario } from './api';
+import type { Evaluation, ParamRow, PendingChange, RevisionRow, ScenarioRow, Summary, Units } from './types';
 
 interface State {
   backend: Backend | null;
   error: string | null;
   busy: string | null;
   units: Units;
+  scenario: string;
+  scenarios: ScenarioRow[];
   summary: Summary | null;
   params: ParamRow[];
   evaluation: Evaluation | null;
   revisions: RevisionRow[];
   pending: PendingChange[];
   setUnits: (u: Units) => void;
+  setScenario: (id: string) => void;
+  createScenario: (s: NewScenario) => Promise<void>;
   evaluate: () => Promise<void>;
   stage: (c: PendingChange) => void;
   unstage: (id: string) => void;
@@ -52,6 +56,8 @@ export function StoreProvider({ children, backend: injected }: { children: React
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>('Bağlanıyor');
   const [units, setUnitsState] = useState<Units>((storage.get('vep.units') as Units) || 'fs_engineering');
+  const [scenario, setScenarioState] = useState('base');
+  const [scenarios, setScenarios] = useState<ScenarioRow[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [params, setParams] = useState<ParamRow[]>([]);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
@@ -68,27 +74,31 @@ export function StoreProvider({ children, backend: injected }: { children: React
       });
   }, [injected]);
 
-  const load = useCallback(
-    async (b: Backend, u: Units) => {
-      setBusy('Analiz çalışıyor');
-      try {
-        const [s, p, ev, r] = await Promise.all([b.summary(), b.parameters(u), b.evaluate(u), b.revisions(u)]);
-        setSummary(s);
-        setParams(p);
-        setEvaluation(ev);
-        setRevisions(r);
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setBusy(null);
-      }
-    },
-    [],
-  );
+  const load = useCallback(async (b: Backend, u: Units, sc: string) => {
+    setBusy('Analiz çalışıyor');
+    try {
+      const [s, scs, p, ev, r] = await Promise.all([
+        b.summary(),
+        b.scenarios(),
+        b.parameters(u, sc),
+        b.evaluate(u, sc),
+        b.revisions(u),
+      ]);
+      setSummary(s);
+      setScenarios(scs);
+      setParams(p);
+      setEvaluation(ev);
+      setRevisions(r);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }, []);
 
   useEffect(() => {
-    if (backend) void load(backend, units);
-  }, [backend, units, load]);
+    if (backend) void load(backend, units, scenario);
+  }, [backend, units, scenario, load]);
 
   const value = useMemo<State>(
     () => ({
@@ -96,6 +106,8 @@ export function StoreProvider({ children, backend: injected }: { children: React
       error,
       busy,
       units,
+      scenario,
+      scenarios,
       summary,
       params,
       evaluation,
@@ -106,11 +118,27 @@ export function StoreProvider({ children, backend: injected }: { children: React
         setPending([]);
         setUnitsState(u);
       },
+      setScenario: (id) => {
+        setPending([]);
+        setScenarioState(id);
+      },
+      createScenario: async (s) => {
+        if (!backend) return;
+        setBusy('Senaryo oluşturuluyor');
+        try {
+          const row = await backend.createScenario(s);
+          setPending([]);
+          setScenarioState(row.id);
+        } catch (e) {
+          setError((e as Error).message);
+          setBusy(null);
+        }
+      },
       evaluate: async () => {
         if (!backend) return;
         setBusy('Analiz çalışıyor');
         try {
-          setEvaluation(await backend.evaluate(units));
+          setEvaluation(await backend.evaluate(units, scenario));
         } catch (e) {
           setError((e as Error).message);
         } finally {
@@ -124,9 +152,9 @@ export function StoreProvider({ children, backend: injected }: { children: React
         if (!backend) return;
         setBusy('Değişiklikler kaydediliyor');
         try {
-          await backend.applyChanges(reason, author, pending);
+          await backend.applyChanges(reason, author, scenario, pending);
           setPending([]);
-          await load(backend, units);
+          await load(backend, units, scenario);
         } catch (e) {
           setError((e as Error).message);
           setBusy(null);
@@ -134,7 +162,7 @@ export function StoreProvider({ children, backend: injected }: { children: React
       },
       dismissError: () => setError(null),
     }),
-    [backend, error, busy, units, summary, params, evaluation, revisions, pending, load],
+    [backend, error, busy, units, scenario, scenarios, summary, params, evaluation, revisions, pending, load],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

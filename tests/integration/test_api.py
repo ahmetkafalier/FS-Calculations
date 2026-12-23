@@ -112,3 +112,43 @@ def test_ui_view_endpoints(client: TestClient) -> None:
     assert revs[0]["number"] == 2 and revs[0]["changes"][0]["after"]["display_value"] == pytest.approx(47)
     ev2 = client.post("/view/evaluate", json={"project": "fs07c", "save": True}).json()
     assert ev2["requirements"]["project_revision"] == 2 and ev2["requirements"]["counts"]["warn"] == 5
+
+
+def test_scenarios_and_compare(client: TestClient) -> None:
+    assert [s["id"] for s in client.get("/view/scenarios", params={"project": "fs07c"}).json()] == ["base"]
+    sc = client.post(
+        "/view/scenarios", json={"project": "fs07c", "name": "LLTD %48", "author": "t", "description": "dene"}
+    ).json()
+    assert sc["id"] == "lltd_48" and sc["overrides"] == 0
+    body = {
+        "reason": "LLTD 48",
+        "author": "t",
+        "scope": "lltd_48",
+        "changes": [{"param_id": "targets.lltd_front", "value": 48, "unit": "percent", "source": "design_target"}],
+    }
+    assert client.post("/projects/fs07c/changes", json=body).status_code == 200
+    # kopyalayarak ikinci senaryo, aynı adla çakışma çözülür
+    sc2 = client.post(
+        "/view/scenarios", json={"project": "fs07c", "name": "LLTD %48", "author": "t", "copy_from": "lltd_48"}
+    ).json()
+    assert sc2["id"] == "lltd_48_2" and sc2["overrides"] == 1
+    rows = client.get("/view/parameters", params={"project": "fs07c", "scenario": "lltd_48"}).json()
+    lltd = next(r for r in rows if r["id"] == "targets.lltd_front")
+    assert lltd["overridden"] and lltd["display_value"] == pytest.approx(48) and lltd["base_display_value"] == 52
+    c = client.post("/view/compare", json={"project": "fs07c", "scenarios": ["base", "lltd_48"]}).json()
+    assert [p["id"] for p in c["parameters"]] == ["targets.lltd_front"]
+    changed = {r["id"]: [x["status"] for x in r["cells"]] for r in c["requirements"] if r["status_differs"]}
+    assert changed == {"vd.local_understeer_near_limit": ["pass", "warn"], "vd.braked_entry_balance": ["pass", "warn"]}
+    assert all(o["differs"] is False for o in c["outputs"] if o["id"].startswith("static_loads."))
+    # farkı kaldır: senaryo temele döner
+    rm = {
+        "reason": "temele dön",
+        "author": "t",
+        "scope": "lltd_48",
+        "changes": [{"param_id": "targets.lltd_front", "remove": True, "source": "design_target"}],
+    }
+    assert client.post("/projects/fs07c/changes", json=rm).status_code == 200
+    c2 = client.post("/view/compare", json={"project": "fs07c", "scenarios": ["base", "lltd_48"]}).json()
+    assert c2["parameters"] == [] and not any(r["value_differs"] for r in c2["requirements"])
+    assert client.post("/view/compare", json={"project": "fs07c", "scenarios": ["yok"]}).status_code == 422
+    assert client.post("/view/compare", json={"project": "fs07c", "scenarios": []}).status_code == 422

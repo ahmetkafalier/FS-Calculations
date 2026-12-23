@@ -1,4 +1,4 @@
-import { Pencil, Search, Trash2, Undo2 } from 'lucide-react';
+import { Pencil, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
@@ -23,6 +23,9 @@ export default function Parameters({ route }: { route: Route }) {
   const [editing, setEditing] = useState<ParamRow | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
   const live = st.backend?.mode === 'live';
+  const inScenario = st.scenario !== 'base';
+  const scName = st.scenarios.find((x) => x.id === st.scenario)?.name ?? st.scenario;
+  const [onlyOver, setOnlyOver] = useState(false);
 
   useEffect(() => {
     if (focus) {
@@ -40,6 +43,7 @@ export default function Parameters({ route }: { route: Route }) {
   const rows = st.params.filter(
     (p) =>
       (!group || p.group === group) &&
+      (!onlyOver || p.overridden) &&
       (!q || `${p.name} ${p.id} ${p.description}`.toLocaleLowerCase('tr').includes(q.toLocaleLowerCase('tr'))),
   );
 
@@ -59,7 +63,9 @@ export default function Parameters({ route }: { route: Route }) {
           <Card className="border-accent/40">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="flex-1 text-sm">
-                <span className="font-medium">{st.pending.length} bekleyen değişiklik.</span>{' '}
+                <span className="font-medium">
+                  {st.pending.length} bekleyen değişiklik{inScenario ? ` (${scName} senaryosu)` : ' (temel set)'}.
+                </span>{' '}
                 <span className="text-fg-2">Hepsi tek revizyon olarak, bir sebeple kaydedilir; ardından analiz yeniden çalışır.</span>
               </div>
               <Button size="sm" variant="ghost" onClick={st.clearPending}>
@@ -74,7 +80,13 @@ export default function Parameters({ route }: { route: Route }) {
                 <div key={c.id} className="flex items-center gap-3 px-4 py-2 text-sm">
                   <span className="flex-1">{c.name}</span>
                   <span className="num text-fg-3">
-                    {nf(c.previous)} → <b className="text-fg">{nf(c.value)}</b> {c.unit_label}
+                    {c.remove ? (
+                      <b className="text-fg">temel değere dön</b>
+                    ) : (
+                      <>
+                        {nf(c.previous)} → <b className="text-fg">{nf(c.value)}</b> {c.unit_label}
+                      </>
+                    )}
                   </span>
                   <Badge tone={SOURCE_TONE[c.source]}>{SOURCE[c.source]}</Badge>
                   <button onClick={() => st.unstage(c.id)} className="text-fg-3 hover:text-fail" aria-label="Kaldır">
@@ -86,9 +98,24 @@ export default function Parameters({ route }: { route: Route }) {
           </Card>
         )}
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-fg-3" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Parametre ara (ad, kimlik, açıklama)" className="pl-9" />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-56 flex-1">
+            <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-fg-3" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Parametre ara (ad, kimlik, açıklama)" className="pl-9" />
+          </div>
+          {inScenario && (
+            <label className="flex items-center gap-2 text-sm text-fg-2">
+              <input
+                type="checkbox"
+                checked={onlyOver}
+                onChange={(e) => {
+                  setOnlyOver(e.target.checked);
+                  if (e.target.checked) setGroup('');
+                }}
+              />
+              Yalnız senaryo farkları ({st.params.filter((p) => p.overridden).length})
+            </label>
+          )}
         </div>
 
         <Card className="overflow-hidden">
@@ -114,6 +141,14 @@ export default function Parameters({ route }: { route: Route }) {
                         <div title={p.description}>{p.name}</div>
                         <Mono>{p.id}</Mono>
                         {p.note && <div className="mt-0.5 text-[11px] text-fg-3">{p.note}</div>}
+                        {p.overridden && (
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <Badge tone="accent">Senaryo farkı</Badge>
+                            <span className="num text-[11px] text-fg-3">
+                              temel: {fmtValue(p.base_display_value ?? null)} {p.unit_label}
+                            </span>
+                          </div>
+                        )}
                       </td>
                       <td className="num px-4 py-2 text-right whitespace-nowrap">
                         {c ? (
@@ -133,7 +168,31 @@ export default function Parameters({ route }: { route: Route }) {
                         <Badge tone={p.validation === 'unverified' ? 'muted' : 'pass'}>{VALIDATION[p.validation]}</Badge>
                       </td>
                       <td className="num px-2 py-2 text-right text-fg-3">{p.revision}</td>
-                      <td className="px-2 py-1.5">
+                      <td className="px-2 py-1.5 whitespace-nowrap">
+                        {p.overridden && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={!live}
+                            aria-label={`${p.name} temele dön`}
+                            title="Senaryo farkını kaldır (temel değere dön)"
+                            onClick={() =>
+                              st.stage({
+                                id: p.id,
+                                name: p.name,
+                                value: NaN,
+                                unit: p.display_unit ?? p.si_unit,
+                                unit_label: p.unit_label ?? '',
+                                source: p.source,
+                                note: '',
+                                previous: typeof p.display_value === 'number' ? p.display_value : null,
+                                remove: true,
+                              })
+                            }
+                          >
+                            <RotateCcw className="size-3.5" />
+                          </Button>
+                        )}
                         {p.kind === 'scalar' && (
                           <Button
                             size="sm"
@@ -183,7 +242,10 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
   const cur = typeof p.display_value === 'number' ? p.display_value : null;
   const staged = st.pending.find((c) => c.id === p.id);
   const [val, setVal] = useState(String(staged?.value ?? cur ?? '').replace('.', ','));
-  const [source, setSource] = useState<Source>(staged?.source ?? p.source);
+  // İçe aktarılmış bir değeri değiştiren kişi artık onu içe aktarmıyor: kaynak bilinçli seçilsin diye öneri değişir.
+  const [source, setSource] = useState<Source>(
+    staged?.source ?? (p.source === 'imported' ? (p.group === 'targets' ? 'design_target' : 'estimated') : p.source),
+  );
   const [note, setNote] = useState(staged?.note ?? '');
   const num = Number(val.replace(',', '.'));
   const out =
@@ -216,6 +278,12 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
     >
       <div className="space-y-4">
         <Mono>{p.id}</Mono>
+        {st.scenario !== 'base' && (
+          <div className="rounded-lg bg-accent-soft px-3 py-2 text-xs text-accent">
+            Bu değişiklik yalnız "{st.scenarios.find((x) => x.id === st.scenario)?.name}" senaryosuna yazılır; temel set
+            değişmez.
+          </div>
+        )}
         <Field
           label={`Değer (${p.unit_label || 'birimsiz'})`}
           hint={
@@ -254,7 +322,7 @@ function ApplyDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title="Değişiklikleri kaydet"
-      description={`${st.pending.length} parametre tek revizyon olarak kaydedilecek ve analiz yeniden çalışacak.`}
+      description={`${st.pending.length} parametre ${st.scenario === 'base' ? 'temel sete' : `"${st.scenarios.find((x) => x.id === st.scenario)?.name}" senaryosuna`} tek revizyon olarak kaydedilecek ve analiz yeniden çalışacak.`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>

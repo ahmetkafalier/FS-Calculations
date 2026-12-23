@@ -1,4 +1,4 @@
-# Arayüz (Faz 2a)
+# Arayüz (Faz 2a, 2b senaryolar)
 
 React + TypeScript + Vite + Tailwind CSS 4; diyalog ve sekmeler Radix, simgeler Lucide, denklemler KaTeX. Bileşenler
 shadcn tarzında elle yazıldı (`ui/src/components/ui.tsx`); shadcn CLI kullanılmadı (K-011).
@@ -29,7 +29,21 @@ Sunucusuz önizleme: `vep snapshot projeler/fs07c ui/public/snapshot.json` (SI i
 | Gereksinimler | Durum, departman, dayanak ve gate süzgeçleri; her gereksinimde sınırlar ve paylar, eksik girdiler, etkili parametreler (tıklayınca parametreye gider), kaynaklar |
 | Parametreler | Gruplar, arama, değer ve birim, veri kaynağı ve doğrulama rozetleri, revizyon. Değişiklikler önce "bekleyen" listesine girer; hepsi tek revizyon olarak, zorunlu bir sebeple kaydedilir ve analiz yeniden çalışır. Kabul aralığı dışındaki değer girilemez |
 | Hesap sonuçları | Modül başına durum, doğrulama düzeyi ve kanıtı, girdi kaynakları, tanılamalar, çıktılar, denklemler (KaTeX), varsayımlar, kaynaklar |
-| Revizyonlar | Her revizyonun sebebi, yapanı, zamanı ve parametre bazında önce → sonra |
+| Senaryo karşılaştırma | 1–6 senaryo yan yana: gereksinim sayıları, parametre farkları, durumu ya da değeri değişen gereksinimler, değişen hesap çıktıları ve referansa göre farkları (mutlak ve %) |
+| Revizyonlar | Her revizyonun sebebi, yapanı, zamanı, kapsamı (temel ya da senaryo) ve parametre bazında önce → sonra |
+
+## Senaryolar
+
+Senaryo, temel setten yalnız farklarını tutar. Temel set değişince farkı olmayan değerler senaryoya da yansır.
+
+- Başlıktaki seçici etkin senaryoyu belirler. Parametreler, analiz ve değişiklikler o senaryoda çalışır.
+- `+` yeni senaryo açar. İstenirse başka bir senaryonun farklarıyla başlar; kopyalama ayrı bir revizyondur.
+- Parametreler sayfasında senaryo farkları rozetle ve temel değeriyle görünür. Geri al düğmesi farkı kaldırır,
+  parametre temel değere döner. Bu da bekleyen değişiklik olarak girer ve sebebiyle kaydedilir.
+- Değiştirilen içe aktarılmış bir değerin kaynağı otomatik "İçe aktarılmış" kalmaz: hedeflerde "Tasarım hedefi",
+  diğerlerinde "Tahmini" önerilir. Kişi isterse değiştirir.
+- Önizlemede senaryo seçici kapalıdır; karşılaştırma kaydedilmiş sonuçlardan yapılır ve seçilen alt kümeye göre fark
+  bayrakları yeniden hesaplanır.
 
 Birim seti başlıktan değişir (FS birimleri / SI). SI setinde parametrelerin kendi gösterim birimi (ör. %) yok
 sayılır.
@@ -43,7 +57,10 @@ sayılır.
 | `GET /view/parameters?project=&units=` | Parametre satırları, gösterim biriminde, kabul aralığıyla |
 | `GET /view/revisions?project=&units=` | Revizyonlar, önce → sonra |
 | `POST /view/evaluate` | `{project, units, save}`: analiz + gereksinimler, gösterim biriminde |
-| `POST /projects/{p}/changes` | Değişiklik (sebep zorunlu) |
+| `GET /view/scenarios?project=` | Senaryolar ve fark sayıları |
+| `POST /view/scenarios` | `{project, name, description, author, copy_from}`: yeni senaryo; kimlik addan üretilir, çakışırsa sonuna sayı eklenir |
+| `POST /view/compare` | `{project, scenarios, units}`: karşılaştırma (ilk senaryo referans) |
+| `POST /projects/{p}/changes` | Değişiklik (sebep zorunlu); `scope` senaryo kimliği; `remove: true` farkı kaldırır |
 
 Görünüm uçlarında proje yolu sorgu parametresidir: `/projects/{project:path}/…` biçimi `view/…` alt yolunu proje
 adının parçası sayıyordu.
@@ -51,5 +68,5 @@ adının parçası sayıyordu.
 ## Testler
 
 `cd ui && npm test`: biçim yardımcıları, önizleme modunun salt okunurluğu, gate matrisi, değişiklik akışı (aralık
-dışı değer reddi, zorunlu sebep, tek revizyon). Uçtan uca akış Playwright ile elle denendi (LLTD %52 → %47:
+dışı değer reddi, zorunlu sebep, tek revizyon), karşılaştırmanın alt kümeye göre süzülmesi, senaryo farkını kaldırma. Uçtan uca akış Playwright ile elle denendi (LLTD %52 → %47:
 revizyon 2, beş uyarı; Gate VD'nin %48 vakasıyla aynı uyarılar).

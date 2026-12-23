@@ -92,6 +92,15 @@ yükü. **Karar:** Faz 2–3 web üzerinden; Tauri, arayüz kararlı olunca.
 4. Sunucu yoksa arayüz `snapshot.json`'u salt okunur açar (önizleme modu). Değişiklik ve analiz düğmeleri kapalı.
 5. Hesap sonuçları sayfası (KaTeX) ayrı parça olarak yüklenir; ana paket 108 kB gzip.
 
+## K-012 · Senaryolar ve karşılaştırma (2026-12-23)
+1. Senaryo yalnız farklarını tutar (veri modeli Faz 1'den beri böyle). Senaryo oluşturmak revizyon değildir;
+   farkları değiştirmek, kopyalamak ve kaldırmak revizyondur ve kapsamı senaryo kimliğidir.
+2. Karşılaştırmada ilk senaryo referanstır. Değerler göreli 1e-9'dan fazla ayrışıyorsa "farklı" sayılır. Her senaryo
+   tam analizden geçer; modül önbelleği aynı girdili modülleri yeniden hesaplamaz (FS07C, 4 senaryo ≈ 0,3 s).
+3. En fazla altı senaryo: tablo okunabilirliği ve hesap süresi için.
+4. Arayüzde değiştirilen içe aktarılmış değerin kaynağı "İçe aktarılmış" olarak bırakılmaz; öneri hedeflerde
+   "Tasarım hedefi", diğerlerinde "Tahmini". Kaynak hâlâ kişinin seçimidir.
+
 ## K-007 · Yerçekimi açık bir parametre (2026-12-23)
 **Bağlam:** Gate VD sabit G = 9,81 kullanıyor; standart değer 9,80665. **Karar:** `environment.gravity` proje
 parametresi. Gate VD içe aktarımı 9,81 yazar ve Gate VD'deki "°/g", "g" değerlerini 9,81 ile çevirir; böylece Gate VD

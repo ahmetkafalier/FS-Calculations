@@ -37,6 +37,8 @@ export interface ParamRow {
   unit_label?: string;
   display_min?: number | null;
   display_max?: number | null;
+  overridden?: boolean;
+  base_display_value?: number | number[] | string | null;
 }
 
 export interface Diagnostic {
@@ -151,6 +153,8 @@ export interface Snapshot extends Evaluation {
   summary: Summary;
   parameters: ParamRow[];
   revisions: RevisionRow[];
+  scenarios: ScenarioRow[];
+  comparison: Comparison;
 }
 
 export interface PendingChange {
@@ -162,4 +166,50 @@ export interface PendingChange {
   source: Source;
   note: string;
   previous: number | null;
+  remove?: boolean;
+}
+
+export interface ScenarioRow {
+  id: string;
+  name: string;
+  description: string;
+  overrides: number;
+  override_ids: string[];
+}
+
+export interface Comparison {
+  scenarios: {
+    id: string;
+    name: string;
+    overrides: number;
+    analysis_status: string;
+    analysis_id: string;
+    parameter_set_hash: string;
+    counts: Record<Status, number>;
+  }[];
+  parameters: {
+    id: string;
+    name: string;
+    group_name: string;
+    unit_label: string;
+    values: { display_value: number | number[] | string | null; source: Source | null; overridden: boolean }[];
+  }[];
+  requirements: {
+    id: string;
+    gate: string;
+    title: string;
+    basis: Basis;
+    unit_label: string;
+    status_differs: boolean;
+    value_differs: boolean;
+    cells: { status: Status; display_value: number | null }[];
+  }[];
+  outputs: {
+    id: string;
+    module_id: string;
+    description: string;
+    unit_label: string;
+    differs: boolean;
+    values: (number | null)[];
+  }[];
 }
