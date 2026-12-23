@@ -679,9 +679,32 @@ def view_poses(req: PosesIn) -> dict[str, Any]:
     """3B görünüm: sert noktalar ve tekerlek yolunda mekanizma (bekleyen değişikliklerle önizleme)."""
     s = _open(req.project)
     try:
-        return views.kinematic_poses(s, req.scenario, req.overrides)
+        return views.kinematic_poses(s, req.scenario, req.overrides, ENGINE)
     except (ProjectError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
+
+
+@app.get("/projects/{project:path}/export")
+def export_project(project: str) -> Response:
+    """Proje klasörünün tamamı (parametreler, revizyonlar, analizler, lastik dosyaları) tek zip olarak (yedek)."""
+    import io
+    import zipfile
+    from datetime import UTC, datetime
+
+    s = _open(project)
+    root = s.folder
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(root.rglob("*")):
+            if f.is_file() and not f.is_symlink() and not f.name.startswith("."):
+                z.write(f, Path(root.name) / f.relative_to(root))
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
+    name = f"{root.name}_r{s.project.revision}_{stamp}.zip"
+    return Response(
+        buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @app.get("/view/curves")

@@ -12,7 +12,7 @@ from typing import Any
 
 from . import __version__
 from .calc import AnalysisRecord, Engine
-from .params import CATALOG, ParameterValue, ValueKind
+from .params import CATALOG, DataSource, ParameterValue, ValueKind
 from .project import ProjectSession, parameter_set_hash
 from .requirements import REQUIREMENTS, RequirementReport, evaluate
 from .units import DISPLAY_PRESETS, Dimension, from_si, pretty_unit
@@ -351,7 +351,7 @@ def snapshot(
         "derived": derived_updates(s, engine, scenario, units),
         "curves": kinematic_curves(s, scenario),
         "gates": _gates_for_snapshot(s, engine, scenario, rep),
-        "poses": kinematic_poses(s, scenario),
+        "poses": kinematic_poses(s, scenario, engine=engine),
     }
 
 
@@ -681,7 +681,10 @@ POSE_Z_MM = tuple(range(-30, 31, 5))
 
 
 def kinematic_poses(
-    s: ProjectSession, scenario: str = "base", overrides: dict[str, Any] | None = None
+    s: ProjectSession,
+    scenario: str = "base",
+    overrides: dict[str, Any] | None = None,
+    engine: Engine | None = None,
 ) -> dict[str, Any]:
     """3B görünüm için ön ve arka köşe: sabit noktalar, tekerlek yolunda hareketli noktalar, teker (SI, m).
 
@@ -732,13 +735,14 @@ def kinematic_poses(
         except (ValueError, ZeroDivisionError) as e:
             return base | {"error": str(e), "poses": []}
         return base | {
+            "loads": None,
             "poses": corner_poses(k, POSE_Z_MM),
             "wheel_radius": float(vals["tire.loaded_radius"]),
             "track": float(vals[track]),
             "static_camber": float(vals[camber]),
         }
 
-    return {
+    out: dict[str, Any] = {
         "z_mm": list(POSE_Z_MM),
         "wheelbase": vals.get("vehicle.wheelbase"),
         "front": axle(CORNER_INPUTS, _corner, HARDPOINTS, "vehicle.track_front", "suspension.static_camber_front"),
@@ -747,3 +751,50 @@ def kinematic_poses(
         ),
         "overrides": sorted(overrides or {}),
     }
+    if engine is not None:
+        _attach_link_loads(out, s, engine, params, overrides or {})
+    return out
+
+
+def _attach_link_loads(
+    out: dict[str, Any], s: ProjectSession, engine: Engine, params: Any, overrides: dict[str, Any]
+) -> None:
+    """Ön ve arka bağlantı yüklerini (statik konum, üç yük durumu) 3B görünüm verisine ekler (K-020).
+
+    Bekleyen değişiklikler yalnız projede değeri olan parametrelere uygulanır; ilk kez girilen bir parametre yük
+    önizlemesine girmez (``loads_note``).
+    """
+    from .modules.kinematics import CASES, MEMBER_NAMES, MEMBERS, REAR_MEMBER_NAMES, REAR_MEMBERS
+
+    p = dict(params)
+    skipped = []
+    for pid, v in overrides.items():
+        if pid not in p:
+            skipped.append(pid)
+            continue
+        val = tuple(float(x) for x in v) if isinstance(v, (list, tuple)) else float(v)
+        p[pid] = p[pid].model_copy(update={"value": val, "source": DataSource.DESIGN_TARGET})
+    rec = engine.run(p, modules=["link_loads", "rear_link_loads"], asset_resolver=s.asset_path, use_cache=False)
+    cases = [{"id": c, "name": n} for c, n in CASES]
+    for key, mid, members, names in (
+        ("front", "link_loads", MEMBERS, MEMBER_NAMES),
+        ("rear", "rear_link_loads", REAR_MEMBERS, REAR_MEMBER_NAMES),
+    ):
+        run = next((r for r in rec.runs if r.module_id == mid), None)
+        if run is None or run.status.value not in ("success", "warning"):
+            out[key]["loads"] = None
+            out[key]["loads_error"] = "bağlantı yükleri hesaplanamadı" + (
+                f" ({run.status.value})" if run is not None else ""
+            )
+            continue
+        o = run.outputs
+        out[key]["loads"] = {
+            "cases": cases,
+            "members": [{"id": m, "name": n} for m, n in zip(members, names, strict=True)],
+            "forces": {c: {m: o[f"{mid}.{c}_{m}"] for m in members} for c, _ in CASES},
+            "provisional": sorted(run.placeholder_inputs),
+        }
+    if skipped:
+        out["loads_note"] = "Projede değeri olmayan bekleyen değişiklikler yük önizlemesine girmedi: " + ", ".join(
+            skipped
+        )
