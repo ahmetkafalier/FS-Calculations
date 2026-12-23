@@ -205,9 +205,11 @@ class _Axle:
         recovery: float,
         roll_grad: float,
         kt: float,
+        aero: float = 0.0,
     ) -> None:
         self.tire, self.p, self.Fs, self.mass, self.dM, self.t = tire, pressure, Fs, mass, dM, t
         self.g0, self.rec, self.phi_g, self.kt = camber0, recovery, roll_grad, kt
+        self.aero = aero  # aks aero yükü [N]
         self.evals = 0
 
     def wheels(self, ay: float) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -217,7 +219,8 @@ class _Axle:
         pt = 2 * dF / (self.kt * self.t)
         co = self.g0 + (phi - pt) * (1 - self.rec) + pt
         ci = self.g0 - (phi - pt) * (1 - self.rec) - pt
-        return (self.Fs + dF, -co), (max(0.0, self.Fs - dF), ci)
+        F0 = self.Fs + self.aero / 2
+        return (F0 + dF, -co), (max(0.0, F0 - dF), ci)
 
     def force(self, alpha: float, ay: float) -> float:
         self.evals += 1

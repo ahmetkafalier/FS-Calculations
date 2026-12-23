@@ -58,6 +58,43 @@ _MAP: dict[str, tuple[str, str, Conv, DataSource]] = {
     "pt": ("tire.inflation_pressure", "bar", lambda x: x * 1e5, I),
     "rl": ("tire.loaded_radius", "mm", lambda x: x / 1e3, I),
     "kt": ("tire.vertical_stiffness", "N/mm", lambda x: x * 1e3, I),
+    # Faz 1b
+    "ayT": ("targets.lateral_acceleration", "g (g=9,81)", lambda x: x * GATEVD_G, T),
+    "VT": ("targets.top_speed", "km/h", lambda x: x / 3.6, T),
+    "ff": ("suspension.ride_frequency_front", "Hz", float, T),
+    "fr": ("suspension.ride_frequency_rear", "Hz", float, T),
+    "mrf": ("suspension.motion_ratio_front", "-", float, I),
+    "mrr": ("suspension.motion_ratio_rear", "-", float, I),
+    "z": ("suspension.damping_ratio", "-", float, T),
+    "kc": ("chassis.torsional_stiffness", "kN·m/°", lambda x: x * 1e3 / _RAD, I),
+    "cla": ("aero.lift_area", "m²", float, I),
+    "cda": ("aero.drag_area", "m²", float, I),
+    "ab": ("aero.balance_front", "%", lambda x: x / 100, I),
+    "pr": ("brakes.pedal_ratio", "-", float, I),
+    "bb": ("brakes.balance_bar_front", "%", lambda x: x / 100, I),
+    "bbLo": ("brakes.balance_bar_min", "%", lambda x: x / 100, I),
+    "bbHi": ("brakes.balance_bar_max", "%", lambda x: x / 100, I),
+    "mcf": ("brakes.master_cylinder_bore_front", "mm", lambda x: x / 1e3, I),
+    "mcr": ("brakes.master_cylinder_bore_rear", "mm", lambda x: x / 1e3, I),
+    "mcs": ("brakes.master_cylinder_stroke", "mm", lambda x: x / 1e3, I),
+    "acf": ("brakes.caliper_piston_area_front", "mm²", lambda x: x * 1e-6, I),
+    "acr": ("brakes.caliper_piston_area_rear", "mm²", lambda x: x * 1e-6, I),
+    "rdf": ("brakes.disc_effective_radius_front", "mm", lambda x: x / 1e3, I),
+    "rdr": ("brakes.disc_effective_radius_rear", "mm", lambda x: x / 1e3, I),
+    "mup": ("brakes.pad_friction", "-", float, I),
+    "pclr": ("brakes.pad_clearance", "mm", lambda x: x / 1e3, I),
+    "hcomp": ("brakes.hydraulic_compliance", "mm³/bar", lambda x: x * 1e-9 / 1e5, I),
+    "mdf": ("brakes.disc_mass_front", "kg", float, I),
+    "mdr": ("brakes.disc_mass_rear", "kg", float, I),
+    "cdisc": ("brakes.disc_specific_heat", "J/(kg·K)", float, I),
+    "Fpd": ("brakes.max_pedal_force", "N", float, I),
+    "mwet": ("environment.wet_friction_ratio", "-", float, I),
+}
+
+#: Gate VD'de sabit olan, platformda parametre olan değerler
+_CONSTANTS: dict[str, tuple[float, str]] = {
+    "environment.air_density": (1.2, "Gate VD sabiti RHO = 1,2 kg/m³"),
+    "tests.corner_entry_deceleration": (0.5 * GATEVD_G, "Gate VD sabiti TRAIL_DECEL = 0,5 g"),
 }
 
 
@@ -134,6 +171,8 @@ def import_gatevd(
     note = "Gate VD içe aktarımı, anahtar {k} = {x} {u}"
     with session.change(reason="Gate VD projesinden içe aktarma", author=author) as cs:
         cs.set("environment.gravity", GATEVD_G, source=I, note="Gate VD sabiti G = 9,81 m/s²")
+        for pid, (val, why) in _CONSTANTS.items():
+            cs.set(pid, val, source=I, note=why)
         for k, (pid, unit, conv, src) in _MAP.items():
             if k not in v:
                 rep.warnings.append(f"Gate VD dosyasında '{k}' yok; {pid} atanmadı")

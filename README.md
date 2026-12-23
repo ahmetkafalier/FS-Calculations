@@ -2,7 +2,7 @@
 
 Formula Student araçları için modüler araç mühendisliği platformu. İlk doğrulama aracı: **FS07C**.
 
-**Durum: Faz 1 — araç veri motoru ve hesap altyapısı.** Arayüz yok, komut satırı ve HTTP API var.
+**Durum: Faz 1 tamam, Faz 1b sürüyor (Gate VD hesaplarının taşınması).** Arayüz yok, komut satırı ve HTTP API var.
 Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 
 ## Faz 1'de olanlar
@@ -16,6 +16,7 @@ Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 | Hesap modülü standardı, bağımlılık grafiği, run kayıtları | `vep_core.calc` | çalışıyor, testli |
 | MF 6.1 lastik modeli (.tir okuyucu dahil) | `vep_core.tire` | referansla doğrulanmış (sınırlı) |
 | Pilot modüller: statik yükler, yalpa geometrisi, lastik, kararlı-durum denge | `vep_core.modules` | bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
+| Faz 1b: yay/ARB/sönüm, şasi burulması, aero, frenleme, fren hidroliği, frenle giriş | `vep_core.modules` | Gate VD regresyonu; bkz. [DOGRULAMA.md](docs/DOGRULAMA.md) |
 | HTTP API | `vep_api` | çalışıyor, testli |
 | Komut satırı (`vep`) | `vep_core.cli` | çalışıyor, testli |
 

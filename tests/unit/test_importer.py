@@ -24,7 +24,12 @@ def test_full_project_import_is_lossless(tmp_path: Path) -> None:
     assert p["suspension.static_camber_front"].value == pytest.approx(math.radians(-1.5))
     assert p["tire.model_file"].value == "tir-pirelli_185_40r13_9z0481_mf61"
     raw = s.project.imported_raw
-    assert raw["values"]["bb"] == 60 and raw["values"]["ab"] == 43
+    assert p["brakes.balance_bar_front"].value == pytest.approx(0.60)
+    assert p["aero.balance_front"].value == pytest.approx(0.43)
+    assert p["brakes.hydraulic_compliance"].value == pytest.approx(25e-14)
+    assert p["chassis.torsional_stiffness"].value == pytest.approx(4.1e3 * 180 / math.pi)
+    assert p["environment.air_density"].value == 1.2
+    assert raw["values"]["kpi"] == 6 and "bb" not in raw["values"]
     assert all(raw["locked"].values()) and len(raw["locked"]) == 18
     src = json.loads((REF / "gatevd_fs07c_project.json").read_text(encoding="utf-8"))["scenarios"][0]["v"]
     assert {m.key for m in rep.mapped} | set(raw["values"]) == set(src)  # her Gate VD girdisi bir yerde

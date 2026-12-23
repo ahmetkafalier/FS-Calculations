@@ -58,6 +58,8 @@ class Dimension(StrEnum):
     ANGLE = "angle"
     ANGULAR_VELOCITY = "angular_velocity"
     TEMPERATURE = "temperature"
+    TEMPERATURE_DIFFERENCE = "temperature_difference"
+    VOLUME_COMPLIANCE = "volume_compliance"
     LINEAR_STIFFNESS = "linear_stiffness"
     ROTATIONAL_STIFFNESS = "rotational_stiffness"
     LINEAR_DAMPING = "linear_damping"
@@ -87,6 +89,8 @@ _SI: dict[Dimension, str] = {
     Dimension.ANGLE: "rad",
     Dimension.ANGULAR_VELOCITY: "rad/s",
     Dimension.TEMPERATURE: "K",
+    Dimension.TEMPERATURE_DIFFERENCE: "delta_degC",
+    Dimension.VOLUME_COMPLIANCE: "m**3/Pa",
     Dimension.LINEAR_STIFFNESS: "N/m",
     Dimension.ROTATIONAL_STIFFNESS: "N*m/rad",
     Dimension.LINEAR_DAMPING: "N*s/m",
@@ -113,6 +117,7 @@ DISPLAY_PRESETS: dict[str, dict[Dimension, str]] = {
         Dimension.CORNERING_STIFFNESS: "N/deg",
         Dimension.ANGLE_PER_ACCELERATION: "deg/gn",
         Dimension.TEMPERATURE: "degC",
+        Dimension.VOLUME_COMPLIANCE: "mm**3/bar",
         Dimension.ANGULAR_VELOCITY: "rpm",
     },
 }
