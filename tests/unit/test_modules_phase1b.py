@@ -134,7 +134,7 @@ def test_brake_hydraulics_hand_calculation() -> None:
 
 
 def _run(s: ProjectSession, e: Engine, **changes: float) -> AnalysisRecord:
-    with s.change("deneme", "t") as cs:
+    with s.change("deneme", "t", unlock=True) as cs:
         for k, v in changes.items():
             cs.set(k.replace("__", "."), v, source=DataSource.ESTIMATED)
     return e.run(s.resolve(), asset_resolver=s.asset_path)

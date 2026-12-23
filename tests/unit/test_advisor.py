@@ -69,7 +69,7 @@ def test_sweep_errors(fs07c: ProjectSession, engine: Engine) -> None:
 
 
 def test_vector_component_levers_and_sweep(fs07c: ProjectSession, engine: Engine) -> None:
-    with fs07c.change("rotu alçalt", "t") as cs:
+    with fs07c.change("rotu alçalt", "t", unlock=True) as cs:
         v = fs07c.resolve()["hardpoints.front_tie_rod_inner"].value
         cs.set("hardpoints.front_tie_rod_inner", [v[0], v[1], 0.160], source=DataSource.ESTIMATED)  # type: ignore[index]
         w = fs07c.resolve()["hardpoints.front_tie_rod_outer"].value

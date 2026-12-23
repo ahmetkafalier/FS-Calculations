@@ -11,16 +11,25 @@ import json
 import os
 import shutil
 import uuid
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from ..params import CATALOG, Catalog, DataSource, ParameterValue, ValidationStatus, ValueKind
 from ..units import to_si
-from .model import AssetRef, ParameterChange, Project, Revision, Scenario, VehicleInfo, utcnow
+from .model import AssetRef, LockChange, ParameterChange, Project, Revision, Scenario, VehicleInfo, utcnow
 
 __all__ = ["ChangeSet", "ProjectError", "ProjectSession", "ResolvedParameters", "parameter_set_hash", "sha256_file"]
+
+
+class LockedGateError(Exception):
+    """Kilitli gate'in parametresi kilit açılmadan değiştirilmek istendi (K-017)."""
+
+    def __init__(self, message: str, gates: list[str], cascade: list[str]) -> None:
+        super().__init__(message)
+        self.gates = gates  # parametresi değişen kilitli gate'ler
+        self.cascade = cascade  # kilit açılırsa onlarla birlikte açılacak diğer gate'ler
 
 
 class ProjectError(Exception):
@@ -62,6 +71,17 @@ class ChangeSet:
         self._s = session
         self._scope = scope
         self._pending: dict[str, ParameterValue | None] = {}
+        self._locks: set[str] | None = None
+
+    def set_locks(self, gates: Iterable[str]) -> None:
+        """Kapsamın kilitli gate'lerini açıkça belirler (içe aktarma, kilitleme). Kilit kuralını çağıran denetler."""
+        from ..gates import GI
+
+        gs = set(gates)
+        bad = sorted(g for g in gs if g not in GI)
+        if bad:
+            raise ProjectError(f"Bilinmeyen gate: {', '.join(bad)}")
+        self._locks = gs
 
     def set(
         self,
@@ -161,6 +181,12 @@ class ProjectSession:
                 out.append(f"Dosya eksik: {a.path}")
             elif sha256_file(path) != a.sha256:
                 out.append(f"Dosya değişmiş (sha256 uyuşmuyor): {a.path}")
+        from ..gates import GI
+
+        for scope, gs in self.project.locks.items():
+            if scope != "base" and scope not in self.project.scenarios:
+                out.append(f"Kilit kaydı olmayan senaryoya ait: {scope}")
+            out += [f"Bilinmeyen gate kilidi: {g} ({scope})" for g in gs if g not in GI]
         nums = [r.number for r in self.revisions()]
         if nums != list(range(1, len(nums) + 1)) or (nums and nums[-1] != self.project.revision):
             out.append(f"Revizyon zinciri bozuk: {nums} / proje revizyonu {self.project.revision}")
@@ -215,12 +241,19 @@ class ProjectSession:
 
     # ------------------------------------------------------------------ değişiklik ve revizyon
     @contextmanager
-    def change(self, reason: str, author: str, scope: str = "base") -> Iterator[ChangeSet]:
+    def change(self, reason: str, author: str, scope: str = "base", *, unlock: bool = False) -> Iterator[ChangeSet]:
+        """Değişiklikleri tek revizyonda toplar.
+
+        Kilitli bir gate'in parametresi değişirse (K-017): ``unlock`` yoksa reddedilir; varsa o gate'ler ve artık
+        kullanılabilir olmayan bağlı gate'ler aynı revizyonda açılır.
+        """
+        from ..gates import GI, gate_of, ordered, settle
+
         if scope != "base" and scope not in self.project.scenarios:
             raise ProjectError(f"Senaryo yok: {scope}")
         cs = ChangeSet(self, scope)
         yield cs
-        if not cs._pending:
+        if not cs._pending and cs._locks is None:
             return
         target = self.project.parameters if scope == "base" else self.project.scenarios[scope].overrides
         number = self.project.revision + 1
@@ -235,20 +268,47 @@ class ProjectSession:
             ):
                 continue
             changes.append(ParameterChange(param_id=pid, before=before, after=after))
-        if not changes:
+        current = set(self.locks(scope))
+        if cs._locks is not None:
+            new_locks = set(cs._locks)
+        else:
+            touched = {g for ch in changes if (g := gate_of(ch.param_id)) is not None} & current
+            if touched and not unlock:
+                names = ", ".join(f"{g} {GI[g].name}" for g in ordered(touched))
+                remaining = settle(current - touched)
+                raise LockedGateError(
+                    f"Kilitli gate'in parametresi değişiyor: {names}. Önce kilidi aç ya da kilidi açarak kaydet.",
+                    ordered(touched),
+                    ordered(current - touched - remaining),
+                )
+            new_locks = settle(current - touched)
+        lock_changes = [LockChange(gate=g, locked=g in new_locks) for g in ordered(current ^ new_locks)]
+        if not changes and not lock_changes:
             return
         rev = Revision(
-            number=number, timestamp=utcnow(), author=author, reason=reason, scope=scope, changes=tuple(changes)
+            number=number,
+            timestamp=utcnow(),
+            author=author,
+            reason=reason,
+            scope=scope,
+            changes=tuple(changes),
+            lock_changes=tuple(lock_changes),
         )
         for ch in changes:
             if ch.after is None:
                 target.pop(ch.param_id, None)
             else:
                 target[ch.param_id] = ch.after
+        if lock_changes:
+            self.project.locks[scope] = ordered(new_locks)
         self.project.revision = number
         self.project.updated_at = rev.timestamp
         _write_json(self.folder / "revisions" / f"{number:04d}.json", rev.model_dump(mode="json"))
         self.save()
+
+    def locks(self, scope: str = "base") -> list[str]:
+        """Kapsamın kilitli gate'leri (gate sırasıyla)."""
+        return list(self.project.locks.get(scope, []))
 
     def revisions(self) -> list[Revision]:
         d = self.folder / "revisions"

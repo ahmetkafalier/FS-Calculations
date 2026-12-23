@@ -87,9 +87,14 @@ describe('canlı mod', () => {
     expect(save).toBeDisabled(); // sebep zorunlu
     fireEvent.change(within(d2).getByPlaceholderText(/frenle giriş/), { target: { value: 'LLTD denemesi' } });
     fireEvent.change(within(d2).getAllByRole('textbox')[1], { target: { value: 'Ahmet' } });
+    // LLTD V3'te; V3 kilitli: kilit açma onayı olmadan kaydedilmez (K-017)
+    expect(within(d2).getByText(/Kilitli gate'e dokunuyor: V3/)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    fireEvent.click(within(d2).getByLabelText('Kilitleri açarak kaydet'));
     await act(async () => fireEvent.click(save));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
-    const [reason, author, scope, changes] = apply.mock.calls[0] as unknown as [string, string, string, { id: string; value: number; unit: string }[]];
+    const [reason, author, scope, changes, unlock] = apply.mock.calls[0] as unknown as [string, string, string, { id: string; value: number; unit: string }[], boolean];
+    expect(unlock).toBe(true);
     expect(scope).toBe('base');
     expect(reason).toBe('LLTD denemesi');
     expect(author).toBe('Ahmet');
@@ -190,7 +195,25 @@ describe('proje yönetimi', () => {
     expect(await within(d2).findByText('YER TUTUCU')).toBeInTheDocument();
     fireEvent.change(within(d2).getAllByRole('textbox').at(-1)!, { target: { value: 'Ahmet' } });
     await act(async () => fireEvent.click(within(d2).getByRole('button', { name: 'Doldur' })));
-    expect(ws.fillPlaceholders).toHaveBeenCalledWith('fs07c', 'set', 'Ahmet');
+    expect(ws.fillPlaceholders).toHaveBeenCalledWith('fs07c', 'set', 'Ahmet', false);
     expect(await screen.findByText(/1 parametre yer tutucuyla dolduruldu; 1 parametre zaten vardı/)).toBeInTheDocument();
   });
 });
+
+describe('gate akışı', () => {
+  it('kilitli gate bağlılarını, yer tutuculu gate engelini gösterir', async () => {
+    const base = snapshotBackend({ fs_engineering: SNAP });
+    const backend: Backend = { ...base, mode: 'live' };
+    window.location.hash = '#/gates?gate=V9';
+    mount(backend);
+    // V9: arka sert noktalar yer tutucu → geçici sonuçla onay yok
+    expect(await screen.findByText(/yer tutucuya dayanıyor/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Kilitle$/ })).toBeNull();
+    act(() => {
+      window.location.hash = '#/gates?gate=V6';
+    });
+    expect(await screen.findByText(/Açarsan 3 bağlı gate de açılır \(V7, V8, S3\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kilidi aç/ })).toBeEnabled();
+  });
+});
+

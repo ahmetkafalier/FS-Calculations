@@ -1,3 +1,4 @@
+import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 
 import { Badge, Button, Card, Mono } from '../components/ui';
@@ -21,6 +22,19 @@ export default function Revisions() {
                 {new Date(r.timestamp).toLocaleString('tr-TR')} · {r.author} · {r.scope} · {r.count} değişiklik
               </span>
             </div>
+            {r.lock_changes && r.lock_changes.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-2 text-xs text-fg-2">
+                Gate kilitleri:
+                {r.lock_changes.map((lc) => (
+                  <button key={lc.gate} onClick={() => go('gates', { gate: lc.gate })}>
+                    <Badge tone={lc.locked ? 'pass' : 'warn'}>
+                      {lc.locked ? <Lock className="size-2.5" /> : <LockOpen className="size-2.5" />}
+                      {lc.gate} {lc.name}
+                    </Badge>
+                  </button>
+                ))}
+              </div>
+            )}
             <table className="w-full table-fixed text-sm">
               <colgroup>
                 <col />

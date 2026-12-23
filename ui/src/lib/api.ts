@@ -1,6 +1,7 @@
 // İki arka uç: canlı (vep serve / vite proxy) ve önizleme (snapshot JSON, salt okunur).
 import type {
   Curves,
+  GatesView,
   Advice,
   Comparison,
   Derived,
@@ -34,7 +35,10 @@ export interface Backend {
   createScenario(s: NewScenario): Promise<ScenarioRow>;
   suggest(units: Units, scenario: string, requirement: string): Promise<Advice>;
   sweep(units: Units, scenario: string, param: string, range?: { lo?: number; hi?: number; points?: number }): Promise<Sweep>;
-  applyChanges(reason: string, author: string, scope: string, changes: PendingChange[]): Promise<number | null>;
+  applyChanges(reason: string, author: string, scope: string, changes: PendingChange[], unlock?: boolean): Promise<number | null>;
+  gates(scenario: string): Promise<GatesView>;
+  lockGate(scenario: string, gate: string, author: string, note: string): Promise<{ revision: number; accepted_warnings: string[] }>;
+  unlockGate(scenario: string, gate: string, author: string, reason: string): Promise<{ revision: number; opened: string[] }>;
   derived(units: Units, scenario: string): Promise<Derived>;
   /** Ön ve arka köşe kinematik eğrileri (birimden bağımsız: mm, derece). */
   curves(scenario: string): Promise<Curves>;
@@ -42,16 +46,43 @@ export interface Backend {
   reportUrl(units: Units, scenario: string, compare: string[], author: string): string;
 }
 
+/** Sunucu hatası. 409'da ``detail`` kilitli gate bilgisini taşır: {message, gates, cascade}. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly detail: unknown,
+  ) {
+    super(message);
+  }
+}
+
+export interface LockedDetail {
+  message: string;
+  gates: string[];
+  cascade: string[];
+}
+
+export const lockedDetail = (e: unknown): LockedDetail | null =>
+  e instanceof ApiError && e.status === 409 && typeof e.detail === 'object' && e.detail !== null
+    ? (e.detail as LockedDetail)
+    : null;
+
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`;
+    let detail: unknown = null;
     try {
       const body = (await r.json()) as { detail?: unknown };
-      if (body.detail) msg = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail);
+      detail = body.detail ?? null;
+      if (typeof body.detail === 'string') msg = body.detail;
+      else if (body.detail && typeof body.detail === 'object' && 'message' in body.detail)
+        msg = String((body.detail as { message: unknown }).message);
+      else if (body.detail) msg = JSON.stringify(body.detail);
     } catch {
       /* gövde JSON değil */
     }
-    throw new Error(msg);
+    throw new ApiError(msg, r.status, detail);
   }
   return (await r.json()) as T;
 }
@@ -88,11 +119,17 @@ export function liveBackend(project: string): Backend {
       `view/report?${pq}&units=${units}&scenario=${encodeURIComponent(scenario)}&compare=${compare
         .map(encodeURIComponent)
         .join(',')}&author=${encodeURIComponent(author)}`,
-    applyChanges: async (reason, author, scope, changes) => {
+    gates: (scenario) => fetch(`view/gates?${pq}&scenario=${encodeURIComponent(scenario)}`).then((r) => json<GatesView>(r)),
+    lockGate: (scenario, gate, author, note) =>
+      post('view/gates/lock', { project, scenario, gate, author, note }).then((r) => json(r)),
+    unlockGate: (scenario, gate, author, reason) =>
+      post('view/gates/unlock', { project, scenario, gate, author, reason }).then((r) => json(r)),
+    applyChanges: async (reason, author, scope, changes, unlock = false) => {
       const r = await post(`projects/${enc(project)}/changes`, {
         reason,
         author,
         scope,
+        unlock,
         changes: changes.map((c) =>
           c.remove
             ? { param_id: c.id, remove: true, source: c.source }
@@ -153,6 +190,17 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
       throw new Error(READ_ONLY);
     },
     reportUrl: () => 'report.html',
+    gates: async () => {
+      const g = pick('fs_engineering').gates;
+      if (!g) throw new Error('Önizlemede gate verisi yok.');
+      return g;
+    },
+    lockGate: async () => {
+      throw new Error(READ_ONLY);
+    },
+    unlockGate: async () => {
+      throw new Error(READ_ONLY);
+    },
     derived: async (u) => pick(u).derived ?? { available: false, note: 'Önizlemede yok.', rows: [] },
     curves: async () => {
       const c = pick('fs_engineering').curves;
@@ -214,8 +262,13 @@ export interface Workspace {
   }): Promise<ProjectInfo & { report: { mapped: number; unmapped: number; warnings: string[] } }>;
   tires(): Promise<TireInfo[]>;
   placeholderSets(): Promise<PlaceholderSet[]>;
-  addTire(project: string, author: string, tire: TireChoice): Promise<{ revision: number | null }>;
-  fillPlaceholders(project: string, set: string, author: string): Promise<{ added: string[]; kept: string[]; revision: number }>;
+  addTire(project: string, author: string, tire: TireChoice, unlock?: boolean): Promise<{ revision: number | null }>;
+  fillPlaceholders(
+    project: string,
+    set: string,
+    author: string,
+    unlock?: boolean,
+  ): Promise<{ added: string[]; kept: string[]; revision: number }>;
 }
 
 export const liveWorkspace: Workspace = {
@@ -224,8 +277,10 @@ export const liveWorkspace: Workspace = {
   importGatevd: (b) => post('projects/import-gatevd', b).then((r) => json(r)),
   tires: () => fetch('tires').then((r) => json<TireInfo[]>(r)),
   placeholderSets: () => fetch('placeholder-sets').then((r) => json<PlaceholderSet[]>(r)),
-  addTire: (project, author, tire) => post('view/tire', { project, author, assign: true, ...tire }).then((r) => json(r)),
-  fillPlaceholders: (project, set, author) => post('view/placeholders', { project, set, author }).then((r) => json(r)),
+  addTire: (project, author, tire, unlock = false) =>
+    post('view/tire', { project, author, assign: true, unlock, ...tire }).then((r) => json(r)),
+  fillPlaceholders: (project, set, author, unlock = false) =>
+    post('view/placeholders', { project, set, author, unlock }).then((r) => json(r)),
 };
 
 const PROJECT_KEY = 'vep.project';

@@ -26,6 +26,7 @@ Sunucusuz önizleme: `vep snapshot projeler/fs07c ui/public/snapshot.json` (SI i
 | Sayfa | İçerik |
 | --- | --- |
 | Projeler | Çalışma alanındaki projeler (parametre doluluğu, lastik dosyası, yer tutucu ve senaryo sayısı). Yeni boş proje, Gate VD proje JSON'undan içe aktarma (lastik dosyası paketten ya da yüklenerek), projeye .tir ekleyip atama, yer tutucu seti doldurma. Proje yoksa uygulama bu sayfayla açılır; son açılan proje hatırlanır |
+| Gate akışı | Gate VD'deki akış: departman başına gate listesi (kilitli, açık, ön koşul bekliyor), seçili gate'in açıklaması, ön koşulları, gereksinimleri, kararları (parametreler; yalnız kullanılabilir ve kilitsiz gate'te düzenlenir) ve kilit çubuğu. Kilitlerken uyarılar kabul edilir ve revizyona yazılır; sonra sıradaki gate açılır. Kilit açma sebep ister ve açılacak bağlı gate'leri gösterir |
 | Genel bakış | Yer tutucu parametre varsa kırmızı bant (kaç parametre, kaç sonuç geçici); gereksinim durum sayıları, gate matrisi (tıklayınca o gate'in gereksinimleri), temel sonuçlar, dikkat gerekenler, modül durumları, veri kaynağı dağılımı |
 | Gereksinimler | Durum, departman, dayanak ve gate süzgeçleri; her gereksinimde sınırlar ve paylar, eksik girdiler, etkili parametreler (tıklayınca parametreye gider), kaynaklar |
 | Parametreler | Girilmemiş parametreler de listelenir ("Girilmedi", kaç modülün beklediği) ve buradan girilir; "Girilmemiş" süzgeci. Gruplar, arama, değer ve birim, veri kaynağı ve doğrulama rozetleri, revizyon. Değişiklikler önce "bekleyen" listesine girer; hepsi tek revizyon olarak, zorunlu bir sebeple kaydedilir ve analiz yeniden çalışır. Kabul aralığı dışındaki değer girilemez |
@@ -99,8 +100,11 @@ sayılır.
 | `GET /view/report?project=&scenario=&units=&compare=&sweeps=&author=` | Rapor (HTML) |
 | `GET /view/derived?project=&scenario=&units=` | Sert noktalardan hesaplanan ↔ girilen değerler; yer tutucudan gelenler `provisional` |
 | `GET /view/curves?project=&scenario=` | Ön ve arka köşe eğrileri (mm, derece) |
+| `GET /view/gates?project=&scenario=` | Gate durumları: kilitli, kullanılabilir, kilitlenebilir, engel sebebi, gereksinim sayıları, parametreler, açılırsa açılacaklar |
+| `POST /view/gates/lock` | `{project, gate, author, scenario, note}`: kuralları denetleyip kilitler (422 ve sebep) |
+| `POST /view/gates/unlock` | `{project, gate, author, reason, scenario}`: kilidi ve bağlıları açar |
 | `POST /view/compare` | `{project, scenarios, units}`: karşılaştırma (ilk senaryo referans) |
-| `POST /projects/{p}/changes` | Değişiklik (sebep zorunlu); `scope` senaryo kimliği; `remove: true` farkı kaldırır |
+| `POST /projects/{p}/changes` | Değişiklik (sebep zorunlu); `scope` senaryo kimliği; `remove: true` farkı kaldırır; kilitli gate'e dokunuyorsa 409 `{message, gates, cascade}`, `unlock: true` ile kilit açılarak kaydedilir |
 
 Görünüm uçlarında proje yolu sorgu parametresidir: `/projects/{project:path}/…` biçimi `view/…` alt yolunu proje
 adının parçası sayıyordu.

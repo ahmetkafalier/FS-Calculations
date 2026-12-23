@@ -23,7 +23,7 @@ CASES = json.loads((REF / "gatevd_fs07c_phase1b.json").read_text(encoding="utf-8
 def run(s: ProjectSession, e: Engine, case: str) -> AnalysisRecord:
     o = CASES[case]["inputs_override"]
     if o:
-        with s.change("regresyon vakası", "test") as cs:
+        with s.change("regresyon vakası", "test", unlock=True) as cs:
             if "lltd" in o:
                 cs.set("targets.lltd_front", o["lltd"], "percent", source=DataSource.DESIGN_TARGET)
             if "bb" in o:

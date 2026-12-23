@@ -30,7 +30,7 @@ _OVR = {
 def run(s: ProjectSession, e: Engine, case: str) -> AnalysisRecord:
     o = CASES[case]["inputs_override"]
     if o:
-        with s.change("regresyon vakası", "test") as cs:
+        with s.change("regresyon vakası", "test", unlock=True) as cs:
             for k, v in o.items():
                 pid, f = _OVR[k]
                 cs.set(pid, v * f, source=DataSource.ESTIMATED)

@@ -189,6 +189,13 @@ def parameter_rows(
         users = input_users(engine)
         for r in rows:
             r["used_by"] = users.get(r["id"], [])
+    from .gates import gate_of
+
+    locked = set(s.locks(scenario))
+    for r in rows:
+        g = gate_of(r["id"])
+        r["gate"] = g
+        r["gate_locked"] = g in locked
     return sorted(rows, key=lambda r: (order.get(r["group"], 99), r["id"]))
 
 
@@ -237,6 +244,12 @@ def display_outputs(record: AnalysisRecord, engine: Engine, units: str = "fs_eng
     return out
 
 
+def _gate_name(g: str) -> str:
+    from .gates import GI
+
+    return GI[g].name if g in GI else g
+
+
 def revision_rows(s: ProjectSession, units: str = "fs_engineering") -> list[dict[str, Any]]:
     rows = []
     for rev in reversed(s.revisions()):
@@ -257,6 +270,9 @@ def revision_rows(s: ProjectSession, units: str = "fs_engineering") -> list[dict
                 "scope": rev.scope,
                 "count": len(rev.changes),
                 "changes": changes[:200],
+                "lock_changes": [
+                    {"gate": lc.gate, "name": _gate_name(lc.gate), "locked": lc.locked} for lc in rev.lock_changes
+                ],
             }
         )
     return rows
@@ -334,6 +350,7 @@ def snapshot(
         **_advice(s, engine, scenario, units, rep),
         "derived": derived_updates(s, engine, scenario, units),
         "curves": kinematic_curves(s, scenario),
+        "gates": _gates_for_snapshot(s, engine, scenario, rep),
     }
 
 
@@ -343,6 +360,12 @@ SNAPSHOT_SWEEPS = (
     "steering.rack_travel_per_revolution",
     "aero.balance_front",
 )
+
+
+def _gates_for_snapshot(s: ProjectSession, engine: Engine, scenario: str, rep: RequirementReport) -> dict[str, Any]:
+    from .gateflow import gate_rows
+
+    return gate_rows(s, engine, scenario, rep)
 
 
 def _advice(s: ProjectSession, engine: Engine, scenario: str, units: str, rep: RequirementReport) -> dict[str, Any]:

@@ -105,5 +105,5 @@ taşımıyor; "sert noktalardan güncelle" arka satırları geçici işaretliyor
 
 ## Test türleri ve kapsam
 
-`pytest` → 164 test; arayüz `npm test` → 8 test. Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
+`pytest` → 174 test; arayüz `npm test` → 10 test. Gate kuralları Gate VD gateEngine ile aynı vakalarda sınandı (`test_gates.py`: lastik kilidi 13 bağlı gate, V0 her şeyi açar, P3 hiçbir şeyi). Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
 entegrasyonu. Satır kapsaması %95 (`pytest --cov=vep_core --cov=vep_api`).

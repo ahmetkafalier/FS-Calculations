@@ -35,8 +35,26 @@ def test_change_requires_reason_and_records_revision(client: TestClient) -> None
         "changes": [{"param_id": "targets.lltd_front", "value": 50, "unit": "percent", "source": "design_target"}],
     }
     assert client.post("/projects/fs07c/changes", json=body | {"reason": ""}).status_code == 422
+    # FS07C bütün gate'leri kilitli içe aktarıldı: LLTD (V3) kilit açılmadan değişmez (K-017)
     r = client.post("/projects/fs07c/changes", json=body | {"reason": "deneme"})
+    assert r.status_code == 409 and r.json()["detail"]["gates"] == ["V3"]
+    assert r.json()["detail"]["cascade"] == ["V4", "V5", "V6", "V7", "V8", "V9", "S2", "S3", "A1", "A2"]
+    r = client.post("/projects/fs07c/changes", json=body | {"reason": "deneme", "unlock": True})
     assert r.status_code == 200 and r.json()["number"] == 2
+    assert [lc["gate"] for lc in r.json()["lock_changes"]] == [
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "S2",
+        "S3",
+        "A1",
+        "A2",
+    ]
+    assert not any(lc["locked"] for lc in r.json()["lock_changes"])
     bad = body | {
         "reason": "hatalı birim",
         "changes": [{"param_id": "vehicle.wheelbase", "value": 1, "unit": "kg", "source": "measured"}],
@@ -112,6 +130,7 @@ def test_ui_view_endpoints(client: TestClient) -> None:
         "reason": "arayüz testi",
         "author": "t",
         "changes": [{"param_id": "targets.lltd_front", "value": 47, "unit": "percent", "source": "design_target"}],
+        "unlock": True,
     }
     assert client.post("/projects/fs07c/changes", json=body).status_code == 200
     revs = client.get("/view/revisions", params={"project": "fs07c"}).json()
@@ -185,6 +204,7 @@ def test_vector_change_and_derived(client: TestClient) -> None:
                 "source": "estimated",
             }
         ],
+        "unlock": True,
     }
     assert client.post("/projects/fs07c/changes", json=body).status_code == 200
     row = next(
@@ -203,9 +223,11 @@ def test_vector_change_and_derived(client: TestClient) -> None:
 def test_placeholders_mark_results_provisional(client: TestClient, fs07c: ProjectSession) -> None:
     from vep_core.project.placeholders import fill_placeholders
 
-    added, kept = fill_placeholders(fs07c, "fs07c_rear_hardpoints", "test")
+    added, kept = fill_placeholders(fs07c, "fs07c_rear_hardpoints", "test", unlock=True)
     assert len(added) == 10 and kept == []
-    assert fill_placeholders(fs07c, "fs07c_rear_hardpoints", "test") == ([], added)  # var olana dokunmaz
+    assert fill_placeholders(fs07c, "fs07c_rear_hardpoints", "test") == ([], added)
+    assert "V9" not in fs07c.locks()  # V9 açıldı; ondan sonra gelen VD gate'i yok, başka kilit açılmadı
+    assert len(fs07c.locks()) == 17  # var olana dokunmaz
     rows = {r["id"]: r for r in client.get("/view/parameters", params={"project": "fs07c"}).json()}
     assert rows["hardpoints.rear_toe_link_inner"]["source"] == "placeholder"
     ev = client.post("/view/evaluate", json={"project": "fs07c", "save": False}).json()
@@ -285,9 +307,10 @@ def test_project_management_from_ui(client: TestClient, fs07c: ProjectSession) -
     assert "bozuk" not in [x["path"] for x in client.get("/projects").json()]  # yarım proje kalmaz
 
     # yer tutucu seti
-    r = client.post(
-        "/view/placeholders", json={"project": "fs07c_kopya", "set": "fs07c_rear_hardpoints", "author": "t"}
-    )
+    ph = {"project": "fs07c_kopya", "set": "fs07c_rear_hardpoints", "author": "t"}
+    r = client.post("/view/placeholders", json=ph)
+    assert r.status_code == 409 and r.json()["detail"]["gates"] == ["V9"]  # içe aktarılan V9 kilitli
+    r = client.post("/view/placeholders", json=ph | {"unlock": True})
     assert r.status_code == 200 and len(r.json()["added"]) == 10
     assert (
         client.post("/view/placeholders", json={"project": "fs07c_kopya", "set": "yok", "author": "t"}).status_code
@@ -295,3 +318,30 @@ def test_project_management_from_ui(client: TestClient, fs07c: ProjectSession) -
     )
     pl = {x["path"]: x for x in client.get("/projects").json()}
     assert pl["fs07c_kopya"]["placeholders"] == 10 and pl["fs07c_kopya"]["parameters"] == 159
+
+
+def test_gate_endpoints(client: TestClient) -> None:
+    g = client.get("/view/gates", params={"project": "fs07c"}).json()
+    assert len(g["gates"]) == 18 and len(g["locked"]) == 18 and g["departments"][0]["name"] == "Araç dinamiği"
+    v9 = next(x for x in g["gates"] if x["id"] == "V9")
+    assert v9["stale"] and len(v9["params"]) == 20
+    r = client.post("/view/gates/unlock", json={"project": "fs07c", "gate": "V8", "author": "t", "reason": "kol boyu"})
+    assert r.status_code == 200 and r.json()["opened"] == ["V8", "V9"]
+    assert (
+        client.post(
+            "/view/gates/unlock", json={"project": "fs07c", "gate": "V8", "author": "t", "reason": "xx"}
+        ).status_code
+        == 422
+    )
+    r = client.post("/view/gates/lock", json={"project": "fs07c", "gate": "V8", "author": "t", "note": "simit kabul"})
+    assert r.status_code == 200 and r.json()["accepted_warnings"] == ["vd.steering_wheel_angle_realized"]
+    assert client.post("/view/gates/lock", json={"project": "fs07c", "gate": "V9", "author": "t"}).status_code == 422
+    rows = {x["id"]: x for x in client.get("/view/parameters", params={"project": "fs07c"}).json()}
+    assert rows["steering.arm_length"]["gate"] == "V8" and rows["steering.arm_length"]["gate_locked"]
+    assert (
+        rows["hardpoints.front_tie_rod_inner"]["gate"] == "V9"
+        and not rows["hardpoints.front_tie_rod_inner"]["gate_locked"]
+    )
+    revs = client.get("/view/revisions", params={"project": "fs07c"}).json()
+    assert revs[0]["lock_changes"] == [{"gate": "V8", "name": "Dir. kinematiği", "locked": True}]
+    assert "1 uyarı kabul edildi" in revs[0]["reason"]

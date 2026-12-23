@@ -4,6 +4,7 @@ import {
   Columns3,
   FileText,
   FolderOpen,
+  ListChecks,
   Gauge,
   History,
   LayoutGrid,
@@ -21,6 +22,7 @@ import { go, useRoute, type Page } from './lib/router';
 import { storage, useStore } from './lib/store';
 import Compare from './pages/Compare';
 import Overview from './pages/Overview';
+import Gates from './pages/Gates';
 import Parameters from './pages/Parameters';
 import Projects from './pages/Projects';
 import Requirements from './pages/Requirements';
@@ -31,6 +33,7 @@ const Results = lazy(() => import('./pages/Results'));
 const NAV: { page: Page; label: string; icon: ReactNode }[] = [
   { page: 'projects', label: 'Projeler', icon: <FolderOpen className="size-4" /> },
   { page: 'overview', label: 'Genel bakış', icon: <LayoutGrid className="size-4" /> },
+  { page: 'gates', label: 'Gate akışı', icon: <ListChecks className="size-4" /> },
   { page: 'requirements', label: 'Gereksinimler', icon: <BookOpenCheck className="size-4" /> },
   { page: 'parameters', label: 'Parametreler', icon: <SlidersHorizontal className="size-4" /> },
   { page: 'results', label: 'Hesap sonuçları', icon: <Gauge className="size-4" /> },
@@ -74,6 +77,11 @@ export default function App() {
                 </span>
               )}
               {n.page === 'parameters' && st.pending.length > 0 && <Badge tone="accent">{st.pending.length}</Badge>}
+              {n.page === 'gates' && st.gates && (
+                <span className="num text-[11px] text-fg-3">
+                  {st.gates.locked.length}/{st.gates.gates.length}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -189,6 +197,7 @@ export default function App() {
             ) : (
               <>
                 {route.page === 'overview' && <Overview />}
+                {route.page === 'gates' && <Gates route={route} />}
                 {route.page === 'requirements' && <Requirements route={route} />}
                 {route.page === 'parameters' && <Parameters route={route} />}
                 {route.page === 'results' && (

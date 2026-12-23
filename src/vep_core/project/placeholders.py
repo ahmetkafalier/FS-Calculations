@@ -32,14 +32,19 @@ def load_placeholders(name_or_path: str | Path) -> dict[str, Any]:
     return data
 
 
-def fill_placeholders(s: ProjectSession, name_or_path: str | Path, author: str) -> tuple[list[str], list[str]]:
-    """Eksik parametreleri temel sette yer tutucuyla doldurur; (eklenenler, zaten olanlar) döndürür."""
+def fill_placeholders(
+    s: ProjectSession, name_or_path: str | Path, author: str, *, unlock: bool = False
+) -> tuple[list[str], list[str]]:
+    """Eksik parametreleri temel sette yer tutucuyla doldurur; (eklenenler, zaten olanlar) döndürür.
+
+    Parametrenin gate'i kilitliyse ``LockedGateError``; ``unlock`` ile kilit (ve bağlıları) açılarak doldurulur.
+    """
     data = load_placeholders(name_or_path)
     have = s.resolve()
     added = [pid for pid in data["values"] if pid not in have]
     kept = [pid for pid in data["values"] if pid in have]
     if added:
-        with s.change(reason=f"Yer tutucu: {data['name']}", author=author) as cs:
+        with s.change(reason=f"Yer tutucu: {data['name']}", author=author, unlock=unlock) as cs:
             for pid in added:
                 cs.set(pid, data["values"][pid], data.get("unit"), source=DataSource.PLACEHOLDER, note=data["note"])
     return added, kept

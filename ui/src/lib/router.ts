@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 
-export type Page = 'projects' | 'overview' | 'requirements' | 'parameters' | 'results' | 'compare' | 'revisions';
+export type Page = 'projects' | 'overview' | 'gates' | 'requirements' | 'parameters' | 'results' | 'compare' | 'revisions';
 export interface Route {
   page: Page;
   q: URLSearchParams;
 }
 
-const PAGES: Page[] = ['projects', 'overview', 'requirements', 'parameters', 'results', 'compare', 'revisions'];
+const PAGES: Page[] = ['projects', 'overview', 'gates', 'requirements', 'parameters', 'results', 'compare', 'revisions'];
 
 function parse(): Route {
   const h = window.location.hash.replace(/^#\/?/, '');
