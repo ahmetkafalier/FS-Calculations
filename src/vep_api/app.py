@@ -103,7 +103,8 @@ def parameters(project: str, scenario: str = "base", units: str = "fs_engineerin
 
 class ChangeIn(BaseModel):
     param_id: str
-    value: float | list[float] | str
+    value: float | list[float] | str | None = None
+    remove: bool = False  # senaryoda farkı kaldır (temel değere dön) ya da temelden sil
     unit: str | None = None
     source: DataSource
     validation: ValidationStatus = ValidationStatus.UNVERIFIED
@@ -124,7 +125,12 @@ def change(project: str, req: ChangeRequest) -> dict[str, Any]:
     try:
         with s.change(req.reason, req.author, req.scope) as cs:
             for c in req.changes:
-                cs.set(c.param_id, c.value, c.unit, source=c.source, validation=c.validation, note=c.note)
+                if c.remove:
+                    cs.remove(c.param_id)
+                elif c.value is None:
+                    raise ValueError(f"{c.param_id}: değer yok")
+                else:
+                    cs.set(c.param_id, c.value, c.unit, source=c.source, validation=c.validation, note=c.note)
     except (ProjectError, ValueError, KeyError) as e:
         raise HTTPException(422, str(e)) from e
     if s.project.revision == before:
@@ -268,3 +274,53 @@ def mount_ui(ui_dir: Path) -> None:
     from fastapi.staticfiles import StaticFiles
 
     app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")
+
+
+@app.get("/view/scenarios")
+def view_scenarios(project: str) -> list[dict[str, Any]]:
+    return views.scenario_rows(_open(project))
+
+
+_TR = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+
+
+def _slug(name: str) -> str:
+    out = "".join(ch if ch.isalnum() else "_" for ch in name.translate(_TR).lower())
+    return "_".join(p for p in out.split("_") if p)[:40] or "senaryo"
+
+
+class ScenarioIn(BaseModel):
+    project: str
+    name: str = Field(min_length=1)
+    description: str = ""
+    author: str = Field(min_length=1)
+    copy_from: str | None = None
+    id: str | None = None
+
+
+@app.post("/view/scenarios")
+def view_create_scenario(req: ScenarioIn) -> dict[str, Any]:
+    s = _open(req.project)
+    sid = req.id or _slug(req.name)
+    n, base = 2, sid
+    while sid in s.project.scenarios or sid == "base":
+        sid, n = f"{base}_{n}", n + 1
+    try:
+        return views.create_scenario(s, sid, req.name, req.description, req.author, req.copy_from)
+    except (ProjectError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class CompareIn(BaseModel):
+    project: str
+    scenarios: list[str] = Field(min_length=1, max_length=6)
+    units: str = "fs_engineering"
+
+
+@app.post("/view/compare")
+def view_compare(req: CompareIn) -> dict[str, Any]:
+    s = _open(req.project)
+    try:
+        return views.compare(s, ENGINE, req.scenarios, _units(req.units))
+    except (ProjectError, ValueError, KeyError) as e:
+        raise HTTPException(422, str(e)) from e

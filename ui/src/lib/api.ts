@@ -1,14 +1,34 @@
 // İki arka uç: canlı (vep serve / vite proxy) ve önizleme (snapshot JSON, salt okunur).
-import type { Evaluation, ParamRow, PendingChange, RevisionRow, Snapshot, Summary, Units } from './types';
+import type {
+  Comparison,
+  Evaluation,
+  ParamRow,
+  PendingChange,
+  RevisionRow,
+  ScenarioRow,
+  Snapshot,
+  Summary,
+  Units,
+} from './types';
+
+export interface NewScenario {
+  name: string;
+  description: string;
+  author: string;
+  copy_from: string | null;
+}
 
 export interface Backend {
   mode: 'live' | 'snapshot';
   project: string;
   summary(): Promise<Summary>;
-  parameters(units: Units): Promise<ParamRow[]>;
+  scenarios(): Promise<ScenarioRow[]>;
+  parameters(units: Units, scenario: string): Promise<ParamRow[]>;
   revisions(units: Units): Promise<RevisionRow[]>;
-  evaluate(units: Units): Promise<Evaluation>;
-  applyChanges(reason: string, author: string, changes: PendingChange[]): Promise<number | null>;
+  evaluate(units: Units, scenario: string): Promise<Evaluation>;
+  compare(units: Units, scenarios: string[]): Promise<Comparison>;
+  createScenario(s: NewScenario): Promise<ScenarioRow>;
+  applyChanges(reason: string, author: string, scope: string, changes: PendingChange[]): Promise<number | null>;
 }
 
 async function json<T>(r: Response): Promise<T> {
@@ -26,37 +46,43 @@ async function json<T>(r: Response): Promise<T> {
 }
 
 const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/');
+const post = (url: string, body: unknown) =>
+  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 export function liveBackend(project: string): Backend {
-  const base = `projects/${enc(project)}`;
   const pq = `project=${encodeURIComponent(project)}`;
   return {
     mode: 'live',
     project,
     summary: () => fetch(`view/summary?${pq}`).then((r) => json<Summary>(r)),
-    parameters: (units) => fetch(`view/parameters?${pq}&units=${units}`).then((r) => json<ParamRow[]>(r)),
+    scenarios: () => fetch(`view/scenarios?${pq}`).then((r) => json<ScenarioRow[]>(r)),
+    parameters: (units, scenario) =>
+      fetch(`view/parameters?${pq}&units=${units}&scenario=${encodeURIComponent(scenario)}`).then((r) =>
+        json<ParamRow[]>(r),
+      ),
     revisions: (units) => fetch(`view/revisions?${pq}&units=${units}`).then((r) => json<RevisionRow[]>(r)),
-    evaluate: (units) =>
-      fetch('view/evaluate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project, units, save: true }),
-      }).then((r) => json<Evaluation>(r)),
-    applyChanges: async (reason, author, changes) => {
-      const r = await fetch(`${base}/changes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          reason,
-          author,
-          changes: changes.map((c) => ({ param_id: c.id, value: c.value, unit: c.unit, source: c.source, note: c.note })),
-        }),
+    evaluate: (units, scenario) =>
+      post('view/evaluate', { project, units, scenario, save: true }).then((r) => json<Evaluation>(r)),
+    compare: (units, scenarios) => post('view/compare', { project, units, scenarios }).then((r) => json<Comparison>(r)),
+    createScenario: (s) => post('view/scenarios', { project, ...s }).then((r) => json<ScenarioRow>(r)),
+    applyChanges: async (reason, author, scope, changes) => {
+      const r = await post(`projects/${enc(project)}/changes`, {
+        reason,
+        author,
+        scope,
+        changes: changes.map((c) =>
+          c.remove
+            ? { param_id: c.id, remove: true, source: c.source }
+            : { param_id: c.id, value: c.value, unit: c.unit, source: c.source, note: c.note },
+        ),
       });
-      const rev = await json<{ number?: number; revision?: null }>(r);
+      const rev = await json<{ number?: number }>(r);
       return rev.number ?? null;
     },
   };
 }
+
+const READ_ONLY = 'Önizleme modunda değişiklik yapılamaz. Yerelde `vep serve` ile çalıştır.';
 
 export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backend {
   const pick = (u: Units): Snapshot => {
@@ -68,11 +94,43 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
     mode: 'snapshot',
     project: pick('fs_engineering').summary.name,
     summary: async () => pick('fs_engineering').summary,
+    scenarios: async () => pick('fs_engineering').scenarios ?? [],
     parameters: async (u) => pick(u).parameters,
     revisions: async (u) => pick(u).revisions,
     evaluate: async (u) => ({ analysis: pick(u).analysis, requirements: pick(u).requirements }),
+    compare: async (u, ids) => {
+      const c = pick(u).comparison;
+      const idx = ids.map((id) => c.scenarios.findIndex((s) => s.id === id)).filter((i) => i >= 0);
+      function sel<T>(xs: T[]): T[] {
+        return idx.map((i) => xs[i]);
+      }
+      // Kaydedilmiş karşılaştırma bütün senaryoları içerir; fark bayrakları seçilen alt küme için yeniden hesaplanır.
+      const same = (xs: unknown[]) => xs.every((x) => JSON.stringify(x) === JSON.stringify(xs[0]));
+      return {
+        scenarios: sel(c.scenarios),
+        parameters: c.parameters
+          .map((p) => ({ ...p, values: sel(p.values) }))
+          .filter((p) => !same(p.values.map((v) => v.display_value))),
+        requirements: c.requirements.map((r) => {
+          const cells = sel(r.cells);
+          return {
+            ...r,
+            cells,
+            status_differs: !same(cells.map((x) => x.status)),
+            value_differs: !same(cells.map((x) => x.status)) || !same(cells.map((x) => x.display_value)),
+          };
+        }),
+        outputs: c.outputs.map((o) => {
+          const values = sel(o.values);
+          return { ...o, values, differs: !same(values) };
+        }),
+      };
+    },
+    createScenario: async () => {
+      throw new Error(READ_ONLY);
+    },
     applyChanges: async () => {
-      throw new Error('Önizleme modunda değişiklik yapılamaz. Yerelde `vep serve` ile çalıştır.');
+      throw new Error(READ_ONLY);
     },
   };
 }

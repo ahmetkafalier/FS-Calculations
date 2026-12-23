@@ -1,9 +1,11 @@
-import { AlertTriangle, BookOpenCheck, Gauge, History, LayoutGrid, Loader2, Play, SlidersHorizontal, X } from 'lucide-react';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { AlertTriangle, BookOpenCheck, Columns3, Gauge, History, LayoutGrid, Loader2, Play, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 
 import { Badge, Button, cn, Segmented } from './components/ui';
+import NewScenarioDialog from './components/NewScenarioDialog';
 import { go, useRoute, type Page } from './lib/router';
 import { useStore } from './lib/store';
+import Compare from './pages/Compare';
 import Overview from './pages/Overview';
 import Parameters from './pages/Parameters';
 import Requirements from './pages/Requirements';
@@ -16,6 +18,7 @@ const NAV: { page: Page; label: string; icon: ReactNode }[] = [
   { page: 'requirements', label: 'Gereksinimler', icon: <BookOpenCheck className="size-4" /> },
   { page: 'parameters', label: 'Parametreler', icon: <SlidersHorizontal className="size-4" /> },
   { page: 'results', label: 'Hesap sonuçları', icon: <Gauge className="size-4" /> },
+  { page: 'compare', label: 'Senaryo karşılaştırma', icon: <Columns3 className="size-4" /> },
   { page: 'revisions', label: 'Revizyonlar', icon: <History className="size-4" /> },
 ];
 
@@ -24,6 +27,8 @@ export default function App() {
   const route = useRoute();
   const c = st.evaluation?.requirements.counts;
   const live = st.backend?.mode === 'live';
+  const [newOpen, setNewOpen] = useState(false);
+  const scName = st.scenarios.find((x) => x.id === st.scenario)?.name ?? 'Temel';
 
   return (
     <div className="flex h-full">
@@ -81,6 +86,7 @@ export default function App() {
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">
               {st.summary?.name ?? '…'}
+              {st.scenario !== 'base' && <Badge tone="accent" className="ml-2 align-middle">{scName}</Badge>}
               <span className="ml-2 font-normal text-fg-3">
                 {NAV.find((n) => n.page === route.page)?.label}
               </span>
@@ -92,6 +98,25 @@ export default function App() {
               {st.busy}
             </span>
           )}
+          <div className="flex items-center gap-1">
+            <select
+              aria-label="Senaryo"
+              value={st.scenario}
+              onChange={(e) => st.setScenario(e.target.value)}
+              disabled={!live}
+              title={live ? 'Parametreler, analiz ve değişiklikler bu senaryoda' : 'Önizlemede yalnız temel set'}
+              className="h-8 max-w-48 rounded-lg border border-line bg-panel px-2 text-sm disabled:opacity-60"
+            >
+              {(st.scenarios.length ? st.scenarios : [{ id: 'base', name: 'Temel' }]).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.id === 'base' ? 'Temel set' : `Senaryo: ${x.name}`}
+                </option>
+              ))}
+            </select>
+            <Button size="sm" variant="ghost" onClick={() => setNewOpen(true)} disabled={!live} aria-label="Yeni senaryo" title="Yeni senaryo">
+              <Plus className="size-4" />
+            </Button>
+          </div>
           <Segmented
             value={st.units}
             onChange={st.setUnits}
@@ -121,6 +146,7 @@ export default function App() {
           </div>
         )}
 
+        {newOpen && <NewScenarioDialog onClose={() => setNewOpen(false)} />}
         <main className="min-h-0 flex-1 overflow-auto">
           <div className="mx-auto max-w-[1400px] p-4 md:p-6">
             {!st.evaluation ? (
@@ -135,6 +161,7 @@ export default function App() {
                     <Results route={route} />
                   </Suspense>
                 )}
+                {route.page === 'compare' && <Compare />}
                 {route.page === 'revisions' && <Revisions />}
               </>
             )}

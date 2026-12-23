@@ -78,9 +78,39 @@ describe('canlı mod', () => {
     fireEvent.change(within(d2).getAllByRole('textbox')[1], { target: { value: 'Ahmet' } });
     await act(async () => fireEvent.click(save));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
-    const [reason, author, changes] = apply.mock.calls[0] as unknown as [string, string, { id: string; value: number; unit: string }[]];
+    const [reason, author, scope, changes] = apply.mock.calls[0] as unknown as [string, string, string, { id: string; value: number; unit: string }[]];
+    expect(scope).toBe('base');
     expect(reason).toBe('LLTD denemesi');
     expect(author).toBe('Ahmet');
     expect(changes).toEqual([expect.objectContaining({ id: 'targets.lltd_front', value: 50.5, unit: 'percent' })]);
+  });
+});
+
+describe('senaryo karşılaştırma', () => {
+  it('önizlemede kaydedilmiş karşılaştırmayı süzerek gösterir', async () => {
+    window.location.hash = '#/compare';
+    mount(snapshotBackend({ fs_engineering: SNAP }));
+    await screen.findByText('Parametre farkları');
+    // dört senaryo seçili; LLTD %55 limit dengesi bandında kalıyor
+    const row = (await screen.findByText('Limit dengesi hedef bandında')).closest('tr')!;
+    expect(within(row).getAllByText('Kaldı')).toHaveLength(1);
+    expect(screen.getByText('Hedef ön LLTD')).toBeInTheDocument();
+    // LLTD %55'i seçimden çıkar: bant ihlali tablodan düşer
+    fireEvent.click(screen.getByRole('button', { name: /LLTD %55/ }));
+    await waitFor(() => expect(screen.queryByText('Limit dengesi hedef bandında')).not.toBeInTheDocument());
+  });
+
+  it('senaryo farkını temele döndürme bekleyenlere kaldırma olarak girer', async () => {
+    const base = snapshotBackend({ fs_engineering: SNAP });
+    const rows = SNAP.parameters.map((p) =>
+      p.id === 'targets.lltd_front' ? { ...p, overridden: true, display_value: 48, base_display_value: 52 } : p,
+    );
+    const apply = vi.fn(async () => 3);
+    const backend: Backend = { ...base, mode: 'live', parameters: async () => rows, applyChanges: apply };
+    window.location.hash = '#/parameters?id=targets.lltd_front';
+    mount(backend);
+    expect(await screen.findByText(/temel: 52/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hedef ön LLTD temele dön' }));
+    expect(await screen.findByText('temel değere dön')).toBeInTheDocument();
   });
 });

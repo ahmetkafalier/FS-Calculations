@@ -2,7 +2,7 @@
 
 Formula Student araçları için modüler araç mühendisliği platformu. İlk doğrulama aracı: **FS07C**.
 
-**Durum: Faz 1, 1b, 1d ve 2a tamam: 20 hesap modülü, 66 gereksinim, web arayüzü (`vep serve`).**
+**Durum: Faz 1, 1b, 1d ve 2a tamam, 2b sürüyor: 20 hesap modülü, 66 gereksinim, senaryo karşılaştırmalı web arayüzü (`vep serve`).**
 Yol haritası: [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md).
 
 ## Faz 1'de olanlar
