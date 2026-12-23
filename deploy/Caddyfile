@@ -1,0 +1,13 @@
+{$VEP_DOMAIN} {
+	encode gzip
+	# Gate VD JSON'u ve .tir dosyası yüklemesi için yeterli; daha büyüğü reddedilir.
+	request_body {
+		max_size 5MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	reverse_proxy vep:8000
+}

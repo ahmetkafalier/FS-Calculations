@@ -72,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--workspace", type=Path, default=Path.cwd(), help="projelerin bulunduğu klasör")
     sv.add_argument("--port", type=int, default=8000)
     sv.add_argument("--ui", type=Path, default=None, help="derlenmiş arayüz klasörü (varsayılan: ui/dist)")
+    sv.add_argument("--host", default="127.0.0.1", help="sunucuda 0.0.0.0 (ters vekil arkasında)")
     fp = sub.add_parser(
         "fill-placeholders",
         help="Eksik parametreleri yer tutucu değerlerle doldur (var olanlara dokunmaz; kaynak 'placeholder')",
@@ -106,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
             print("UYARI:", w)
         return 0
     if args.cmd == "serve":
-        return _serve(args.workspace, args.port, args.ui)
+        return _serve(args.workspace, args.port, args.ui, args.host)
     s = ProjectSession.open(args.folder)
     if args.cmd == "snapshot":
         import json
@@ -229,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if rec.status.value in ("success", "warning") else 1
 
 
-def _serve(ws: Path, port: int, ui: Path | None) -> int:  # pragma: no cover - sunucu döngüsü
+def _serve(ws: Path, port: int, ui: Path | None, host: str = "127.0.0.1") -> int:  # pragma: no cover - sunucu döngüsü
     import os
 
     try:
@@ -246,7 +247,10 @@ def _serve(ws: Path, port: int, ui: Path | None) -> int:  # pragma: no cover - s
         print(f"Arayüz: http://127.0.0.1:{port}/   API belgeleri: http://127.0.0.1:{port}/docs")
     else:
         print(f"Derlenmiş arayüz yok ({ui_dir}); yalnız API: http://127.0.0.1:{port}/docs")
-    uvicorn.run(app, host="127.0.0.1", port=port)
+    if host != "127.0.0.1" and not os.environ.get("VEP_TEAM_PASSWORD"):
+        print("UYARI: dışarıya açık sunucuda VEP_TEAM_PASSWORD tanımlı değil; adresi bilen herkes düzenleyebilir.")
+    # Ters vekil (Caddy, nginx) arkasında https bilgisi X-Forwarded-Proto'dan gelir (güvenli çerez için).
+    uvicorn.run(app, host=host, port=port, proxy_headers=True, forwarded_allow_ips="*")
     return 0
 
 

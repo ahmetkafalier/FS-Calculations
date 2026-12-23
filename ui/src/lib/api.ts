@@ -35,10 +35,30 @@ export interface Backend {
   createScenario(s: NewScenario): Promise<ScenarioRow>;
   suggest(units: Units, scenario: string, requirement: string): Promise<Advice>;
   sweep(units: Units, scenario: string, param: string, range?: { lo?: number; hi?: number; points?: number }): Promise<Sweep>;
-  applyChanges(reason: string, author: string, scope: string, changes: PendingChange[], unlock?: boolean): Promise<number | null>;
+  /** ``baseRevision``: istemcinin gördüğü revizyon; arada başkası kaydettiyse sunucu 409 (stale) döner. */
+  applyChanges(
+    reason: string,
+    author: string,
+    scope: string,
+    changes: PendingChange[],
+    unlock?: boolean,
+    baseRevision?: number,
+  ): Promise<number | null>;
   gates(scenario: string): Promise<GatesView>;
-  lockGate(scenario: string, gate: string, author: string, note: string): Promise<{ revision: number; accepted_warnings: string[] }>;
-  unlockGate(scenario: string, gate: string, author: string, reason: string): Promise<{ revision: number; opened: string[] }>;
+  lockGate(
+    scenario: string,
+    gate: string,
+    author: string,
+    note: string,
+    baseRevision?: number,
+  ): Promise<{ revision: number; accepted_warnings: string[] }>;
+  unlockGate(
+    scenario: string,
+    gate: string,
+    author: string,
+    reason: string,
+    baseRevision?: number,
+  ): Promise<{ revision: number; opened: string[] }>;
   derived(units: Units, scenario: string): Promise<Derived>;
   /** Ön ve arka köşe kinematik eğrileri (birimden bağımsız: mm, derece). */
   curves(scenario: string): Promise<Curves>;
@@ -64,9 +84,22 @@ export interface LockedDetail {
 }
 
 export const lockedDetail = (e: unknown): LockedDetail | null =>
-  e instanceof ApiError && e.status === 409 && typeof e.detail === 'object' && e.detail !== null
+  e instanceof ApiError && e.status === 409 && typeof e.detail === 'object' && e.detail !== null && 'gates' in e.detail
     ? (e.detail as LockedDetail)
     : null;
+
+/** Proje arada başkası tarafından değiştirildi (409, stale). */
+export const isStale = (e: unknown): boolean =>
+  e instanceof ApiError && e.status === 409 && typeof e.detail === 'object' && e.detail !== null && 'stale' in e.detail;
+
+export const isUnauthorized = (e: unknown): boolean => e instanceof ApiError && e.status === 401;
+
+// ------------------------------------------------------------------ takım şifresi (K-018)
+export const authApi = {
+  status: () => fetch('auth/status').then((r) => json<{ enabled: boolean; authenticated: boolean }>(r)),
+  login: (password: string) => post('auth/login', { password }).then((r) => json<{ authenticated: boolean }>(r)),
+  logout: () => post('auth/logout', {}).then((r) => json<{ authenticated: boolean }>(r)),
+};
 
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
@@ -120,16 +153,17 @@ export function liveBackend(project: string): Backend {
         .map(encodeURIComponent)
         .join(',')}&author=${encodeURIComponent(author)}`,
     gates: (scenario) => fetch(`view/gates?${pq}&scenario=${encodeURIComponent(scenario)}`).then((r) => json<GatesView>(r)),
-    lockGate: (scenario, gate, author, note) =>
-      post('view/gates/lock', { project, scenario, gate, author, note }).then((r) => json(r)),
-    unlockGate: (scenario, gate, author, reason) =>
-      post('view/gates/unlock', { project, scenario, gate, author, reason }).then((r) => json(r)),
-    applyChanges: async (reason, author, scope, changes, unlock = false) => {
+    lockGate: (scenario, gate, author, note, base_revision) =>
+      post('view/gates/lock', { project, scenario, gate, author, note, base_revision }).then((r) => json(r)),
+    unlockGate: (scenario, gate, author, reason, base_revision) =>
+      post('view/gates/unlock', { project, scenario, gate, author, reason, base_revision }).then((r) => json(r)),
+    applyChanges: async (reason, author, scope, changes, unlock = false, base_revision) => {
       const r = await post(`projects/${enc(project)}/changes`, {
         reason,
         author,
         scope,
         unlock,
+        base_revision,
         changes: changes.map((c) =>
           c.remove
             ? { param_id: c.id, remove: true, source: c.source }
@@ -295,16 +329,23 @@ export interface Connection {
   backend: Backend | null;
   workspace: Workspace | null;
   projects: ProjectInfo[];
+  /** Sunucu takım şifresi istiyor ve oturum yok. */
+  needsLogin?: boolean;
+  /** Sunucuda takım şifresi açık (çıkış düğmesi gösterilir). */
+  authEnabled?: boolean;
 }
 
 export async function connect(lastProject: string | null = null): Promise<Connection> {
   try {
     const h = await fetch('health', { signal: AbortSignal.timeout(1500) });
     if (h.ok && (h.headers.get('content-type') ?? '').includes('json')) {
+      const a = await authApi.status().catch(() => ({ enabled: false, authenticated: true }));
+      if (a.enabled && !a.authenticated)
+        return { backend: null, workspace: null, projects: [], needsLogin: true, authEnabled: true };
       const list = await liveWorkspace.projects();
       const p = pickProject(list, lastProject);
       // Proje yoksa da bağlıyız: arayüz Projeler sayfasını açar, proje oradan oluşturulur.
-      return { backend: p ? liveBackend(p.path) : null, workspace: liveWorkspace, projects: list };
+      return { backend: p ? liveBackend(p.path) : null, workspace: liveWorkspace, projects: list, authEnabled: a.enabled };
     }
   } catch {
     /* sunucu yok: önizleme */

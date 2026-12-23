@@ -82,6 +82,7 @@ sayılır.
 
 | Uç | Açıklama |
 | --- | --- |
+| `GET /auth/status`, `POST /auth/login`, `POST /auth/logout` | Takım şifresi (K-018); veri uçları oturum ister, yoksa 401 |
 | `GET /projects` | Çalışma alanındaki projeler: revizyon, araç bilgisi, girilen/katalog parametre sayısı, yer tutucu sayısı, lastik dosyaları |
 | `POST /projects` | `{name, folder?, vehicle}`: boş proje; klasör adı addan, çakışırsa sonuna sayı |
 | `POST /projects/import-gatevd` | `{name, author, gatevd, tire?}`: Gate VD JSON'undan proje; `tire` = `{builtin}` ya da `{name, text}`; hata olursa yarım klasör kalmaz |

@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
+  authApi,
   connect,
+  isStale,
+  isUnauthorized,
   liveBackend,
   PROJECT_KEY,
   type Backend,
@@ -12,6 +15,11 @@ import {
 import type { Evaluation, GatesView, ParamRow, PendingChange, RevisionRow, ScenarioRow, Summary, Units } from './types';
 
 interface State {
+  /** Sunucu takım şifresi istiyor (K-018). */
+  needsLogin: boolean;
+  authEnabled: boolean;
+  login: (password: string) => Promise<string | null>;
+  logout: () => Promise<void>;
   backend: Backend | null;
   /** Yerel sunucuda proje yönetimi; önizlemede null. */
   workspace: Workspace | null;
@@ -98,23 +106,38 @@ export function StoreProvider({
   const [revisions, setRevisions] = useState<RevisionRow[]>([]);
   const [pending, setPending] = useState<PendingChange[]>([]);
   const [gates, setGates] = useState<GatesView | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [authEnabled, setAuthEnabled] = useState(false);
+
+  const doConnect = useCallback(async () => {
+    setBusy('Bağlanıyor');
+    try {
+      const c = await connect(storage.get(PROJECT_KEY));
+      setNeedsLogin(!!c.needsLogin);
+      setAuthEnabled(!!c.authEnabled);
+      setBackend(c.backend);
+      setWorkspace(c.workspace);
+      setProjects(c.projects);
+      setConnected(!c.needsLogin);
+      if (c.backend?.mode === 'live') storage.set(PROJECT_KEY, c.backend.project);
+      if (!c.backend) setBusy(null);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  }, []);
 
   useEffect(() => {
-    if (injected) return;
-    connect(storage.get(PROJECT_KEY))
-      .then((c) => {
-        setBackend(c.backend);
-        setWorkspace(c.workspace);
-        setProjects(c.projects);
-        setConnected(true);
-        if (c.backend?.mode === 'live') storage.set(PROJECT_KEY, c.backend.project);
-        if (!c.backend) setBusy(null);
-      })
-      .catch((e: Error) => {
-        setError(e.message);
-        setBusy(null);
-      });
-  }, [injected]);
+    if (!injected) void doConnect();
+  }, [injected, doConnect]);
+
+  /** Hata: oturum düştüyse giriş ekranı, değilse hata bandı. */
+  const fail = useCallback((e: unknown) => {
+    if (isUnauthorized(e)) {
+      setNeedsLogin(true);
+      setConnected(false);
+    } else setError((e as Error).message);
+  }, []);
 
   const load = useCallback(async (b: Backend, u: Units, sc: string) => {
     setBusy('Analiz çalışıyor');
@@ -133,18 +156,48 @@ export function StoreProvider({
       setRevisions(r);
       setGates(await b.gates(sc).catch(() => null));
     } catch (e) {
-      setError((e as Error).message);
+      fail(e);
     } finally {
       setBusy(null);
     }
-  }, []);
+  }, [fail]);
 
   useEffect(() => {
     if (backend) void load(backend, units, scenario);
   }, [backend, units, scenario, load]);
 
+  /** Yazma sonrası hata: başkası araya girdiyse projeyi yeniden yükle (bekleyenler korunur) ve söyle. */
+  const writeFail = async (e: unknown, b: Backend) => {
+    if (isStale(e)) {
+      setError(
+        'Bu proje sen açtıktan sonra başka biri tarafından değiştirildi. En son hâli yüklendi; bekleyen değişikliklerin duruyor, kontrol edip yeniden kaydet.',
+      );
+      await load(b, units, scenario);
+    } else fail(e);
+  };
+
   const value = useMemo<State>(
     () => ({
+      needsLogin,
+      authEnabled,
+      login: async (password) => {
+        try {
+          await authApi.login(password);
+          await doConnect();
+          return null;
+        } catch (e) {
+          return (e as Error).message;
+        }
+      },
+      logout: async () => {
+        await authApi.logout().catch(() => undefined);
+        setBackend(null);
+        setWorkspace(null);
+        setEvaluation(null);
+        setPending([]);
+        setNeedsLogin(true);
+        setConnected(false);
+      },
       backend,
       workspace,
       projects,
@@ -181,11 +234,11 @@ export function StoreProvider({
         if (!backend) return false;
         setBusy(`${gate} kilitleniyor`);
         try {
-          await backend.lockGate(scenario, gate, author, note);
+          await backend.lockGate(scenario, gate, author, note, summary?.revision);
           await load(backend, units, scenario);
           return true;
         } catch (e) {
-          setError((e as Error).message);
+          await writeFail(e, backend);
           setBusy(null);
           return false;
         }
@@ -194,11 +247,11 @@ export function StoreProvider({
         if (!backend) return false;
         setBusy(`${gate} kilidi açılıyor`);
         try {
-          await backend.unlockGate(scenario, gate, author, reason);
+          await backend.unlockGate(scenario, gate, author, reason, summary?.revision);
           await load(backend, units, scenario);
           return true;
         } catch (e) {
-          setError((e as Error).message);
+          await writeFail(e, backend);
           setBusy(null);
           return false;
         }
@@ -242,17 +295,21 @@ export function StoreProvider({
         if (!backend) return;
         setBusy('Değişiklikler kaydediliyor');
         try {
-          await backend.applyChanges(reason, author, scenario, pending, unlock);
+          await backend.applyChanges(reason, author, scenario, pending, unlock, summary?.revision);
           setPending([]);
           await load(backend, units, scenario);
         } catch (e) {
-          setError((e as Error).message);
+          await writeFail(e, backend);
           setBusy(null);
         }
       },
       dismissError: () => setError(null),
     }),
     [
+      needsLogin,
+      authEnabled,
+      doConnect,
+      fail,
       backend,
       workspace,
       projects,

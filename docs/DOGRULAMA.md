@@ -103,7 +103,16 @@ taşınınca 11 geometri çıktısı 1e-9 göreli içinde aynı, roll steer katk
 nokta "placeholder" kaynağıyla doldurulunca 6 arka gereksinimin hepsi `provisional` taşıyor, ön köşeye dayananlar
 taşımıyor; "sert noktalardan güncelle" arka satırları geçici işaretliyor (`test_api.py`).
 
+## Sunucu kurulumu (K-018)
+
+`test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,
+şifre değişince oturumun düşmesi, deneme sınırı (429), eski revizyona dayanan kaydın reddi (409), dört eşzamanlı
+yazmanın kayıpsız sıralanması (revizyon zinciri 1–5). Temiz sanal ortamda `pip install .[api]` + `uvicorn
+vep_api.asgi:app` ile tarayıcıdan giriş, Gate VD içe aktarma ve sayfa yenilemede oturumun korunması denendi.
+`deploy/passenger_wsgi.py` WSGI olarak çağrıldı (401 → giriş → veri, arayüz kökü). Docker imajı burada derlenemedi
+(kayıt deposuna erişim yok).
+
 ## Test türleri ve kapsam
 
-`pytest` → 174 test; arayüz `npm test` → 10 test. Gate kuralları Gate VD gateEngine ile aynı vakalarda sınandı (`test_gates.py`: lastik kilidi 13 bağlı gate, V0 her şeyi açar, P3 hiçbir şeyi). Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
+`pytest` → 179 test; arayüz `npm test` → 11 test. Gate kuralları Gate VD gateEngine ile aynı vakalarda sınandı (`test_gates.py`: lastik kilidi 13 bağlı gate, V0 her şeyi açar, P3 hiçbir şeyi). Birim, sınır koşulu, boyutsal tutarlılık, sayısal yakınsama, regresyon, API ve komut satırı
 entegrasyonu. Satır kapsaması %95 (`pytest --cov=vep_core --cov=vep_api`).

@@ -1,0 +1,29 @@
+# VPS kurulumu: VEP + Caddy (otomatik HTTPS, Let's Encrypt).
+# 1) deploy/.env dosyasını .env.example'dan oluştur.  2) docker compose -f deploy/docker-compose.yml up -d --build
+services:
+  vep:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      VEP_WORKSPACE: /data
+    volumes:
+      - vep-data:/data
+    expose:
+      - "8000"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      VEP_DOMAIN: ${VEP_DOMAIN:-vep.duzmuhendis.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - vep
+volumes:
+  vep-data:
+  caddy-data:
