@@ -15,7 +15,7 @@ import pytest
 from tests.conftest import REF, TIR
 from vep_core.modules import default_engine
 from vep_core.project.importers import import_gatevd
-from vep_core.requirements import REQUIREMENTS, Status, evaluate
+from vep_core.requirements import REQUIREMENTS, VEP_EXTENSIONS, Status, evaluate
 
 RD = 180 / math.pi
 CASES = json.loads((REF / "gatevd_fs07c_v9.json").read_text(encoding="utf-8"))["cases"]
@@ -86,7 +86,7 @@ def test_v9_requirement_status_matches_gatevd(case) -> None:  # type: ignore[no-
     checks = CASES[name]["checks"]
     diffs = []
     for rq in REQUIREMENTS:
-        if rq.gate != "V9":
+        if rq.gate != "V9" or rq.id in VEP_EXTENSIONS:
             continue
         assert rq.gatevd is not None
         gv = [SEV[c[1]] for c in checks if c[2].startswith(rq.gatevd)]

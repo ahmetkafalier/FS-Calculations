@@ -1,14 +1,18 @@
 # Bilinen sınırlamalar (Faz 1–1c)
 
 ## Kapsam
-- Katalogda 149 parametre var. Gate VD'nin yalnız doğrusal lastik modeline ait 7 girdisi `imported_raw` altında ham
+- Katalogda 159 parametre var. Gate VD'nin yalnız doğrusal lastik modeline ait 7 girdisi `imported_raw` altında ham
   hâliyle duruyor.
 - Gereksinimlerde FS kuralı ve başlangıç kuralı eşikleri sabit; proje bazında değiştirilemiyor (K-010/2). Düzeltme
   önerisi (hangi parametre hangi değere) üretilmiyor; yalnız etkili parametreler (`levers`) listeleniyor.
 - Gate VD'nin doğrusal lastik modeli taşınmadı. MF 6.1 dosyası olmayan bir Gate VD projesi içe aktarılabilir, ama denge
   modülleri lastik dosyası atanana kadar çalışmaz (eksik girdi hatası verir, sessizce varsayılan kullanmaz).
-- Kinematik yalnız sol ön köşe (çift salıncak, pushrod, ön rot). Arka süspansiyon, gövde yalpasıyla birleşik
-  süpürme, direksiyonla birlikte bump ve 3B görünüm henüz yok (Faz 3c–3d).
+- Kinematik sol ön (çift salıncak, pushrod, ön rot) ve sol arka köşe (çift salıncak, pushrod, toe link). Arka
+  bağlantı yükleri, direksiyonla birlikte bump, sağ-sol asimetrisi, 3B görünüm ve STEP içe aktarma henüz yok (Faz 3d).
+- **FS07C arka sert noktaları yer tutucu** (K-016): CAD'den ölçülene kadar arka köşeye dayanan altı gereksinim ve
+  arka eğriler geçicidir; arka tutarlılık kontrolleri yer tutucu o hedeflere göre çözüldüğü için zaten geçer.
+- Arka yüklü yarıçap öndekiyle aynı alınıyor (ayrı parametre yok).
+- Yalpa eğrisi sabit yalpa merkezli: gövde yalpa ederken roll center göçü ve lastik esnemesi hesaba girmiyor.
 - KPI, kaster, roll center gibi değerler sert noktalardan kendiliğinden güncellenmez (K-015/4); "sert noktalardan
   güncelle" önerisiyle kaydedilir.
 - Bağlantı yükleri statik; darbe ve yorulma katsayıları, burç esnekliği yok.

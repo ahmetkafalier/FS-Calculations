@@ -63,7 +63,9 @@ HTTP: `GET /requirements` kataloğu, `POST /projects/{p}/requirements` raporu ve
 3. Dayanağı ve kaynağı doldur; FS kuralında kural maddesi zorunlu (katalog bütünlük testi).
 4. Gate VD karşılığı varsa `gatevd` başlığını yaz; regresyon testi durumu karşılaştırır.
 
-## Katalog (80 gereksinim)
+## Katalog (86 gereksinim)
+
+(VEP): Gate VD'de karşılığı yok, VEP ekledi (K-016/7).
 
 | Gate | Kimlik | Gereksinim | Dayanak | Sınır (ihlalde) |
 | --- | --- | --- | --- | --- |
@@ -117,6 +119,12 @@ HTTP: `GET /requirements` kataloğu, `POST /projects/{p}/requirements` raporu ve
 | V9 | `vd.understeer_band_with_roll_steer` | Understeer gradyanı (ön roll steer dahil) hedef bandında | Tasarım hedefi | ≥ `targets.understeer_gradient_min` (kalır); ≤ `targets.understeer_gradient_max` (kalır) |
 | V9 | `vd.ball_joints_in_rim` | Rotiller jant içinde (10 mm gövde payıyla) | Başlangıç kuralı | ≤ `wheel.rim_inner_radius` − 10 mm (kalır) |
 | V9 | `vd.pushrod_angle` | Pushrod yatayla ≥ 20° | Başlangıç kuralı | ≥ 20 ° (uyarı) |
+| V9 | `hardpoints.rear_roll_center` (VEP) | Sert noktalardan arka roll center ↔ V4 hedefi (±5 mm) | Tutarlılık | ≤ 5 mm (kalır) |
+| V9 | `hardpoints.rear_camber_recovery` (VEP) | Sert noktalardan arka kamber geri kazanımı ↔ V4 hedefi (±0,05) | Tutarlılık | ≤ 0,05 (kalır) |
+| V9 | `vd.rear_bump_steer` (VEP) | Arka bump steer: ±25 mm'de toe değişimi ≤ 0,1° (0,25° üstü kalır) | Başlangıç kuralı | ≤ 0,1 ° (uyarı); ≤ 0,25 ° (kalır) |
+| V9 | `vd.understeer_band_with_both_roll_steer` (VEP) | Understeer gradyanı (ön ve arka roll steer dahil) hedef bandında | Tasarım hedefi | ≥ `targets.understeer_gradient_min` (kalır); ≤ `targets.understeer_gradient_max` (kalır) |
+| V9 | `vd.rear_ball_joints_in_rim` (VEP) | Arka rotiller jant içinde (10 mm gövde payıyla) | Başlangıç kuralı | ≤ `wheel.rim_inner_radius` − 10 mm (kalır) |
+| V9 | `vd.rear_pushrod_angle` (VEP) | Arka pushrod yatayla ≥ 20° | Başlangıç kuralı | ≥ 20 ° (uyarı) |
 | S1 | `mass.total_vs_budget` | Entegre kütle ≤ VD kütle bütçesi | Tasarım hedefi | ≤ `vehicle.mass_total` + 0,5 kg (kalır) |
 | S1 | `mass.front_fraction` | Entegre ağırlık dağılımı VD hedefinin ±1 puanında | Tasarım hedefi | ≤ 1 % (kalır) |
 | S1 | `mass.cg_height` | Entegre CG yüksekliği ≤ VD hedefi + 5 mm | Tasarım hedefi | ≤ `vehicle.cg_height` + 5 mm (kalır) |

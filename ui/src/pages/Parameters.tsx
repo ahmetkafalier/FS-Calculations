@@ -14,6 +14,7 @@ const SOURCE_TONE: Record<Source, string> = {
   estimated: 'warn',
   design_target: 'accent',
   imported: 'muted',
+  placeholder: 'fail',
 };
 
 export default function Parameters({ route }: { route: Route }) {
@@ -266,7 +267,14 @@ function EditDialog({ p, onClose }: { p: ParamRow; onClose: () => void }) {
   const [vals, setVals] = useState<string[]>(start.map((x) => String(x).replace('.', ',')));
   // İçe aktarılmış bir değeri değiştiren kişi artık onu içe aktarmıyor: kaynak bilinçli seçilsin diye öneri değişir.
   const [source, setSource] = useState<Source>(
-    staged?.source ?? (p.source === 'imported' ? (p.group === 'targets' ? 'design_target' : 'estimated') : p.source),
+    staged?.source ??
+      (p.source === 'imported'
+        ? p.group === 'targets'
+          ? 'design_target'
+          : 'estimated'
+        : p.source === 'placeholder'
+          ? 'design_target' // yer tutucunun yerine gelen değer çoğunlukla CAD tasarım değeridir; kişi değiştirebilir
+          : p.source),
   );
   const [note, setNote] = useState(staged?.note ?? '');
   const nums = vals.map((v) => Number(v.replace(',', '.')));
@@ -415,6 +423,8 @@ function DerivedBanner() {
   if (!d || !d.available) return null;
   const diff = d.rows.filter((r) => r.differs);
   if (diff.length === 0) return null;
+  // Yer tutucu sert noktalardan hesaplanan değer "hesaplanmış" diye kaydedilmez: yer tutucu gerçek veriye dönüşmesin.
+  const real = diff.filter((r) => !r.provisional?.length);
   const live = st.backend?.mode === 'live';
   return (
     <Card className="border-info/40">
@@ -423,6 +433,8 @@ function DerivedBanner() {
           <span className="font-medium">Sert noktalardan hesaplanan {diff.length} değer girilenden farklı.</span>{' '}
           <span className="text-fg-2">
             KPI, kaster, roll center gibi değerler hâlâ elle girilenle hesaplanıyor; istersen hesaplananı kaydet.
+            {real.length < diff.length &&
+              ` ${diff.length - real.length} değer yer tutucu sert noktalardan geliyor, kaydedilmez.`}
           </span>
         </div>
         <Button size="sm" variant="ghost" onClick={() => setOpen(!open)}>
@@ -431,10 +443,10 @@ function DerivedBanner() {
         <Button
           size="sm"
           variant="primary"
-          disabled={!live}
+          disabled={!live || real.length === 0}
           title={live ? '' : 'Önizlemede değiştirilemez'}
           onClick={() =>
-            diff.forEach((r) =>
+            real.forEach((r) =>
               st.stage({
                 id: r.param_id,
                 name: r.name,
@@ -442,7 +454,7 @@ function DerivedBanner() {
                 unit: r.unit,
                 unit_label: r.unit_label,
                 source: 'calculated',
-                note: `${r.from_output} ${d.module_version ?? ''}, analiz ${d.analysis_id?.slice(0, 8) ?? ''}`,
+                note: `${r.from_output} ${r.module_version ?? d.module_version ?? ''}, analiz ${d.analysis_id?.slice(0, 8) ?? ''}`,
                 previous: r.current,
               }),
             )
@@ -458,6 +470,11 @@ function DerivedBanner() {
               <tr key={r.param_id}>
                 <td className="px-4 py-1.5">
                   {r.name}
+                  {r.provisional?.length ? (
+                    <Badge tone="fail" className="ml-2">
+                      Geçici
+                    </Badge>
+                  ) : null}
                   <div>
                     <Mono>{r.from_output}</Mono>
                   </div>

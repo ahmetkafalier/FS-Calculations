@@ -168,6 +168,7 @@ def display_outputs(record: AnalysisRecord, engine: Engine, units: str = "fs_eng
                 "equations": [e.model_dump(mode="json") for e in spec.equations],
                 "references": [r.citation + (f", {r.location}" if r.location else "") for r in spec.references],
                 "input_sources": run.input_sources,
+                "placeholder_inputs": run.placeholder_inputs,
                 "duration_ms": run.duration_ms,
                 "error": getattr(run, "error", None),
             }
@@ -271,6 +272,7 @@ def snapshot(
         "comparison": compare(s, engine, [r["id"] for r in scenario_rows(s)][:6], units),
         **_advice(s, engine, scenario, units, rep),
         "derived": derived_updates(s, engine, scenario, units),
+        "curves": kinematic_curves(s, scenario),
     }
 
 
@@ -462,6 +464,8 @@ DERIVED = (
     ("suspension_kinematics.steering_arm_angle", "steering.arm_angle"),
     ("suspension_kinematics.rack_inner_joint_x", "steering.rack_inner_joint_x"),
     ("suspension_kinematics.rack_inner_joint_y", "steering.rack_inner_joint_y"),
+    ("rear_suspension_kinematics.roll_center_height", "suspension.roll_center_height_rear"),
+    ("rear_suspension_kinematics.camber_recovery", "suspension.camber_recovery_rear"),
 )
 
 
@@ -471,16 +475,25 @@ def derived_updates(
     """Sert noktalardan hesaplanan değerler ile girilen değerler; farklı olanlar güncelleme önerisidir.
 
     Hesap zinciri bilinçli olarak otomatik bağlanmaz (K-015): girilen değer kişinin kararıdır. Kişi isterse bu
-    listeyi "Hesaplanmış" kaynağıyla ve analiz kimliği notuyla kaydeder.
+    listeyi "Hesaplanmış" kaynağıyla ve analiz kimliği notuyla kaydeder. Yer tutucu sert noktalardan gelen satırlar
+    ``provisional`` işaretlidir ve kaydedilmesi önerilmez (yer tutucu, hesaplanmış veriye dönüşmemeli).
     """
     params = s.resolve(scenario)
     rec = engine.run(params, asset_resolver=s.asset_path)
-    run = next((r for r in rec.runs if r.module_id == "suspension_kinematics"), None)
-    if run is None or run.status.value not in ("success", "warning"):
-        why = "; ".join(d.message for d in run.diagnostics) if run else "modül yok"
-        return {"available": False, "note": f"Kinematik hesaplanamadı: {why}", "rows": []}
+    runs = {r.module_id: r for r in rec.runs}
     rows = []
+    notes = []
+    any_ok = False
     for out, pid in DERIVED:
+        mid = out.split(".")[0]
+        run = runs.get(mid)
+        if run is None or run.status.value not in ("success", "warning"):
+            why = _why(run.diagnostics) if run else "modül yok"
+            note = f"{mid} hesaplanamadı: {why}"
+            if note not in notes:
+                notes.append(note)
+            continue
+        any_ok = True
         x = run.outputs[out]
         d = CATALOG.get(pid)
         unit = _unit(d.dimension, units, d.display_unit if units != "si" else None)
@@ -491,6 +504,7 @@ def derived_updates(
                 "param_id": pid,
                 "name": d.name,
                 "from_output": out,
+                "module_version": run.module_version,
                 "computed": _disp(x, unit, d.dimension),
                 "current": _disp(cv, unit, d.dimension) if cv is not None else None,
                 "unit": unit,
@@ -498,11 +512,81 @@ def derived_updates(
                 "differs": cv is None or not _close(float(x), float(cv)),
                 "delta": _disp(x, unit, d.dimension) - _disp(cv, unit, d.dimension) if cv is not None else None,
                 "source": cur.source.value if cur is not None else None,
+                "provisional": list(run.placeholder_inputs),
             }
         )
+    if not any_ok:
+        return {"available": False, "note": "Kinematik hesaplanamadı: " + " · ".join(notes), "rows": []}
     return {
         "available": True,
-        "module_version": run.module_version,
+        "module_version": runs["suspension_kinematics"].module_version if "suspension_kinematics" in runs else "",
         "analysis_id": rec.analysis_id,
         "rows": rows,
+        "notes": notes,
+    }
+
+
+def _why(diags: Any) -> str:
+    miss = [d.port for d in diags if d.code == "missing_input"]
+    rest = [d.message for d in diags if d.code != "missing_input"]
+    if miss:
+        rest.insert(0, f"{len(miss)} zorunlu girdi eksik ({', '.join(miss[:3])}{' …' if len(miss) > 3 else ''})")
+    return "; ".join(rest)
+
+
+BUMP_Z_MM = tuple(x / 2 for x in range(-60, 61, 5))  # −30 … +30 mm, 2,5 mm adım
+ROLL_DEG = tuple(x / 4 for x in range(0, 13))  # 0 … 3°
+
+
+def kinematic_curves(s: ProjectSession, scenario: str = "base") -> dict[str, Any]:
+    """Ön ve arka köşe için tekerlek yolu ve gövde yalpası eğrileri (derece, mm). Hesaplanamayan aks None.
+
+    Yalpa: dış teker z = +(t/2)·tanφ, iç teker z = −(t/2)·tanφ; yere göre kamber dış teker γ(z) + φ, iç teker
+    γ(z) − φ (+: üst dışa). Simetrik köşe ve rijit lastik varsayımı (suspension_kinematics ile aynı).
+    """
+    from .modules.kinematics import (
+        CORNER_INPUTS,
+        REAR_CORNER_INPUTS,
+        _corner,
+        _rear_corner,
+        corner_curves,
+    )
+
+    params = s.resolve(scenario)
+    rd = 180 / math.pi
+
+    def axle(ports: Any, build: Any, track_id: str) -> dict[str, Any] | None:
+        ids = [p.id for p in ports]
+        if any(i not in params for i in ids):
+            miss = [i for i in ids if i not in params]
+            return {"error": f"{len(miss)} girdi eksik: " + ", ".join(miss[:3]) + (" …" if len(miss) > 3 else "")}
+        vals: dict[str, Any] = {}
+        for i in ids:
+            v = params[i].value
+            vals[i] = list(v) if isinstance(v, tuple) else v
+        try:
+            k = build(vals)
+        except ValueError as e:
+            return {"error": str(e)}
+        b = corner_curves(k, BUMP_Z_MM)
+        t = float(vals[track_id])
+        outer, inner = [], []
+        for ph in ROLL_DEG:
+            z = (t / 2) * math.tan(ph / rd) * 1e3
+            co = corner_curves(k, (z, -z))["camber"]
+            outer.append(None if co[0] is None else co[0] * rd + ph)
+            inner.append(None if co[1] is None else co[1] * rd - ph)
+        return {
+            "toe": [None if v is None else v * rd for v in b["toe"]],
+            "camber": [None if v is None else v * rd for v in b["camber"]],
+            "roll_outer_camber": outer,
+            "roll_inner_camber": inner,
+            "provisional": sorted(i for i in ids if params[i].source.value == "placeholder"),
+        }
+
+    return {
+        "bump_z_mm": list(BUMP_Z_MM),
+        "roll_deg": list(ROLL_DEG),
+        "front": axle(CORNER_INPUTS, _corner, "vehicle.track_front"),
+        "rear": axle(REAR_CORNER_INPUTS, _rear_corner, "vehicle.track_rear"),
     }

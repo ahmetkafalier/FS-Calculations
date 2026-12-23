@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from ..calc.spec import (
     Assumption,
@@ -26,10 +26,33 @@ from ..params import ValidationStatus, ValueKind
 from ..units import Dimension as D
 from .tire_balance import TIRE_INPUTS, load_tire
 
-__all__ = ["HARDPOINTS", "LinkLoads", "SuspensionKinematics", "corner_geometry"]
+__all__ = [
+    "HARDPOINTS",
+    "REAR_HARDPOINTS",
+    "LinkLoads",
+    "RearSuspensionKinematics",
+    "SuspensionKinematics",
+    "corner_curves",
+    "corner_geometry",
+    "rear_corner_geometry",
+]
 
 Vec = tuple[float, float, float]
 
+# Köşe içinde genel adlar; ön köşede "tie_rod" ön rot, arka köşede toe link.
+CORNER_POINTS = (
+    "lower_front_pivot",
+    "lower_rear_pivot",
+    "lower_ball_joint",
+    "upper_front_pivot",
+    "upper_rear_pivot",
+    "upper_ball_joint",
+    "tie_rod_inner",
+    "tie_rod_outer",
+    "pushrod_inner",
+    "pushrod_outer",
+)
+REAR_HARDPOINTS = tuple("rear_" + k.replace("tie_rod", "toe_link") for k in CORNER_POINTS)
 HARDPOINTS = (
     "front_lower_front_pivot",
     "front_lower_rear_pivot",
@@ -126,19 +149,17 @@ class _Pose:
 class _Corner:
     """Gate VD suspension3d ile aynı çözüm: alt salıncak açısı θ ve kremayer kayması s → upright konumu."""
 
-    def __init__(self, hp: Mapping[str, Vec], camber: float, track: float, rl: float) -> None:
-        self.A1, self.A2, self.L0 = (
-            hp["front_lower_front_pivot"],
-            hp["front_lower_rear_pivot"],
-            hp["front_lower_ball_joint"],
-        )
-        self.B1, self.B2, self.U0 = (
-            hp["front_upper_front_pivot"],
-            hp["front_upper_rear_pivot"],
-            hp["front_upper_ball_joint"],
-        )
-        self.T1, self.T20 = hp["front_tie_rod_inner"], hp["front_tie_rod_outer"]
-        self.P1, self.P20 = hp["front_pushrod_inner"], hp["front_pushrod_outer"]
+    def __init__(self, hp: Mapping[str, Vec], camber: float, track: float, rl: float, x0: float = 0.0) -> None:
+        """hp: CORNER_POINTS adlarıyla taşıt koordinatlarında noktalar; x0: bu aksın x konumu (ön aks 0, arka −L).
+
+        Çözüm aks merkezine taşınmış koordinatlarda yapılır (x' = x − x0); ön akste taşıma yoktur.
+        """
+        if x0:
+            hp = {k: (v[0] - x0, v[1], v[2]) for k, v in hp.items()}
+        self.A1, self.A2, self.L0 = hp["lower_front_pivot"], hp["lower_rear_pivot"], hp["lower_ball_joint"]
+        self.B1, self.B2, self.U0 = hp["upper_front_pivot"], hp["upper_rear_pivot"], hp["upper_ball_joint"]
+        self.T1, self.T20 = hp["tie_rod_inner"], hp["tie_rod_outer"]
+        self.P1, self.P20 = hp["pushrod_inner"], hp["pushrod_outer"]
         ga = -camber  # negatif kamber: dönüş ekseni yukarı bakar
         self.W0: Vec = (0.0, track / 2, rl)
         self.S0: Vec = (0.0, math.cos(ga), math.sin(ga))
@@ -268,8 +289,13 @@ class _Corner:
         return f, lbj, ubj
 
 
-def _hp(i: Mapping[str, Any]) -> dict[str, Vec]:
-    return {k: tuple(i[f"hardpoints.{k}"]) for k in HARDPOINTS}
+def _hp(i: Mapping[str, Any], names: Sequence[str] = HARDPOINTS) -> dict[str, Vec]:
+    """Parametrelerden köşe noktaları; anahtarlar CORNER_POINTS adlarıdır."""
+    out: dict[str, Vec] = {}
+    for g, n in zip(CORNER_POINTS, names, strict=True):
+        v = i[f"hardpoints.{n}"]
+        out[g] = (float(v[0]), float(v[1]), float(v[2]))
+    return out
 
 
 HP_INPUTS = tuple(PortSpec(id=f"hardpoints.{k}", dimension=D.LENGTH, kind=ValueKind.VECTOR3) for k in HARDPOINTS)
@@ -290,9 +316,55 @@ def _corner(i: Mapping[str, Any]) -> _Corner:
     return k
 
 
+def _rear_corner(i: Mapping[str, Any]) -> _Corner:
+    k = _Corner(
+        _hp(i, REAR_HARDPOINTS),
+        i["suspension.static_camber_rear"],
+        i["vehicle.track_rear"],
+        i["tire.loaded_radius"],
+        x0=-i["vehicle.wheelbase"],
+    )
+    if k.pose(0.0, 0.0) is None:
+        raise ValueError(
+            "Arka süspansiyon mekanizması statik konumda kapanmıyor (salıncak ya da toe link boylarını ve sert "
+            "noktaları kontrol et)."
+        )
+    return k
+
+
+def rear_corner_geometry(i: Mapping[str, Any], roll_gradient: float) -> dict[str, float]:
+    """Arka köşe; roll steer katkısı ön akstakinin tersi işaretle (dış arka teker toe-out → oversteer)."""
+    g = _geometry(_rear_corner(i), roll_gradient)
+    g["roll_steer_understeer"] = -g["roll_steer_understeer"]
+    return g
+
+
+def corner_curves(k: _Corner, z_mm: Sequence[float]) -> dict[str, list[float | None]]:
+    """Tekerlek yoluna göre toe ve kamber (statiğe göre değil, mutlak; rad). Çözülemeyen noktada None."""
+    p0 = k.pose(0.0, 0.0)
+    assert p0 is not None
+    toe: list[float | None] = []
+    cam: list[float | None] = []
+    for zmm in z_mm:
+        t = k.theta_at(zmm / 1e3)
+        p = k.pose(t, 0.0) if t is not None else None
+        if p is None:
+            toe.append(None)
+            cam.append(None)
+            continue
+        a = k.angles(p)
+        toe.append(a[0])
+        cam.append(a[1])
+    return {"toe": toe, "camber": cam}
+
+
 def corner_geometry(i: Mapping[str, Any], roll_gradient: float) -> dict[str, float]:
-    """Statik geometri ve tekerlek yolu süpürmesi; çıktı sözlüğü (SI)."""
-    k = _corner(i)
+    """Ön köşe: statik geometri ve tekerlek yolu süpürmesi; çıktı sözlüğü (SI)."""
+    return _geometry(_corner(i), roll_gradient)
+
+
+def _geometry(k: _Corner, roll_gradient: float) -> dict[str, float]:
+    """Bir köşenin statik geometrisi ve süpürmesi. roll_steer_understeer ön aks işaretiyledir (arka için −)."""
     p0 = k.pose(0.0, 0.0)
     assert p0 is not None
     toe0, cam0 = k.angles(p0)
@@ -547,3 +619,91 @@ class LinkLoads(CalculationModule):
             out[f"link_loads.{c}_lower_ball_joint"] = lbj
             out[f"link_loads.{c}_upper_ball_joint"] = ubj
         return ComputeResult(outputs=out)
+
+
+REAR_CORNER_INPUTS = (
+    *(PortSpec(id=f"hardpoints.{k}", dimension=D.LENGTH, kind=ValueKind.VECTOR3) for k in REAR_HARDPOINTS),
+    PortSpec(id="suspension.static_camber_rear", dimension=D.ANGLE),
+    PortSpec(id="vehicle.track_rear", dimension=D.LENGTH),
+    PortSpec(id="vehicle.wheelbase", dimension=D.LENGTH),
+    PortSpec(id="tire.loaded_radius", dimension=D.LENGTH),
+)
+
+
+class RearSuspensionKinematics(CalculationModule):
+    """Sol arka köşe; ön köşeyle aynı çözücü, rot yerine sabit toe link (direksiyon yok)."""
+
+    _OUT = (
+        ("bump_steer_gradient", D.ANGLE_PER_LENGTH, "Tekerlek yolunun ortasında dtoe/dz; + toe-out"),
+        ("bump_camber_gradient", D.ANGLE_PER_LENGTH, "dγ/dz, ortada"),
+        ("max_bump_steer", D.ANGLE, "±25 mm tekerlek yolunda en büyük toe değişimi"),
+        ("toe_at_bump_20", D.ANGLE, "+20 mm tekerlek yolunda toe değişimi"),
+        ("kingpin_inclination", D.ANGLE, "Upright ekseninin önden eğimi (alt–üst rotil)"),
+        ("caster", D.ANGLE, "Upright ekseninin yandan eğimi"),
+        ("scrub_radius", D.LENGTH, "Kamber dahil temas noktasından"),
+        ("instant_center_y", D.LENGTH, "Önden görünüş anlık merkez, yanal"),
+        ("instant_center_z", D.LENGTH, "Önden görünüş anlık merkez, yükseklik"),
+        ("roll_center_height", D.LENGTH, "Arka roll center yüksekliği"),
+        ("front_view_swing_arm", D.LENGTH, "Temas noktasından anlık merkeze yanal uzaklık"),
+        ("camber_recovery", D.DIMENSIONLESS, "Gövde yalpası başına kamber kazancı, −(dγ/dz)·t/2"),
+        ("roll_steer_understeer", D.ANGLE_PER_ACCELERATION, "Arka roll steer'in K'ya katkısı (dış teker toe-out → −)"),
+        ("lower_ball_joint_radius", D.LENGTH, "Alt rotilin teker ekseninden radyal uzaklığı"),
+        ("upper_ball_joint_radius", D.LENGTH, "Üst rotilin teker ekseninden radyal uzaklığı"),
+        ("toe_link_outer_radius", D.LENGTH, "Toe link dış mafsalının teker ekseninden radyal uzaklığı"),
+        ("pushrod_angle_from_horizontal", D.ANGLE, "Pushrod ekseninin yatay düzlemle açısı"),
+        ("static_toe", D.ANGLE, "Sert noktalardan statik toe"),
+        ("static_camber", D.ANGLE, "Sert noktalardan statik kamber (girdiyle aynı olmalı)"),
+    )
+    _FROM: ClassVar[dict[str, str]] = {"toe_link_outer_radius": "tie_rod_outer_radius"}
+    spec = ModuleSpec(
+        id="rear_suspension_kinematics",
+        version="1.0.0",
+        title="Arka süspansiyon kinematiği: sert noktalardan roll center, bump steer, kamber kazancı",
+        description=(
+            "Çift salıncaklı, toe linkli sol arka köşenin sert noktalarından önden görünüş anlık merkezi ve roll "
+            "center; ±30 mm tekerlek yolunda toe ve kamber değişimi; arka roll steer'in understeer gradyanına "
+            "katkısı; rotillerin teker ekseninden uzaklığı ve pushrod açısı."
+        ),
+        method=(
+            "Ön köşeyle aynı çözücü (suspension_kinematics), noktalar arka aks merkezine taşınmış koordinatlarda; "
+            "toe link iç ucu sabit."
+        ),
+        inputs=(*REAR_CORNER_INPUTS, PortSpec(id="targets.roll_gradient", dimension=D.ANGLE_PER_ACCELERATION)),
+        outputs=tuple(PortSpec(id=f"rear_suspension_kinematics.{k}", dimension=d, description=t) for k, d, t in _OUT),
+        equations=(
+            Equation(
+                id="roll_center",
+                latex="h_{RC} = z_C + (z_{IC} - z_C)\\frac{0 - y_C}{y_{IC} - y_C}",
+                description="Temas noktasından anlık merkeze çizilen doğrunun araç eksenini kestiği yükseklik",
+                references=("milliken_rcvd",),
+            ),
+            Equation(
+                id="roll_steer_rear",
+                latex="K_{rs,r} = -\\frac{d\\delta_r}{dz}\\,\\frac{t_r}{2}\\,\\varphi'",
+                description="Arka roll steer katkısı; dış arka tekerin toe-out'u arka aksı dönüşün dışına çevirir "
+                "(oversteer). Gillespie 8.3: K_rs = (ε_f − ε_r)·φ'.",
+                references=("gillespie",),
+            ),
+            Equation(
+                id="camber_recovery",
+                latex="k_\\gamma = -\\frac{d\\gamma}{dz}\\,\\frac{t_r}{2}",
+                description="Gövde yalpası başına kamber kazancı",
+                references=("milliken_rcvd",),
+            ),
+        ),
+        assumptions=(
+            Assumption(id="rigid_links", text="Bağlantılar rijit, mafsallar ideal küresel; burç esnemesi yok."),
+            Assumption(id="symmetric", text="Sağ köşe sol köşenin aynası; yalpada iki köşe zıt yönde aynı yolu yapar."),
+            Assumption(id="tyre_contact", text="Temas noktası yüklü yarıçap kadar aşağıda; lastik deformasyonu yok."),
+            Assumption(id="same_tyre", text="Arka yüklü yarıçap öndekiyle aynı (ayrı parametre yok)."),
+        ),
+        references=(REF_MILLIKEN_K, REF_GILLESPIE_K),
+        validation=ValidationStatus.UNVERIFIED,
+    )
+
+    def compute(self, inputs: Mapping[str, Any], ctx: ComputeContext) -> ComputeResult:
+        g = rear_corner_geometry(inputs, inputs["targets.roll_gradient"])
+        return ComputeResult(
+            outputs={f"rear_suspension_kinematics.{k}": g[self._FROM.get(k, k)] for k, _, _ in self._OUT},
+            solver={"pose": "Newton, |kısıt| < 1e-9 m", "sweep": "z ∈ {±30, ±20, ±10, ±5, 0} mm"},
+        )

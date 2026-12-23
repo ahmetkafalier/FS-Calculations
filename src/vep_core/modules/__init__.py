@@ -1,6 +1,6 @@
 from ..calc.engine import Engine
 from .aero_brakes import AeroPerformance, BrakeHydraulics, Braking, CornerEntry
-from .kinematics import LinkLoads, SuspensionKinematics
+from .kinematics import LinkLoads, RearSuspensionKinematics, SuspensionKinematics
 from .powertrain import Acceleration, Endurance, MassBudget, Powertrain, Restrictor
 from .static import RollGeometry, StaticLoads, StaticStability
 from .steering import SteeringEffort, SteeringKinematics, SteeringTargets, WheelGeometry
@@ -18,6 +18,7 @@ __all__ = [
     "LinkLoads",
     "MassBudget",
     "Powertrain",
+    "RearSuspensionKinematics",
     "Restrictor",
     "RollGeometry",
     "RollStiffness",
@@ -55,6 +56,7 @@ def default_engine() -> Engine:
             WheelGeometry(),
             SteeringEffort(),
             SuspensionKinematics(),
+            RearSuspensionKinematics(),
             LinkLoads(),
             MassBudget(),
             Powertrain(),

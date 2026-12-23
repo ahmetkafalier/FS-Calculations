@@ -46,6 +46,17 @@ describe('önizleme modu', () => {
     expect(screen.getByRole('button', { name: /Analizi çalıştır/ })).toBeDisabled();
   });
 
+  it('yer tutucuları ve geçici sonuçları açıkça gösterir', async () => {
+    mount(snapshotBackend({ fs_engineering: SNAP }));
+    expect(await screen.findByText(/10 parametre yer tutucu; 6 gereksinim sonucu geçici/)).toBeInTheDocument();
+    expect(screen.getByTitle(/V9 · Sert noktalar/)).toHaveTextContent('6 geçici');
+    act(() => {
+      window.location.hash = '#/requirements?gate=V9';
+    });
+    await screen.findByText(/Arka bump steer/);
+    expect(screen.getAllByText('Geçici').length).toBe(6);
+  });
+
   it('parametreler salt okunur', async () => {
     window.location.hash = '#/parameters';
     mount(snapshotBackend({ fs_engineering: SNAP }));

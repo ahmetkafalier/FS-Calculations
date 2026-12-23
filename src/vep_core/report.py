@@ -57,12 +57,19 @@ BASIS = {
     "rule_of_thumb": "Başlangıç kuralı",
     "consistency": "Tutarlılık",
 }
+
+
+def _prov(r: Any) -> str:
+    return ' <span class="b fail">GEÇİCİ</span>' if r.provisional else ""
+
+
 SOURCE = {
     "measured": "Ölçülmüş",
     "calculated": "Hesaplanmış",
     "estimated": "Tahmini",
     "design_target": "Tasarım hedefi",
     "imported": "İçe aktarılmış",
+    "placeholder": "Yer tutucu",
 }
 VALIDATION = {
     "unverified": "Doğrulanmamış",
@@ -180,7 +187,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
 .u{color:var(--fg3);font-size:.92em}
 .b{display:inline-block;border-radius:5px;padding:0 6px;font-size:10.5px;font-weight:600;line-height:17px;white-space:nowrap}
 .pass{background:var(--pass2);color:var(--pass)}.warn{background:var(--warn2);color:var(--warn)}
-.fail{background:var(--fail2);color:var(--fail)}.info{background:var(--info2);color:var(--info)}
+.fail{background:var(--fail2);color:var(--fail)}.warnbox{border:1px solid var(--fail);background:var(--fail2);padding:8px 10px;border-radius:6px}.info{background:var(--info2);color:var(--info)}
 .ne{background:var(--ne2);color:var(--ne)}.muted{background:var(--muted2);color:var(--muted)}
 .acc{background:#e8f0fe;color:var(--acc)}
 .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);
@@ -285,6 +292,15 @@ def build_report(
 
     # 1. özet
     a('<h2 id="ozet" class="keep">1. Özet</h2>')
+    prov = [r for r in res if r.provisional]
+    if prov:
+        phs = sorted({p for r in prov for p in r.provisional})
+        a(
+            f'<p class="warnbox"><b>{len(prov)} sonuç geçici.</b> {len(phs)} parametre yer tutucu değer taşıyor '
+            "(gerçek veri değil, akışı çalıştırmak için kondu): "
+            + ", ".join(f"<code>{_e(p)}</code>" for p in phs)
+            + ". Bu parametrelere dayanan sonuçlar tasarım kararına dayanak olmaz; tablolarda “GEÇİCİ” işaretli.</p>"
+        )
     a(
         '<div class="counts">'
         + "".join(
@@ -313,7 +329,13 @@ def build_report(
             _table(
                 ["Durum", "Gate", "Gereksinim", "Değer ve sınır", "Dayanak"],
                 [
-                    [_badge(r.status.value, STATUS), r.gate, _e(r.title), _e(r.message), BASIS[r.basis.value]]
+                    [
+                        _badge(r.status.value, STATUS),
+                        r.gate,
+                        _e(r.title) + _prov(r),
+                        _e(r.message),
+                        BASIS[r.basis.value],
+                    ]
                     for r in bad
                 ],
             )
@@ -355,7 +377,7 @@ def build_report(
                 trs.append(
                     [
                         _badge(r.status.value, STATUS),
-                        _e(r.title) + f"<br><code>{_e(r.id)}</code>",
+                        _e(r.title) + _prov(r) + f"<br><code>{_e(r.id)}</code>",
                         f'<span class="r">{_u(r.display_value, r.unit_label)}</span>',
                         bounds,
                         BASIS[r.basis.value]

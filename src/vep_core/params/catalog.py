@@ -11,6 +11,8 @@ from collections.abc import Iterable, Iterator
 from ..units import Dimension as D
 from .model import Limits, ParameterDefinition, ParameterValue, ValueKind
 
+_REAR_HP = "Sol arka köşe. x ileri, y sola, z yukarı; orijin ön aks merkezinin zemindeki izdüşümü (arka aks x ≈ −L)."
+
 __all__ = ["CATALOG", "Catalog", "UnknownParameterError"]
 
 
@@ -1242,6 +1244,97 @@ CATALOG = Catalog(
             kind=ValueKind.VECTOR3,
             display_unit="mm",
             limits=Limits(min=-2.0, max=2.0),
+        ),
+        # --- Arka sert noktalar (Faz 3c); _REAR_HP aşağıda modül düzeyinde
+        ParameterDefinition(
+            id="hardpoints.rear_lower_front_pivot",
+            name="Arka alt salıncak ön iç mafsal",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_lower_rear_pivot",
+            name="Arka alt salıncak arka iç mafsal",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_lower_ball_joint",
+            name="Arka alt rotil (dış)",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_upper_front_pivot",
+            name="Arka üst salıncak ön iç mafsal",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_upper_rear_pivot",
+            name="Arka üst salıncak arka iç mafsal",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_upper_ball_joint",
+            name="Arka üst rotil (dış)",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_toe_link_inner",
+            name="Arka toe link iç mafsalı (şasi)",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_toe_link_outer",
+            name="Arka toe link dış mafsalı (upright)",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_pushrod_inner",
+            name="Arka pushrod iç ucu (rocker)",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
+        ),
+        ParameterDefinition(
+            id="hardpoints.rear_pushrod_outer",
+            name="Arka pushrod dış ucu (upright/salıncak)",
+            description=_REAR_HP,
+            dimension=D.LENGTH,
+            kind=ValueKind.VECTOR3,
+            display_unit="mm",
+            limits=Limits(min=-3.0, max=2.0),
         ),
         # --- Lastik
         ParameterDefinition(

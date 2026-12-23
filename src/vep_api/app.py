@@ -398,3 +398,13 @@ def view_derived(project: str, scenario: str = "base", units: str = "fs_engineer
         return views.derived_updates(s, ENGINE, scenario, _units(units))
     except (ProjectError, KeyError) as e:
         raise HTTPException(404, str(e)) from e
+
+
+@app.get("/view/curves")
+def view_curves(project: str, scenario: str = "base") -> dict[str, Any]:
+    """Ön ve arka köşe kinematik eğrileri: tekerlek yolu (toe, kamber) ve gövde yalpası (yere göre kamber)."""
+    s = _open(project)
+    try:
+        return views.kinematic_curves(s, scenario)
+    except (ProjectError, KeyError) as e:
+        raise HTTPException(404, str(e)) from e

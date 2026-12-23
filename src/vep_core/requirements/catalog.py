@@ -894,6 +894,123 @@ REQUIREMENTS: tuple[Requirement, ...] = (
         levers=("hardpoints.front_pushrod_outer", "hardpoints.front_pushrod_inner"),
         gatevd="Pushrod açısı",
     ),
+    # ------------------------------------------------------------------ V9 arka köşe (Faz 3c)
+    R(
+        "hardpoints.rear_roll_center",
+        "V9",
+        VD,
+        "Sert noktalardan arka roll center ↔ V4 hedefi (±5 mm)",
+        CON,
+        absdiff("rear_suspension_kinematics.roll_center_height", "suspension.roll_center_height_rear"),
+        (le(5 * MM),),
+        D.LENGTH,
+        rationale="Önden görünüş anlık merkezi ile temas noktasını birleştiren doğru (Milliken 17).",
+        levers=(
+            "suspension.roll_center_height_rear",
+            "hardpoints.rear_lower_front_pivot",
+            "hardpoints.rear_lower_rear_pivot",
+            "hardpoints.rear_upper_front_pivot",
+            "hardpoints.rear_upper_rear_pivot",
+        ),
+        related_gates=("V4",),
+    ),
+    R(
+        "hardpoints.rear_camber_recovery",
+        "V9",
+        VD,
+        "Sert noktalardan arka kamber geri kazanımı ↔ V4 hedefi (±0,05)",
+        CON,
+        absdiff("rear_suspension_kinematics.camber_recovery", "suspension.camber_recovery_rear"),
+        (le(0.05),),
+        D.DIMENSIONLESS,
+        rationale="Yalpa başına kamber kazancı = −(dγ/dz)·t/2.",
+        levers=(
+            "suspension.camber_recovery_rear",
+            "hardpoints.rear_upper_front_pivot",
+            "hardpoints.rear_upper_rear_pivot",
+        ),
+        related_gates=("V4",),
+    ),
+    R(
+        "vd.rear_bump_steer",
+        "V9",
+        VD,
+        "Arka bump steer: ±25 mm'de toe değişimi ≤ 0,1° (0,25° üstü kalır)",
+        ROT,
+        "rear_suspension_kinematics.max_bump_steer",
+        (le(0.1 * DEG, WARN), le(0.25 * DEG)),
+        D.ANGLE,
+        rationale="Arka teker yolda kendi kendine döner; ön akstaki eşikler arkaya da uygulandı (başlangıç kuralı).",
+        references=(R_MILLIKEN + ", 19.4",),
+        levers=("hardpoints.rear_toe_link_inner", "hardpoints.rear_toe_link_outer"),
+    ),
+    R(
+        "vd.understeer_band_with_both_roll_steer",
+        "V9",
+        VD,
+        "Understeer gradyanı (ön ve arka roll steer dahil) hedef bandında",
+        TGT,
+        (
+            (
+                lambda g: (
+                    g("steady_state_balance.understeer_gradient")
+                    + g("suspension_kinematics.roll_steer_understeer")
+                    + g("rear_suspension_kinematics.roll_steer_understeer")
+                )
+            ),
+            (
+                "steady_state_balance.understeer_gradient",
+                "suspension_kinematics.roll_steer_understeer",
+                "rear_suspension_kinematics.roll_steer_understeer",
+            ),
+        ),
+        (ge(K_MIN), le(K_MAX)),
+        D.ANGLE_PER_ACCELERATION,
+        rationale="K_rs = (ε_f − ε_r)·φ' (Gillespie 8.3): dış arka tekerin toe-out'u oversteer ekler.",
+        references=(R_GILLESPIE + ", 8.3",),
+        levers=(
+            "hardpoints.rear_toe_link_inner",
+            "hardpoints.rear_toe_link_outer",
+            "hardpoints.front_tie_rod_inner",
+            "hardpoints.front_tie_rod_outer",
+        ),
+        related_gates=("V3",),
+    ),
+    R(
+        "vd.rear_ball_joints_in_rim",
+        "V9",
+        VD,
+        "Arka rotiller jant içinde (10 mm gövde payıyla)",
+        ROT,
+        (
+            (
+                lambda g: max(
+                    g("rear_suspension_kinematics.lower_ball_joint_radius"),
+                    g("rear_suspension_kinematics.upper_ball_joint_radius"),
+                )
+            ),
+            (
+                "rear_suspension_kinematics.lower_ball_joint_radius",
+                "rear_suspension_kinematics.upper_ball_joint_radius",
+            ),
+        ),
+        (le("wheel.rim_inner_radius", offset=-10 * MM),),
+        D.LENGTH,
+        rationale="Tam kontrol için CAD'de jant profili ve tekerlek yolu gerekir (Milliken s.625).",
+        levers=("hardpoints.rear_lower_ball_joint", "hardpoints.rear_upper_ball_joint", "wheel.rim_inner_radius"),
+    ),
+    R(
+        "vd.rear_pushrod_angle",
+        "V9",
+        VD,
+        "Arka pushrod yatayla ≥ 20°",
+        ROT,
+        "rear_suspension_kinematics.pushrod_angle_from_horizontal",
+        (ge(20 * DEG, WARN),),
+        D.ANGLE,
+        rationale="Yatay düzleme yakın pushrod teker yükü başına büyük eksenel kuvvet taşır.",
+        levers=("hardpoints.rear_pushrod_outer", "hardpoints.rear_pushrod_inner"),
+    ),
     # ------------------------------------------------------------------ S1 / A2 / P3 kütle bütçesi
     R(
         "mass.total_vs_budget",
@@ -1342,3 +1459,8 @@ assert len(_BY_ID) == len(REQUIREMENTS), "yinelenen gereksinim kimliği"
 
 def requirement(rid: str) -> Requirement:
     return _BY_ID[rid]
+
+
+# Gate VD'de karşılığı olmayan, VEP'in eklediği gereksinimler (Faz 3c arka köşe). Gate VD regresyonu bunları atlar;
+# Gate VD projesinden içe aktarılan projede arka sert noktalar olmadığı için "değerlendirilemedi" olurlar.
+VEP_EXTENSIONS: frozenset[str] = frozenset(r.id for r in REQUIREMENTS if r.gatevd is None)

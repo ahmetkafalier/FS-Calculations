@@ -140,6 +140,9 @@ class RequirementResult(BaseModel):
     related_gates: list[str] = Field(default_factory=list)
     references: list[str] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
+    provisional: list[str] = Field(
+        default_factory=list, description="Sonucun dayandığı yer tutucu parametreler; boş değilse sonuç geçicidir"
+    )
 
 
 class RequirementReport(BaseModel):

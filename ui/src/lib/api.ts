@@ -1,5 +1,6 @@
 // İki arka uç: canlı (vep serve / vite proxy) ve önizleme (snapshot JSON, salt okunur).
 import type {
+  Curves,
   Advice,
   Comparison,
   Derived,
@@ -35,6 +36,8 @@ export interface Backend {
   sweep(units: Units, scenario: string, param: string, range?: { lo?: number; hi?: number; points?: number }): Promise<Sweep>;
   applyChanges(reason: string, author: string, scope: string, changes: PendingChange[]): Promise<number | null>;
   derived(units: Units, scenario: string): Promise<Derived>;
+  /** Ön ve arka köşe kinematik eğrileri (birimden bağımsız: mm, derece). */
+  curves(scenario: string): Promise<Curves>;
   /** Raporun adresi (yeni sekmede açılır). */
   reportUrl(units: Units, scenario: string, compare: string[], author: string): string;
 }
@@ -79,6 +82,8 @@ export function liveBackend(project: string): Backend {
       post('view/sweep', { project, units, scenario, param, ...range }).then((r) => json<Sweep>(r)),
     derived: (units, scenario) =>
       fetch(`view/derived?${pq}&units=${units}&scenario=${encodeURIComponent(scenario)}`).then((r) => json<Derived>(r)),
+    curves: (scenario) =>
+      fetch(`view/curves?${pq}&scenario=${encodeURIComponent(scenario)}`).then((r) => json<Curves>(r)),
     reportUrl: (units, scenario, compare, author) =>
       `view/report?${pq}&units=${units}&scenario=${encodeURIComponent(scenario)}&compare=${compare
         .map(encodeURIComponent)
@@ -149,6 +154,11 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
     },
     reportUrl: () => 'report.html',
     derived: async (u) => pick(u).derived ?? { available: false, note: 'Önizlemede yok.', rows: [] },
+    curves: async () => {
+      const c = pick('fs_engineering').curves;
+      if (!c) throw new Error('Önizlemede eğri yok.');
+      return c;
+    },
     suggest: async (u, _sc, req) => {
       const a = pick(u).advice?.[req];
       if (!a) throw new Error('Önizlemede yalnız kaydedilmiş öneriler var. Bu gereksinim için yerelde `vep serve` kullan.');

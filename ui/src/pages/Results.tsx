@@ -2,11 +2,12 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useEffect, useMemo, useState } from 'react';
 
+import CurvesCard from '../components/CurvesCard';
 import { Badge, Card, CardHeader, cn, DOT, Mono } from '../components/ui';
-import { MODULE_STATUS, nf, VALIDATION } from '../lib/format';
+import { MODULE_STATUS, nf, SOURCE, VALIDATION } from '../lib/format';
 import { go, type Route } from '../lib/router';
 import { useStore } from '../lib/store';
-import type { ModuleView } from '../lib/types';
+import type { ModuleView, Source } from '../lib/types';
 
 function Tex({ src }: { src: string }) {
   const html = useMemo(() => {
@@ -56,7 +57,12 @@ export default function Results({ route }: { route: Route }) {
           ))}
         </div>
       </Card>
-      {m && <ModuleDetail m={m} focus={focus} />}
+      {m && (
+        <div className="min-w-0 space-y-4">
+          {(m.module_id === 'suspension_kinematics' || m.module_id === 'rear_suspension_kinematics') && <CurvesCard />}
+          <ModuleDetail m={m} focus={focus} />
+        </div>
+      )}
     </div>
   );
 }
@@ -88,8 +94,8 @@ function ModuleDetail({ m, focus }: { m: ModuleView; focus: string | null }) {
           <div className="flex flex-wrap gap-1.5 text-xs text-fg-3">
             Girdi kaynakları:
             {Object.entries(m.input_sources).map(([k, n]) => (
-              <Badge key={k}>
-                {k} {n}
+              <Badge key={k} tone={k === 'placeholder' ? 'fail' : 'muted'}>
+                {SOURCE[k as Source] ?? k} {n}
               </Badge>
             ))}
           </div>

@@ -149,6 +149,11 @@ function Row({
           <div className="text-sm">{r.title}</div>
           <div className="mt-0.5 text-xs text-fg-3">{r.message}</div>
         </div>
+        {r.provisional?.length ? (
+          <Badge tone="fail" className="shrink-0" >
+            <span title={`Yer tutucu girdiler: ${r.provisional.join(', ')}`}>Geçici</span>
+          </Badge>
+        ) : null}
         <Badge tone={r.basis === 'fs_rule' ? 'accent' : 'muted'} className="hidden sm:inline-flex">
           {BASIS[r.basis]}
         </Badge>

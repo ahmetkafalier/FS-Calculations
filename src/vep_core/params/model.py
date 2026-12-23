@@ -36,6 +36,7 @@ class DataSource(StrEnum):
     ESTIMATED = "estimated"  # Tahmini veri
     DESIGN_TARGET = "design_target"  # Tasarım hedefi
     IMPORTED = "imported"  # İçe aktarılmış veri
+    PLACEHOLDER = "placeholder"  # Yer tutucu: gerçek veri yok, akışı denemek için konmuş; dayanan her sonuç geçici
 
 
 class ValidationStatus(StrEnum):
@@ -152,4 +153,4 @@ class ParameterValue(BaseModel):
         return errs
 
 
-SourceLiteral = Literal["measured", "calculated", "estimated", "design_target", "imported"]
+SourceLiteral = Literal["measured", "calculated", "estimated", "design_target", "imported", "placeholder"]

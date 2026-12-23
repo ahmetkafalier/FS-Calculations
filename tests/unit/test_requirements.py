@@ -8,7 +8,7 @@ from vep_core.calc import ComputeContext, Engine
 from vep_core.modules import StaticStability, default_engine
 from vep_core.params import CATALOG, DataSource
 from vep_core.project import ProjectSession
-from vep_core.requirements import REQUIREMENTS, Basis, Bound, Requirement, Status, evaluate
+from vep_core.requirements import REQUIREMENTS, VEP_EXTENSIONS, Basis, Bound, Requirement, Status, evaluate
 from vep_core.units import Dimension as D
 
 
@@ -104,7 +104,7 @@ def test_catalog_integrity() -> None:
         unknown = [i for i in r.all_ids if i not in known]
         assert not unknown, (r.id, unknown)
         assert all(lv in CATALOG for lv in r.levers), r.id
-        assert r.gatevd, r.id
+        assert r.gatevd or r.id in VEP_EXTENSIONS, r.id
         assert r.gate[0] in "VSAP"
         if r.basis == Basis.FS_RULE:
             assert r.references, r.id
