@@ -5,13 +5,13 @@ import { useStore } from '../lib/store';
 import type { AxleCurves, Curves } from '../lib/types';
 import { Badge, Card, CardHeader } from './ui';
 
-type Series = { name: string; color: string; dash?: boolean; y: (number | null)[] };
+export type Series = { name: string; color: string; dash?: boolean; y: (number | null)[] };
 
 const FRONT = 'var(--color-accent, #2563eb)';
 const REAR = '#d97706';
 
 /** Basit çizgi grafiği: x ekseni ortak, birkaç seri. Eksenler sıfırı içerir. */
-function LineChart({
+export function LineChart({
   title,
   x,
   xLabel,

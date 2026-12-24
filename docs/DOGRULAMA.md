@@ -151,6 +151,26 @@ Arayüz: yük tablosundaki yay-damper satırı = pushrod × kuvvet oranı (`hard
 
 Gate VD ön bağlantı yükü regresyonu değişmedi (bağlantı girilmemiş Gate VD projesi = upright).
 
+## Joint çözücüsü (K-023)
+
+Analitik (`tests/unit/test_mbs.py`):
+- Düzlemsel dört çubuk (dört döner joint, uzayda): Grübler −2, gerçek serbestlik 1, 3 gereksiz kısıt; kol ucunun
+  konumu çember kesişiminin kapalı çözümüyle 1e-10 m içinde aynı.
+- Krank-biyel (döner, kayar, bağlantı çubuğu): serbestlik 1, gereksiz 0; krank pimi kapalı çözümle 1e-10 m
+  içinde, biyel boyu ve krank yarıçapı 1e-12 m içinde korunuyor.
+- İki ucu şasiye küresel bağlı çubuk: 1 gereksiz kısıt (uçlar arası mesafe iki kez) ve sürücüsüz dönme uyarısı.
+- Yapısal hatalar (bilinmeyen parça, eksik koordinat, iki şasi) açık mesajla reddediliyor; tanım JSON'a gidip geliyor.
+
+Şablon eşdeğerliği (`tests/unit/test_mbs_template.py`): ön ve arka köşe, upright / alt / üst salıncak bağlantısı
+(6 durum), −30…+30 mm'de toe ve kamber 1e-10 rad, alt rotil ve pushrod dış ucu konumu 1e-10 m, yay-damper boyu
+1e-10 m içinde yerleşik çözücü ve rocker ile aynı. Hareket oranı (aynı merkezi fark) 1e-8 ve kremayerle toe/kamber
+1e-9 içinde aynı. Rocker girilmemişse şablon pushrod'suz kuruluyor.
+
+API (`test_api.py::test_mechanism_template_sweep_and_save`): şablon, serbestlik, süpürmede yerleşik çözücüyle fark
+< 1e-9 rad, taslak denetimi (kaydetmeden), eski revizyonla 409, kayıt revizyonu ve `verify()`, değişmeyen kayıt
+revizyon üretmiyor, şablona dönüş. Arayüz (`mechanism.test.tsx`) ve Chrome'da joint tipi değişimiyle serbestliğin
+canlı değişmesi, kaydetme ve grafikler denendi.
+
 ## Sunucu kurulumu (K-018)
 
 `test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,

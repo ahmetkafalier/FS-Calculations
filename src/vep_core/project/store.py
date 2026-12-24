@@ -18,7 +18,17 @@ from typing import Any
 
 from ..params import CATALOG, Catalog, DataSource, ParameterValue, ValidationStatus, ValueKind
 from ..units import to_si
-from .model import AssetRef, LockChange, ParameterChange, Project, Revision, Scenario, VehicleInfo, utcnow
+from .model import (
+    AssetRef,
+    LockChange,
+    MechanismChange,
+    ParameterChange,
+    Project,
+    Revision,
+    Scenario,
+    VehicleInfo,
+    utcnow,
+)
 
 __all__ = ["ChangeSet", "ProjectError", "ProjectSession", "ResolvedParameters", "parameter_set_hash", "sha256_file"]
 
@@ -187,6 +197,13 @@ class ProjectSession:
             if scope != "base" and scope not in self.project.scenarios:
                 out.append(f"Kilit kaydı olmayan senaryoya ait: {scope}")
             out += [f"Bilinmeyen gate kilidi: {g} ({scope})" for g in gs if g not in GI]
+        from ..mbs.model import Mechanism
+
+        for mid, data in self.project.mechanisms.items():
+            try:
+                Mechanism.model_validate(data)
+            except ValueError as e:
+                out.append(f"Mekanizma {mid} okunamıyor: {e}")
         nums = [r.number for r in self.revisions()]
         if nums != list(range(1, len(nums) + 1)) or (nums and nums[-1] != self.project.revision):
             out.append(f"Revizyon zinciri bozuk: {nums} / proje revizyonu {self.project.revision}")
@@ -305,6 +322,41 @@ class ProjectSession:
         self.project.updated_at = rev.timestamp
         _write_json(self.folder / "revisions" / f"{number:04d}.json", rev.model_dump(mode="json"))
         self.save()
+
+    def set_mechanism(self, mechanism_id: str, data: dict[str, Any] | None, reason: str, author: str) -> bool:
+        """Mekanizma tanımını kaydeder (None: siler, şablona döner); yeni revizyon. Değişiklik yoksa False (K-023)."""
+        from ..mbs.model import Mechanism
+
+        if data is not None:
+            m = Mechanism.model_validate(data)
+            if m.id != mechanism_id:
+                raise ProjectError(f"Mekanizma kimliği uyuşmuyor: {m.id} ≠ {mechanism_id}")
+            errs = m.check()
+            if errs:
+                raise ProjectError("; ".join(errs))
+            data = m.model_dump(mode="json", by_alias=True)
+        before = self.project.mechanisms.get(mechanism_id)
+        if before == data:
+            return False
+        number = self.project.revision + 1
+        rev = Revision(
+            number=number,
+            timestamp=utcnow(),
+            author=author,
+            reason=reason,
+            scope="base",
+            changes=(),
+            mechanism_changes=(MechanismChange(mechanism_id=mechanism_id, before=before, after=data),),
+        )
+        if data is None:
+            self.project.mechanisms.pop(mechanism_id, None)
+        else:
+            self.project.mechanisms[mechanism_id] = data
+        self.project.revision = number
+        self.project.updated_at = rev.timestamp
+        _write_json(self.folder / "revisions" / f"{number:04d}.json", rev.model_dump(mode="json"))
+        self.save()
+        return True
 
     def locks(self, scope: str = "base") -> list[str]:
         """Kapsamın kilitli gate'leri (gate sırasıyla)."""

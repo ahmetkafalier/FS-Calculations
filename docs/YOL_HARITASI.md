@@ -20,3 +20,12 @@ desteği varsayımıyla kabadır.
 
 Veri katmanı geçişi: analiz geçmişinde sorgu ihtiyacı doğduğunda SQLite (Faz 2–3); çok kullanıcılı bulut çalışma
 gerekirse PostgreSQL.
+
+### Joint tabanlı mekanizma (K-023)
+| Aşama | Kapsam | Durum |
+|---|---|---|
+| A | Parça, nokta, joint tanımı; serbestlik ve gereksiz kısıt analizi; şablon | ✓ |
+| B | Kinematik çözücü, sürücüler, süpürme, yerleşik çözücüyle eşdeğerlik | ✓ |
+| C | Quasi-static yükler (Lagrange çarpanları), 6×6 bağlantı yükü çözümüyle eşdeğerlik | sırada |
+| D | Burç ve yay esnekliği, compliance steer | sonra |
+| E | Dinamik | yapılmayacak (ADAMS'ın işi) |

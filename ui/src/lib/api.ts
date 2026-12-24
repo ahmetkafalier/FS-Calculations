@@ -3,6 +3,9 @@ import type {
   Curves,
   GatesView,
   Poses,
+  Mechanism,
+  MechSweep,
+  MechView,
   Advice,
   Comparison,
   Derived,
@@ -22,6 +25,15 @@ export interface NewScenario {
   description: string;
   author: string;
   copy_from: string | null;
+}
+
+export interface MechSweepReq {
+  driver: string;
+  start: number;
+  stop: number;
+  step: number;
+  fixed?: Record<string, number>;
+  mechanism?: Mechanism | null;
 }
 
 export interface Backend {
@@ -48,6 +60,16 @@ export interface Backend {
   gates(scenario: string): Promise<GatesView>;
   /** 3B görünüm verisi; ``overrides`` (SI) bekleyen değişiklikleri kaydetmeden önizler. */
   poses(scenario: string, overrides: Record<string, number | number[] | string>): Promise<Poses>;
+  mechanism(axle: string, scenario: string): Promise<MechView>;
+  mechanismCheck(axle: string, scenario: string, mechanism: Mechanism): Promise<MechView>;
+  mechanismSweep(axle: string, scenario: string, req: MechSweepReq): Promise<MechSweep>;
+  mechanismSave(
+    axle: string,
+    mechanism: Mechanism | null,
+    reason: string,
+    author: string,
+    base_revision?: number,
+  ): Promise<{ changed: boolean; revision: number; view: MechView }>;
   lockGate(
     scenario: string,
     gate: string,
@@ -157,6 +179,16 @@ export function liveBackend(project: string): Backend {
         .join(',')}&author=${encodeURIComponent(author)}`,
     gates: (scenario) => fetch(`view/gates?${pq}&scenario=${encodeURIComponent(scenario)}`).then((r) => json<GatesView>(r)),
     poses: (scenario, overrides) => post('view/poses', { project, scenario, overrides }).then((r) => json<Poses>(r)),
+    mechanism: (axle, scenario) =>
+      fetch(`view/mechanism?${pq}&axle=${axle}&scenario=${encodeURIComponent(scenario)}`).then((r) => json<MechView>(r)),
+    mechanismCheck: (axle, scenario, mechanism) =>
+      post('view/mechanism/check', { project, axle, scenario, mechanism }).then((r) => json<MechView>(r)),
+    mechanismSweep: (axle, scenario, req) =>
+      post('view/mechanism/sweep', { project, axle, scenario, ...req }).then((r) => json<MechSweep>(r)),
+    mechanismSave: (axle, mechanism, reason, author, base_revision) =>
+      post('view/mechanism/save', { project, axle, mechanism, reason, author, base_revision }).then((r) =>
+        json<{ changed: boolean; revision: number; view: MechView }>(r),
+      ),
     lockGate: (scenario, gate, author, note, base_revision) =>
       post('view/gates/lock', { project, scenario, gate, author, note, base_revision }).then((r) => json(r)),
     unlockGate: (scenario, gate, author, reason, base_revision) =>
@@ -232,6 +264,23 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
       const x = pick('fs_engineering').poses;
       if (!x) throw new Error('Önizlemede 3B veri yok.');
       return x;
+    },
+    mechanism: async (axle) => {
+      const x = pick('fs_engineering').mechanism?.[axle];
+      if (!x) throw new Error('Önizlemede mekanizma verisi yok.');
+      return x;
+    },
+    mechanismCheck: async () => {
+      throw new Error(READ_ONLY);
+    },
+    mechanismSweep: async (axle, _scenario, req) => {
+      const x = pick('fs_engineering').mechanism_sweeps?.[axle];
+      if (!x || x.driver !== req.driver || req.mechanism)
+        throw new Error('Önizlemede yalnız şablonun hazır tekerlek yolu süpürmesi var.');
+      return x;
+    },
+    mechanismSave: async () => {
+      throw new Error(READ_ONLY);
     },
     gates: async () => {
       const g = pick('fs_engineering').gates;

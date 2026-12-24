@@ -81,6 +81,15 @@ class LockChange(BaseModel):
     locked: bool
 
 
+class MechanismChange(BaseModel):
+    """Bir mekanizma tanımının değişimi (K-023); ``after`` None ise silindi (şablona dönüldü)."""
+
+    model_config = ConfigDict(frozen=True)
+    mechanism_id: str
+    before: dict[str, Any] | None
+    after: dict[str, Any] | None
+
+
 class Revision(BaseModel):
     """Bir veya birden çok parametre ya da gate kilidi değişikliği. Sebep zorunludur."""
 
@@ -92,6 +101,7 @@ class Revision(BaseModel):
     scope: str  # 'base' ya da senaryo kimliği
     changes: tuple[ParameterChange, ...]
     lock_changes: tuple[LockChange, ...] = ()
+    mechanism_changes: tuple[MechanismChange, ...] = ()
 
     @field_validator("reason")
     @classmethod
@@ -111,6 +121,9 @@ class Project(BaseModel):
     revision: int = Field(default=0, ge=0, description="Son revizyon numarası")
     parameters: dict[str, ParameterValue] = Field(default_factory=dict)
     assets: dict[str, AssetRef] = Field(default_factory=dict)
+    mechanisms: dict[str, dict[str, Any]] = Field(
+        default_factory=dict, description="Kaydedilmiş mekanizma tanımları (vep.mechanism/1), kimlikle (K-023)"
+    )
     scenarios: dict[str, Scenario] = Field(default_factory=dict)
     locks: dict[str, list[str]] = Field(
         default_factory=dict, description="Kapsam ('base' ya da senaryo) → kilitli gate'ler, gate sırasıyla (K-017)"

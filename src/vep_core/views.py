@@ -6,6 +6,7 @@ Mühendislik mantığı içermez; proje, katalog, analiz kaydı ve gereksinim ra
 
 from __future__ import annotations
 
+import contextlib
 import math
 from datetime import UTC, datetime
 from typing import Any
@@ -352,6 +353,7 @@ def snapshot(
         "curves": kinematic_curves(s, scenario),
         "gates": _gates_for_snapshot(s, engine, scenario, rep),
         "poses": kinematic_poses(s, scenario, engine=engine),
+        **_mechanism_snapshot(s, scenario),
     }
 
 
@@ -856,3 +858,22 @@ def _attach_link_loads(
         out["loads_note"] = "Projede değeri olmayan bekleyen değişiklikler yük önizlemesine girmedi: " + ", ".join(
             skipped
         )
+
+
+def _mechanism_snapshot(s: ProjectSession, scenario: str) -> dict[str, Any]:
+    """Önizleme için mekanizma görünümleri ve şablon tekerlek yolu süpürmesi (K-023)."""
+    from .mbs import MechanismError
+    from .mbs.views import mechanism_sweep, mechanism_view
+
+    views: dict[str, Any] = {}
+    sweeps: dict[str, Any] = {}
+    for axle in ("front", "rear"):
+        try:
+            v = mechanism_view(s, axle, scenario)
+        except (MechanismError, ValueError):
+            continue
+        views[axle] = v
+        if not v["errors"] and any(d["id"] == "wheel_travel" for d in v["mechanism"]["drivers"]):
+            with contextlib.suppress(MechanismError, ValueError):
+                sweeps[axle] = mechanism_sweep(s, axle, "wheel_travel", -0.03, 0.03, 0.0025, scenario=scenario)
+    return {"mechanism": views, "mechanism_sweeps": sweeps}

@@ -327,6 +327,106 @@ def _locked(e: LockedGateError) -> HTTPException:
     return HTTPException(409, {"message": str(e), "gates": e.gates, "cascade": e.cascade})
 
 
+# ---------------------------------------------------------------------------- mekanizma (K-023)
+@app.get("/view/mechanism")
+def view_mechanism(project: str, axle: str = "front", scenario: str = "base") -> dict[str, Any]:
+    """Köşe mekanizması (kaydedilmiş ya da şablon), serbestlik analizi ve statik konum."""
+    from vep_core.mbs import MechanismError
+    from vep_core.mbs.views import mechanism_view
+
+    s = _open(project)
+    try:
+        return mechanism_view(s, axle, scenario)
+    except MechanismError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class MechanismDraftIn(BaseModel):
+    project: str
+    axle: str = "front"
+    scenario: str = "base"
+    mechanism: dict[str, Any]
+
+
+@app.post("/view/mechanism/check")
+def view_mechanism_check(req: MechanismDraftIn) -> dict[str, Any]:
+    """Kaydedilmemiş bir tanımı değerlendirir (hata, serbestlik, statik konum); hiçbir şey kaydetmez."""
+    from pydantic import ValidationError
+
+    from vep_core.mbs import MechanismError
+    from vep_core.mbs.views import mechanism_view
+
+    s = _open(req.project)
+    try:
+        return mechanism_view(s, req.axle, req.scenario, draft=req.mechanism)
+    except (MechanismError, ValidationError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class MechanismSweepIn(BaseModel):
+    project: str
+    axle: str = "front"
+    scenario: str = "base"
+    mechanism: dict[str, Any] | None = Field(None, description="Kaydedilmemiş tanım; yoksa kaydedilmiş ya da şablon")
+    driver: str
+    start: float
+    stop: float
+    step: float = Field(gt=0)
+    fixed: dict[str, float] = Field(default_factory=dict)
+
+
+@app.post("/view/mechanism/sweep")
+def view_mechanism_sweep(req: MechanismSweepIn) -> dict[str, Any]:
+    """Bir sürücüyü süpürür (SI); her konumda teker açıları, ölçümler, oranlar ve yerleşik çözücüyle fark."""
+    from pydantic import ValidationError
+
+    from vep_core.mbs import MechanismError
+    from vep_core.mbs.views import mechanism_sweep
+
+    s = _open(req.project)
+    try:
+        return mechanism_sweep(
+            s,
+            req.axle,
+            req.driver,
+            req.start,
+            req.stop,
+            req.step,
+            fixed=req.fixed,
+            scenario=req.scenario,
+            draft=req.mechanism,
+        )
+    except (MechanismError, ValidationError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class MechanismSaveIn(BaseModel):
+    project: str
+    axle: str = "front"
+    mechanism: dict[str, Any] | None = Field(None, description="None: kaydı sil, sert nokta şablonuna dön")
+    reason: str = Field(min_length=3)
+    author: str = Field(min_length=1)
+    base_revision: int | None = None
+
+
+@app.post("/view/mechanism/save")
+def view_mechanism_save(req: MechanismSaveIn) -> dict[str, Any]:
+    """Mekanizma tanımını kaydeder ya da şablona döner; yeni revizyon (sebep zorunlu)."""
+    from pydantic import ValidationError
+
+    from vep_core.mbs.views import mechanism_view
+
+    s = _open(req.project)
+    _stale(s, req.base_revision)
+    if req.axle not in ("front", "rear"):
+        raise HTTPException(422, f"Bilinmeyen aks: {req.axle}")
+    try:
+        changed = s.set_mechanism(f"{req.axle}_corner", req.mechanism, req.reason, req.author)
+    except (ProjectError, ValidationError, ValueError) as e:
+        raise HTTPException(422, str(e)) from e
+    return {"changed": changed, "revision": s.project.revision, "view": mechanism_view(s, req.axle)}
+
+
 # ---------------------------------------------------------------------------- gate akışı (K-017)
 @app.get("/view/gates")
 def view_gates(project: str, scenario: str = "base") -> dict[str, Any]:

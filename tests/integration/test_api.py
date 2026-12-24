@@ -424,3 +424,79 @@ def test_project_export_zip(client: TestClient, fs07c: ProjectSession) -> None:
     names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
     assert "fs07c/project.json" in names and any(n.startswith("fs07c/revisions/") for n in names)
     assert client.get("/projects/../x/export").status_code in (400, 404)
+
+
+def test_mechanism_template_sweep_and_save(client: TestClient, fs07c: ProjectSession) -> None:
+    """K-023: şablon, serbestlik, süpürme (yerleşik çözücüyle fark), taslak, kaydetme ve şablona dönme."""
+    v = client.get("/view/mechanism", params={"project": "fs07c", "axle": "front"}).json()
+    assert v["stored"] is False and v["errors"] == []
+    assert v["analysis"]["dof"] == 2 and v["analysis"]["redundant"] == 0 and v["analysis"]["drivers"] == 2
+    assert {p["id"] for p in v["mechanism"]["parts"]} == {"chassis", "lower_arm", "upper_arm", "upright", "rack"}
+    assert v["point_info"]["lower_ball_joint"] == {
+        "source": "param",
+        "param": "hardpoints.front_lower_ball_joint",
+        "missing": False,
+        "provisional": False,
+    }
+    sw = client.post(
+        "/view/mechanism/sweep",
+        json={
+            "project": "fs07c",
+            "axle": "front",
+            "driver": "wheel_travel",
+            "start": -0.03,
+            "stop": 0.03,
+            "step": 0.01,
+        },
+    ).json()
+    assert len(sw["poses"]) == 7 and all(p is not None for p in sw["poses"])
+    assert sw["reference"]["max_diff"]["toe"] < 1e-9 and sw["reference"]["max_diff"]["camber"] < 1e-9
+    # taslak: alt rotili döner joint yap → mekanizma kilitlenir (serbestlik düşer), hiçbir şey kaydedilmez
+    m = v["mechanism"]
+    m2 = {
+        **m,
+        "joints": [
+            {**j, "type": "revolute", "axis": ["lower_front_pivot", "lower_rear_pivot"]}
+            if j["id"] == "lower_ball_joint"
+            else j
+            for j in m["joints"]
+        ],
+    }
+    c = client.post("/view/mechanism/check", json={"project": "fs07c", "mechanism": m2}).json()
+    assert c["draft"] is True and c["analysis"]["dof"] < 2
+    bad = {**m, "joints": [*m["joints"], {**m["joints"][0], "id": "x", "part_j": "yok"}]}
+    assert (
+        "bilinmeyen parça yok"
+        in client.post("/view/mechanism/check", json={"project": "fs07c", "mechanism": bad}).json()["errors"][0]
+    )
+    rev = fs07c.project.revision
+    # kaydet: eski revizyonla 409, sebeple yeni revizyon
+    named = {**m, "name": "FS07C ön köşe (ekip modeli)"}
+    stale = client.post(
+        "/view/mechanism/save",
+        json={"project": "fs07c", "mechanism": named, "reason": "ekip modeli", "author": "t", "base_revision": rev - 1},
+    )
+    assert stale.status_code == 409
+    r = client.post(
+        "/view/mechanism/save",
+        json={"project": "fs07c", "mechanism": named, "reason": "ekip modeli", "author": "t", "base_revision": rev},
+    ).json()
+    assert r["changed"] and r["revision"] == rev + 1 and r["view"]["stored"] is True
+    s2 = ProjectSession.open(fs07c.folder)
+    assert s2.verify() == []
+    last = s2.revisions()[-1]
+    assert last.mechanism_changes[0].mechanism_id == "front_corner" and last.mechanism_changes[0].before is None
+    again = client.post(
+        "/view/mechanism/save", json={"project": "fs07c", "mechanism": named, "reason": "aynı", "author": "t"}
+    ).json()
+    assert again["changed"] is False and again["revision"] == rev + 1
+    back = client.post(
+        "/view/mechanism/save", json={"project": "fs07c", "mechanism": None, "reason": "şablona dön", "author": "t"}
+    ).json()
+    assert back["changed"] and back["view"]["stored"] is False
+    assert (
+        client.post(
+            "/view/mechanism/save", json={"project": "fs07c", "mechanism": bad, "reason": "bozuk", "author": "t"}
+        ).status_code
+        == 422
+    )

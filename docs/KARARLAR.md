@@ -282,3 +282,27 @@ gösterimde 1,5005 g görünür.
 6. Yer tutucu rocker'lar alt salıncak bağlantısına göre yeniden çözüldü.
 7. CLI: `vep set <proje> <parametre> <değer…> --source --reason --author [--unit] [--unlock]` (tek parametre,
    yeni revizyon). Arayüzde seçenekli parametreler listeden seçilir.
+
+## K-023 · Joint tabanlı mekanizma ve kinematik çözücü (2026-12-24)
+1. Mekanizma; parçalar (tam bir şasi), noktalar, jointler, sürücüler, teker ve ölçümlerle tanımlanır
+   (`vep.mechanism/1`, `vep_core.mbs`). Noktalar sert nokta parametrelerine kimlikle bağlıdır; parametre değişince
+   mekanizma da değişir. Türetilmiş noktalar: teker merkezi ve dönme ekseni (köşe çözücüsüyle aynı tanım), bir
+   noktaya eklenen ofset (ör. kremayer ekseni yönü) ve sabit koordinat.
+2. Joint tipleri ve denklem sayıları: küresel 3, döner 5, kardan 4, silindirik 4, kayar 5, sabit 6, bağlantı çubuğu
+   (iki uçta küresel, sabit boy) 1. Denklemler Haug (1989) bölüm 3'teki tanımlar.
+3. Çözüm: hareketli gövde başına 6 bilinmeyen (dönme vektörü ve öteleme artımı), sayısal Jacobian, en küçük
+   kareler adımlı Newton; kısıt kalıntısı < 1e-12 m. Jacobian yalnız yakınsama yavaşlayınca yenilenir.
+4. Serbestlik analizi statik konumda: Grübler (6n − Σ denklem), kısıt Jacobian'ının rankından gerçek serbestlik ve
+   gereksiz kısıt sayısı; sürücüsüz serbestlik ve aşırı sürme uyarısı. Gereksiz kısıt kinematiği bozmaz, ileride
+   yük çözümünde reaksiyonları belirsiz kılar.
+5. Şablon: sert noktalardan çift salıncak (döner pivotlar, küresel rotiller), ön akste kremayer (kayar) ve rot
+   (bağlantı çubuğu), arkada şasiye toe link, rocker noktaları varsa rocker (döner) ve pushrod (bağlantı çubuğu,
+   K-022 bağlantısına göre). Şablon mevcut köşe çözücüsü ve rocker ile her iki aksta ve üç bağlantı tipinde
+   1e-10 içinde aynı sonucu verir.
+6. Mekanizma kaydedilmezse şablon kullanılır. Kayıt `project.mechanisms` içinde; her kayıt ya da şablona dönüş
+   yeni revizyondur (sebep zorunlu), önceki ve sonraki tanımın tamamı revizyonda saklanır. Mekanizma gate
+   kilitlerine bağlı değildir: şimdilik yalnız analiz aracıdır, hesap modüllerine girmez.
+7. Süpürme: bir sürücü aralık boyunca değişir, diğerleri sabit; her konumda teker toe ve kamber, ölçümler ve ölçüm
+   oranları (−dM/ds, merkezi fark h = 0,5 mm; yay-damper için hareket oranı). Sürücü şablondaki tekerlek yoluysa
+   yerleşik çözücüyle en büyük fark verilir.
+8. Kapsam dışı (şimdilik): yük çözümü (Lagrange çarpanları; C aşaması), burç esnekliği (D), dinamik (E, yapılmayacak).
