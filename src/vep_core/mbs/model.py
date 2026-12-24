@@ -93,6 +93,10 @@ class Stiffness(BaseModel):
     torsional: float | None = Field(None, gt=0, description="N·m/rad")
     source: StiffSource = "placeholder"
     note: str = ""
+    axial_ref: str | None = Field(
+        None,
+        description="Eksenel sertliğin alındığı VEP çıktısı (roll_stiffness.spring_rate_front gibi), analizde okunur",
+    )
 
 
 class Joint(BaseModel):

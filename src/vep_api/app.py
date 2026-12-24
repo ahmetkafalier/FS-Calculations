@@ -328,6 +328,14 @@ def _locked(e: LockedGateError) -> HTTPException:
 
 
 # ---------------------------------------------------------------------------- mekanizma (K-023)
+@app.get("/view/xref")
+def view_xref() -> dict[str, Any]:
+    """Bknz dizini: parametre, modül, çıktı, gereksinim, gate ve mekanizma arası ilişkiler (K-026)."""
+    from vep_core.xref import xref_index
+
+    return xref_index(ENGINE)
+
+
 @app.get("/view/mechanism")
 def view_mechanism(project: str, axle: str = "front", scenario: str = "base") -> dict[str, Any]:
     """Köşe mekanizması (kaydedilmiş ya da şablon), serbestlik analizi ve statik konum."""

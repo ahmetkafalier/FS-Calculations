@@ -2,6 +2,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { useEffect, useMemo, useState } from 'react';
 
+import { Bknz } from '../components/Bknz';
 import CurvesCard from '../components/CurvesCard';
 import { Badge, Card, CardHeader, cn, DOT, Mono } from '../components/ui';
 import { MODULE_STATUS, nf, SOURCE, VALIDATION } from '../lib/format';
@@ -79,6 +80,7 @@ function ModuleDetail({ m, focus }: { m: ModuleView; focus: string | null }) {
             <Mono>
               {m.module_id} {m.version}
             </Mono>
+            <Bknz id={`module:${m.module_id}`} />
             <span className="num ml-auto text-xs text-fg-3">{nf(m.duration_ms, 2)} ms</span>
           </div>
           <h2 className="text-lg font-semibold">{m.title}</h2>
@@ -121,6 +123,7 @@ function ModuleDetail({ m, focus }: { m: ModuleView; focus: string | null }) {
                 <tr key={o.id} id={`o-${o.id}`} className={cn(o.id === focus && 'bg-accent-soft/50')}>
                   <td className="px-5 py-2">
                     <Mono className="text-fg-2">{o.id.split('.')[1]}</Mono>
+                    <Bknz id={`output:${o.id}`} label="" className="ml-1 align-middle" />
                     {o.description && <div className="text-xs text-fg-3">{o.description}</div>}
                   </td>
                   <td className="num px-3 py-2 text-right font-medium whitespace-nowrap">{nf(o.display_value, 5)}</td>

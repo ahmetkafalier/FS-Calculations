@@ -4,13 +4,17 @@ Platform **modüler monolit**tir: tek depo, tek dağıtım; içeride katmanlar v
 
 ## Katmanlar ve paketler
 
-| Katman | Görev | Faz 1'de |
+| Katman | Görev | Paketler |
 | --- | --- | --- |
-| A. Sunum | Arayüz, 3D, formlar, grafikler, raporlar | `ui/` (React), `vep_core.views` (gösterim verisi) |
-| B. Uygulama | Proje, araç konfigürasyonu, senaryo, analiz, revizyon yönetimi | `vep_core.project`, `vep_core.cli`, `vep_api` |
-| C. Mühendislik | Fiziksel modeller, denklemler, çözücüler | `vep_core.units`, `vep_core.params`, `vep_core.tire`, `vep_core.calc`, `vep_core.modules` |
-| D. Altyapı | Dosya depolama, API | JSON proje klasörü (`vep_core.project.store`), FastAPI (`vep_api`) |
-| E. Doğrulama | Tasarım gereksinimleri; test ve mühendislik doğrulaması | `vep_core.requirements`, `tests/`, `docs/DOGRULAMA.md` |
+| A. Sunum | Arayüz, 3D, formlar, grafikler, rapor, Bknz | `ui/` (React), `vep_core.views`, `vep_core.mbs.views` (gösterim verisi), `vep_core.report`, `vep_core.xref` |
+| B. Uygulama | Proje, senaryo, analiz, revizyon, gate akışı ve kilitler, öneri | `vep_core.project`, `vep_core.gates`, `vep_core.gateflow`, `vep_core.advisor`, `vep_core.cli`, `vep_api` |
+| C. Mühendislik | Fiziksel modeller, denklemler, çözücüler | `vep_core.units`, `vep_core.params`, `vep_core.tire`, `vep_core.calc`, `vep_core.modules`, `vep_core.mbs` (joint çözücüsü) |
+| D. Altyapı | Dosya depolama, API, takım şifresi | JSON proje klasörü (`vep_core.project.store`), FastAPI (`vep_api`, `vep_api.auth`), `deploy/` |
+| E. Doğrulama | Tasarım gereksinimleri; test ve mühendislik doğrulaması | `vep_core.requirements`, `tests/`, `docs/DOGRULAMA.md`, `docs/DENETIM.md` |
+
+İki kinematik çekirdek vardır (K-026): `modules.kinematics` içindeki yerleşik köşe çözücüsü (Gate VD'ye karşı
+doğrulanmış, analitik; gereksinim, öneri ve taramalar) ve `mbs` joint çözücüsü (genel mekanizma, yük ve esneklik).
+Şablonda ikisi 1e-10 içinde aynıdır; kayıtlı mekanizma şablondan saparsa Mekanizma sayfası ve rapor uyarır.
 
 ## Bağımlılık kuralları
 
@@ -28,6 +32,14 @@ flowchart LR
   calc --> units
   requirements[vep_core.requirements] --> calc
   requirements --> params
+  mbs[vep_core.mbs] --> project
+  mbs --> modules
+  gates[vep_core.gates] --> requirements
+  xref[vep_core.xref] --> calc
+  xref --> requirements
+  xref --> gates
+  api --> mbs
+  api --> xref
   cli --> requirements
   api --> requirements
 ```

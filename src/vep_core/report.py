@@ -161,6 +161,63 @@ def _table(head: Iterable[str], rows: Iterable[Iterable[str]], cls: str = "") ->
     return f'<table class="{cls}"><thead><tr>{h}</tr></thead><tbody>{body}</tbody></table>'
 
 
+def _mechanism_section(s: ProjectSession, scenario: str) -> list[str]:
+    """Joint tanımı, serbestlik, şablondan sapma ve (sertlik tanımlıysa) esneklik; hata raporu durdurmaz."""
+    from .mbs import MechanismError
+    from .mbs.views import CASE_NAMES, mechanism_compliance, mechanism_view
+
+    out = [
+        "<p class='small'>Joint çözücüsüyle tanımdan hesaplanır; analiz kaydına girmez. Gereksinim kontrolleri yerleşik "
+        "köşe çözücüsünü kullanır; iki çözücü şablonda 1e-10 içinde aynıdır (DOGRULAMA.md).</p>"
+    ]
+    rows, comp = [], []
+    for axle, name in (("front", "Ön"), ("rear", "Arka")):
+        try:
+            v = mechanism_view(s, axle, scenario)
+        except (MechanismError, KeyError, ValueError) as e:
+            rows.append([name, "—", "—", "—", _e(str(e))])
+            continue
+        an = v["analysis"]
+        note = "; ".join(v["errors"] + v["drift"]) or "—"
+        rows.append(
+            [
+                name,
+                "kayıtlı" if v["stored"] else "şablon",
+                str(an["dof"]) if an else "—",
+                str(an["redundant"]) if an else "—",
+                _e(note),
+            ]
+        )
+        mech = v["mechanism"]
+        if v["errors"] or not (
+            any(j.get("stiffness") for j in mech["joints"]) or any(x.get("stiffness") for x in mech.get("springs", []))
+        ):
+            continue
+        for case, cname in CASE_NAMES.items():
+            try:
+                r = mechanism_compliance(s, axle, case, scenario=scenario)
+            except (MechanismError, KeyError, ValueError) as e:
+                comp.append([name, _e(cname), "—", "—", _e(str(e))])
+                continue
+            w = r["wheel_delta"]
+            comp.append(
+                [
+                    name,
+                    _e(cname),
+                    _n(math.degrees(w["toe"]), 3),
+                    _n(math.degrees(w["camber"]), 3),
+                    "yer tutucu sertlik" if r["placeholder"] else "—",
+                ]
+            )
+    out.append(_table(["Köşe", "Tanım", "Serbestlik", "Gereksiz kısıt", "Hata / şablondan fark"], rows))
+    if comp:
+        out.append("<h3>Esneklik (kriko: teker merkezi ve kremayer tutulur)</h3>")
+        out.append(_table(["Köşe", "Yük durumu", "Δtoe (°)", "Δkamber (°)", "Not"], comp))
+    else:
+        out.append("<p class='small'>Kayıtlı tanımlarda sertlik yok: esneklik analizi raporlanmadı.</p>")
+    return out
+
+
 def _worst(sts: list[str]) -> str:
     return max(sts, key=lambda s: _RANK[s], default="pass")
 
@@ -280,6 +337,7 @@ def build_report(
     toc += [
         ("aralik", "Uygun aralıklar"),
         ("moduller", "Hesap modülleri"),
+        ("mekanizma", "Köşe mekanizmaları"),
         ("parametre", "Parametreler"),
         ("veri", "Veri kaynakları ve doğrulama"),
         ("revizyon", "Revizyon geçmişi"),
@@ -561,6 +619,11 @@ def build_report(
         if m["references"]:
             a("<p class='small'><b>Kaynaklar:</b> " + _e(" · ".join(m["references"])) + "</p>")
         a("</div>")
+    sec += 1
+
+    # mekanizmalar (K-023…K-026): analiz kaydının dışında, tanımdan raporlama anında hesaplanır
+    a(f'<h2 id="mekanizma">{sec}. Köşe mekanizmaları</h2>')
+    a("".join(_mechanism_section(s, scenario)))
     sec += 1
 
     # 7. parametreler

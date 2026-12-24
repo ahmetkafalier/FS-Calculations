@@ -17,6 +17,7 @@ from .params import CATALOG, DataSource, ParameterValue, ValueKind
 from .project import ProjectSession, parameter_set_hash
 from .requirements import REQUIREMENTS, RequirementReport, evaluate
 from .units import DISPLAY_PRESETS, Dimension, from_si, pretty_unit
+from .xref import xref_index
 
 __all__ = [
     "GROUPS",
@@ -354,6 +355,7 @@ def snapshot(
         "gates": _gates_for_snapshot(s, engine, scenario, rep),
         "poses": kinematic_poses(s, scenario, engine=engine),
         **_mechanism_snapshot(s, scenario),
+        "xref": xref_index(engine),
     }
 
 

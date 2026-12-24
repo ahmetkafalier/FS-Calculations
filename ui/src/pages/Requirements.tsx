@@ -1,6 +1,7 @@
 import { ChevronRight, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { Bknz } from '../components/Bknz';
 import SuggestPanel from '../components/SuggestPanel';
 import { Badge, Card, cn, Empty, Input, Mono, Select, StatusBadge } from '../components/ui';
 import { BASIS, GATE_NAME, GATES, nf, STATUS, STATUS_ORDER } from '../lib/format';
@@ -161,6 +162,10 @@ function Row({
       {open && (
         <div className="grid gap-4 border-t border-dashed border-line bg-panel-2/50 px-4 py-3 pl-11 text-sm md:grid-cols-2">
           <div className="space-y-3">
+            <div className="-mt-1 flex items-center gap-2 text-xs text-fg-3">
+              <span className="font-mono">{r.id}</span>
+              <Bknz id={`req:${r.id}`} />
+            </div>
             <div>
               <div className="mb-1 text-xs font-medium text-fg-2">Sınırlar</div>
               {r.bounds.length === 0 ? (
