@@ -1,19 +1,4 @@
-import {
-  AlertTriangle,
-  BookOpenCheck,
-  Columns3,
-  FileText,
-  FolderOpen,
-  ListChecks,
-  Gauge,
-  History,
-  LayoutGrid,
-  Loader2,
-  Play,
-  Plus,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, BookOpenCheck, Columns3, FileText, FolderOpen, Gauge, History, LayoutGrid, ListChecks, Loader2, Play, Plus, SlidersHorizontal, Workflow, X } from 'lucide-react';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 
 import { Badge, Button, cn, Segmented } from './components/ui';
@@ -30,6 +15,7 @@ import Requirements from './pages/Requirements';
 import Revisions from './pages/Revisions';
 
 const Results = lazy(() => import('./pages/Results'));
+const MechanismPage = lazy(() => import('./pages/Mechanism'));
 
 const NAV: { page: Page; label: string; icon: ReactNode }[] = [
   { page: 'projects', label: 'Projeler', icon: <FolderOpen className="size-4" /> },
@@ -37,6 +23,7 @@ const NAV: { page: Page; label: string; icon: ReactNode }[] = [
   { page: 'gates', label: 'Gate akışı', icon: <ListChecks className="size-4" /> },
   { page: 'requirements', label: 'Gereksinimler', icon: <BookOpenCheck className="size-4" /> },
   { page: 'parameters', label: 'Parametreler', icon: <SlidersHorizontal className="size-4" /> },
+  { page: 'mechanism', label: 'Mekanizma', icon: <Workflow className="size-4" /> },
   { page: 'results', label: 'Hesap sonuçları', icon: <Gauge className="size-4" /> },
   { page: 'compare', label: 'Senaryo karşılaştırma', icon: <Columns3 className="size-4" /> },
   { page: 'revisions', label: 'Revizyonlar', icon: <History className="size-4" /> },
@@ -207,6 +194,11 @@ export default function App() {
                 {route.page === 'overview' && <Overview />}
                 {route.page === 'gates' && <Gates route={route} />}
                 {route.page === 'requirements' && <Requirements route={route} />}
+                {route.page === 'mechanism' && (
+                  <Suspense fallback={<div className="py-24 text-center text-sm text-fg-3">Yükleniyor…</div>}>
+                    <MechanismPage route={route} />
+                  </Suspense>
+                )}
                 {route.page === 'parameters' && <Parameters route={route} />}
                 {route.page === 'results' && (
                   <Suspense fallback={<div className="py-24 text-center text-sm text-fg-3">Yükleniyor…</div>}>

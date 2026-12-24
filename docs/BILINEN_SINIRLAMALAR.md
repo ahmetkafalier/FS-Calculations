@@ -58,3 +58,7 @@
   kurulup `uvicorn vep_api.asgi:app` ile, cPanel giriş noktası da WSGI çağrısıyla denendi. İlk gerçek kurulumda
   `docker build` çıktısına bak.
 - Önbellek bellek içi; süreç kapanınca sıfırlanır (kayıtlar diskte kalır).
+- Joint çözücüsü (K-023) yalnız kinematik: joint reaksiyonları, burç esnekliği ve dinamik yok. Kaydedilen mekanizma
+  hesap modüllerine (gereksinimler, bağlantı yükleri) girmez; onlar yerleşik köşe çözücüsünü kullanır. Serbestlik
+  analizi statik konumda yapılır; tekil konumlar (ölü nokta) süpürmede "kapanmadı" olarak görünür. Mekanizmanın 3B
+  çizimi yok (3B görünüm yerleşik köşe modelini çizer).

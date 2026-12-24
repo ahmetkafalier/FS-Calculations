@@ -265,6 +265,9 @@ export interface Snapshot extends Evaluation {
   curves?: Curves;
   gates?: GatesView;
   poses?: Poses;
+  /** Mekanizma görünümleri ve varsayılan tekerlek yolu süpürmesi (K-023). */
+  mechanism?: Record<string, MechView>;
+  mechanism_sweeps?: Record<string, MechSweep>;
 }
 
 export interface PendingChange {
@@ -422,4 +425,112 @@ export interface Sweep {
   all_pass: [number, number, number, number][];
   counts: Record<Status, number>[];
   evaluations: number;
+}
+
+// ---------------------------------------------------------------- mekanizma (K-023)
+export type JointType = 'spherical' | 'revolute' | 'universal' | 'cylindrical' | 'translational' | 'fixed' | 'link';
+
+export interface MechPoint {
+  id: string;
+  name: string;
+  param?: string | null;
+  xyz?: number[] | null;
+  offset_from?: string | null;
+  offset?: number[] | null;
+  wheel?: string | null;
+  note?: string;
+}
+export interface MechPart {
+  id: string;
+  name: string;
+  ground?: boolean;
+}
+export interface MechJoint {
+  id: string;
+  name: string;
+  type: JointType;
+  part_i: string;
+  part_j: string;
+  point: string;
+  point_j?: string | null;
+  axis?: [string, string] | null;
+  axis_j?: [string, string] | null;
+}
+export interface MechDriver {
+  id: string;
+  name: string;
+  kind: 'point_coord' | 'joint_slide';
+  part?: string | null;
+  point?: string | null;
+  axis?: 'x' | 'y' | 'z';
+  joint?: string | null;
+  start: number;
+  stop: number;
+  step: number;
+}
+export interface MechMeasure {
+  id: string;
+  name: string;
+  kind: 'distance' | 'position';
+  part_i: string;
+  point_i: string;
+  part_j?: string | null;
+  point_j?: string | null;
+}
+export interface Mechanism {
+  schema: string;
+  id: string;
+  name: string;
+  description: string;
+  points: MechPoint[];
+  parts: MechPart[];
+  joints: MechJoint[];
+  drivers: MechDriver[];
+  wheel: { part: string; center: string; spin_axis_point: string } | null;
+  measures: MechMeasure[];
+}
+export interface MechAnalysis {
+  bodies: number;
+  equations: number;
+  gruebler: number;
+  rank: number;
+  dof: number;
+  redundant: number;
+  drivers: number;
+  messages: string[];
+}
+export interface MechState {
+  points: Record<string, Record<string, number[]>>;
+  measures: Record<string, number | number[]>;
+  wheel?: { center: number[]; spin_axis: number[]; toe: number; camber: number };
+}
+export interface MechView {
+  axle: 'front' | 'rear';
+  mechanism: Mechanism;
+  stored: boolean;
+  draft: boolean;
+  template: Mechanism;
+  joint_types: { id: JointType; name: string; equations: number }[];
+  hardpoint_params: string[];
+  errors: string[];
+  analysis: MechAnalysis | null;
+  coords: Record<string, number[]>;
+  point_info: Record<string, { source: string; param?: string; missing?: boolean; provisional?: boolean }>;
+  static: MechState | null;
+}
+export interface MechPose extends MechState {
+  value: number;
+  rates: Record<string, number | null>;
+}
+export interface MechSweep {
+  driver: string;
+  values: number[];
+  fixed: Record<string, number>;
+  poses: (MechPose | null)[];
+  reference: {
+    toe: (number | null)[];
+    camber: (number | null)[];
+    damper_length: (number | null)[];
+    max_diff: Record<string, number | null>;
+  } | null;
 }
