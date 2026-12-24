@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..project import ProjectSession
-from .model import JOINT_EQUATIONS, JOINT_NAMES, Mechanism
+from .model import JOINT_EQUATIONS, JOINT_NAMES, Mechanism, Stiffness
 from .solver import MechanismError, System, sweep
 from .template import AXLE_NAME, corner_template, resolve_coords
 
@@ -59,6 +59,7 @@ def mechanism_view(
             if pid.startswith("hardpoints.") and d.kind.value == "vector3"
         ),
         "errors": mech.check(),
+        "drift": template_drift(mech, template) if stored else [],
         "analysis": None,
         "coords": {},
         "point_info": {},
@@ -327,8 +328,76 @@ def stiffness_placeholders(
     run = next((r for r in rec.runs if r.module_id == "roll_stiffness"), None)
     if run is not None and run.status.value in ("success", "warning"):
         rate = run.outputs.get(f"roll_stiffness.spring_rate_{axle}")
-    out = with_placeholder_stiffness(mech, coords, rate)
+    out = with_placeholder_stiffness(mech, coords, rate, f"roll_stiffness.spring_rate_{axle}")
     return out.model_dump(mode="json", by_alias=True)
+
+
+def refresh_stiffness_refs(s: ProjectSession, mech: Mechanism, scenario: str = "base") -> tuple[Mechanism, list[str]]:
+    """``axial_ref`` taşıyan sertlikleri güncel VEP çıktısından yeniler (kayıtlı sayı eskimesin).
+
+    Çıktı hesaplanamazsa kayıtlı değer kullanılır ve bu açıkça yazılır.
+    """
+    from ..modules import default_engine
+
+    refs = {
+        st.axial_ref
+        for st in [j.stiffness for j in mech.joints] + [x.stiffness for x in mech.springs]
+        if st is not None and st.axial_ref
+    }
+    if not refs:
+        return mech, []
+    eng = default_engine()
+    mods = sorted({eng.producer[r] for r in refs if r in eng.producer})
+    rec = eng.run(s.resolve(scenario), modules=mods, asset_resolver=s.asset_path) if mods else None
+    current: dict[str, float] = {}
+    for run in rec.runs if rec else []:
+        if run.status.value in ("success", "warning"):
+            current |= {k: v for k, v in run.outputs.items() if k in refs and isinstance(v, (int, float))}
+    msgs: list[str] = []
+
+    def fresh(st: Stiffness | None, name: str) -> Stiffness | None:
+        if st is None or not st.axial_ref:
+            return st
+        v = current.get(st.axial_ref)
+        if v is None or v <= 0:
+            msgs.append(f"{name}: {st.axial_ref} hesaplanamadı, kayıtlı sertlik kullanıldı")
+            return st
+        if st.axial is None or abs(v - st.axial) > 1e-3 * abs(v):
+            old = f"{st.axial / 1000:.1f}" if st.axial else "—"
+            msgs.append(f"{name}: sertlik güncel {st.axial_ref} değerinden alındı ({v / 1000:.1f} N/mm, kayıtlı {old})")
+        return st.model_copy(update={"axial": float(v)})
+
+    joints = [j.model_copy(update={"stiffness": fresh(j.stiffness, j.name)}) for j in mech.joints]
+    springs = [x.model_copy(update={"stiffness": fresh(x.stiffness, x.name)}) for x in mech.springs]
+    return mech.model_copy(update={"joints": joints, "springs": springs}), msgs
+
+
+def template_drift(stored: Mechanism, template: Mechanism) -> list[str]:
+    """Kaydedilmiş tanımın güncel şablondan (sert noktalar ve seçimlerden) farkları.
+
+    Bilinçli düzenleme olabilir; ama ör. pushrod bağlantısı değiştiyse kayıtlı tanım yerleşik hesaplarla çelişir.
+    Sertlikler ve adlar karşılaştırılmaz (şablonda yoklar ya da kullanıcıya aittirler).
+    """
+    groups: list[tuple[str, Any, Any, tuple[str, ...]]] = [
+        ("Parça", stored.parts, template.parts, ("ground",)),
+        ("Nokta", stored.points, template.points, ("param", "wheel", "offset_from", "offset", "xyz")),
+        ("Joint", stored.joints, template.joints, ("type", "part_i", "part_j", "point", "point_j", "axis", "axis_j")),
+        ("Yay", stored.springs, template.springs, ("part_i", "point_i", "part_j", "point_j")),
+        ("Sürücü", stored.drivers, template.drivers, ("kind", "part", "point", "joint", "axis")),
+    ]
+    out: list[str] = []
+    for label, a_items, b_items, fields in groups:
+        a = {x.id: x for x in a_items}
+        b = {x.id: x for x in b_items}
+        out += [f"{label} '{k}' şablonda var, kayıtlı tanımda yok" for k in sorted(b.keys() - a.keys())]
+        out += [f"{label} '{k}' kayıtlı tanımda var, şablonda yok" for k in sorted(a.keys() - b.keys())]
+        for k in sorted(a.keys() & b.keys()):
+            diff = [
+                f"{f}: {getattr(a[k], f)} → {getattr(b[k], f)}" for f in fields if getattr(a[k], f) != getattr(b[k], f)
+            ]
+            if diff:
+                out.append(f"{label} '{k}' şablondan farklı ({'; '.join(diff)})")
+    return out
 
 
 def mechanism_compliance(
@@ -347,12 +416,14 @@ def mechanism_compliance(
     F = _case_force(s, axle, case, force, scenario)
     vals = _values(s, scenario)
     mech = Mechanism.model_validate(draft) if draft is not None else mechanism_for(s, axle, scenario)[0]
+    mech, ref_msgs = refresh_stiffness_refs(s, mech, scenario)
     if mech.wheel is None or "contact_patch" not in {p.id for p in mech.points}:
         raise MechanismError("Teker ve temas noktası (contact_patch) gerekli")
     sys = System(mech, resolve_coords(mech, vals))
     pos = {d.id: 0.0 for d in mech.drivers}
     held = [d.id for d in mech.drivers]
     r = compliance(sys, pos, [(mech.wheel.part, "contact_patch", F)], held).as_dict()
+    r["messages"] = ref_msgs + r["messages"]
     stiff = [
         {"id": j.id, "name": j.name, "kind": "joint", "type": j.type, **j.stiffness.model_dump()}
         for j in mech.joints

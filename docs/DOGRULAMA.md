@@ -198,6 +198,19 @@ API (`test_mechanism_compliance`): sertliksiz tanımda açık hata, yer tutucu s
 kalıyor. Arayüz (`mechanism.test.tsx`): önizlemede hazır sonuç, canlıda yer tutucu ekleme taslağa giriyor, birimler
 N/mm. Chrome'da sertlik tablosu ve viraj sonucu denendi.
 
+## Denetim ve Bknz (K-026)
+
+- `tests/unit/test_xref.py`: katalogdaki her parametre, modül, çıktı, gereksinim ve gate dizinde; her ilişki hedefi
+  var ve tekrarsız; ilişkiler iki yönlü; her modül girdisi ↔ parametre/çıktı, her çıktı ↔ üreten modül, her
+  gereksinim ↔ gate'i ve kullandığı büyüklükler; örnekler (iz oranı, ön iz, sert nokta → mekanizma).
+- `test_calculated_spring_rate_follows_current_output`: yarıya indirilmiş (eskimiş) kayıtlı yay sertliği güncel
+  çıktıyla değiştirilir ve mesaj verir; sonuç güncel değerle aynı (1e-9); bağı kopmuş elle girilen değer olduğu gibi
+  kullanılır.
+- `test_template_drift_reports_mount_change`: aynı şablon fark vermez; pushrod bağlantısı değişince yalnız pushrod
+  jointi `part_i: upright → lower_arm` olarak raporlanır. API testi kayıt → parametre değişikliği → uyarı zincirini dener.
+- Rapor testi yeni bölümü ve başlık sayısını (9) denetler. Arayüz (`bknz.test.tsx`): Türkçe harf duyarsız arama ve
+  sıralama, Ctrl+K → Enter → panel → ilişkiye geçiş → geri → "Sayfasına git"; parametre satırındaki Bknz düğmesi, Esc.
+
 ## Sunucu kurulumu (K-018)
 
 `test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,

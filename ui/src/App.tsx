@@ -1,7 +1,8 @@
-import { AlertTriangle, BookOpenCheck, Columns3, FileText, FolderOpen, Gauge, History, LayoutGrid, ListChecks, Loader2, Play, Plus, SlidersHorizontal, Workflow, X } from 'lucide-react';
+import { AlertTriangle, BookOpenCheck, Columns3, FileText, FolderOpen, Gauge, History, LayoutGrid, ListChecks, Loader2, Play, Plus, Search, SlidersHorizontal, Workflow, X } from 'lucide-react';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 
 import { Badge, Button, cn, Segmented } from './components/ui';
+import { XrefProvider, useXref } from './components/Bknz';
 import LoginScreen from './components/LoginScreen';
 import NewScenarioDialog from './components/NewScenarioDialog';
 import { go, useRoute, type Page } from './lib/router';
@@ -30,7 +31,16 @@ const NAV: { page: Page; label: string; icon: ReactNode }[] = [
 ];
 
 export default function App() {
+  return (
+    <XrefProvider>
+      <Shell />
+    </XrefProvider>
+  );
+}
+
+function Shell() {
   const st = useStore();
+  const xref = useXref();
   const route = useRoute();
   const c = st.evaluation?.requirements.counts;
   const live = st.backend?.mode === 'live';
@@ -140,6 +150,16 @@ export default function App() {
               <Plus className="size-4" />
             </Button>
           </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!st.backend}
+            onClick={xref.openSearch}
+            title="Parametre, gereksinim, çıktı, modül ve gate ara; ilişkilerini Bknz panelinde gör (Ctrl+K)"
+          >
+            <Search className="size-3.5" /> Ara
+            <kbd className="ml-1 hidden rounded border border-line px-1 text-[10px] text-fg-3 lg:inline">Ctrl K</kbd>
+          </Button>
           <Segmented
             value={st.units}
             onChange={st.setUnits}

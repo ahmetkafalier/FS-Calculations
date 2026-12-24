@@ -271,6 +271,25 @@ export interface Snapshot extends Evaluation {
   mechanism_loads?: Record<string, Record<string, MechLoads>>;
   /** Önizleme: yer tutucu sertlikli taslak ve yük durumlarında esneklik sonuçları (K-025). */
   mechanism_compliance?: Record<string, { mechanism: Mechanism; results: Record<string, MechCompliance> }>;
+  /** Bknz dizini (K-026). */
+  xref?: Xref;
+}
+
+export type XrefKind = 'param' | 'output' | 'module' | 'req' | 'gate' | 'mech';
+export interface XrefNode {
+  kind: XrefKind;
+  key: string;
+  title: string;
+  sub: string;
+  page: string;
+  q: Record<string, string>;
+  facts?: string[];
+  rel: { label: string; ids: string[] }[];
+}
+export interface Xref {
+  schema: string;
+  kinds: Record<XrefKind, string>;
+  nodes: Record<string, XrefNode>;
 }
 
 export interface PendingChange {
@@ -518,6 +537,8 @@ export interface MechView {
   joint_types: { id: JointType; name: string; equations: number }[];
   hardpoint_params: string[];
   errors: string[];
+  /** Kayıtlı tanımın güncel şablondan farkları (K-026). */
+  drift?: string[];
   analysis: MechAnalysis | null;
   coords: Record<string, number[]>;
   point_info: Record<string, { source: string; param?: string; missing?: boolean; provisional?: boolean }>;
@@ -571,6 +592,8 @@ export interface Stiffness {
   torsional?: number | null;
   source: Source;
   note?: string;
+  /** Eksenel sertliğin her analizde alındığı VEP çıktısı (K-026). */
+  axial_ref?: string | null;
 }
 
 export interface MechCompliance {

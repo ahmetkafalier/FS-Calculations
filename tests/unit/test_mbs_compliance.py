@@ -128,3 +128,38 @@ def test_fs07c_compliance_is_linear_and_scales_with_stiffness(fs07c: ProjectSess
     assert abs(a["center"][2]) < 1e-9  # type: ignore[index]
     stiff = _dtoe(fs07c, F, scale=1e5)["wheel_delta"]
     assert abs(stiff["toe"]) < abs(a["toe"]) * 1e-4  # type: ignore[index]
+
+
+def test_calculated_spring_rate_follows_current_output(fs07c: ProjectSession) -> None:
+    """K-026: hesaplanan yay sertliği (axial_ref) kayıtlı sayıyla değil güncel çıktıyla kullanılır."""
+    from vep_core.mbs import views as mv
+    from vep_core.project.placeholders import fill_placeholders
+
+    fill_placeholders(fs07c, "fs07c_rockers", "test", unlock=True)
+    m = mv.stiffness_placeholders(fs07c, "front")
+    damper = next(x for x in m["springs"] if x["id"] == "damper")
+    st = damper["stiffness"]
+    assert st["axial_ref"] == "roll_stiffness.spring_rate_front" and st["source"] == "calculated"
+    current = st["axial"]
+    st["axial"] = current * 0.5  # eskimiş kayıt
+    r_old = mv.mechanism_compliance(fs07c, "front", "cornering", draft=m)
+    assert any("güncel roll_stiffness.spring_rate_front" in x for x in r_old["messages"])
+    st["axial"] = current
+    r_new = mv.mechanism_compliance(fs07c, "front", "cornering", draft=m)
+    assert not any("spring_rate_front" in x for x in r_new["messages"])
+    assert r_old["wheel_delta"]["toe"] == pytest.approx(r_new["wheel_delta"]["toe"], rel=1e-9)
+    # elle girilen değer (ref yok) olduğu gibi kullanılır
+    st["axial"], st["axial_ref"] = current * 0.5, None
+    r_manual = mv.mechanism_compliance(fs07c, "front", "cornering", draft=m)
+    assert r_manual["wheel_delta"]["toe"] != pytest.approx(r_new["wheel_delta"]["toe"], rel=1e-3)
+
+
+def test_template_drift_reports_mount_change() -> None:
+    """K-026: pushrod bağlantısı değişince kayıtlı tanım şablondan sapar ve bu raporlanır."""
+    from vep_core.mbs.views import template_drift
+
+    up = corner_template("front", {**ROCK, "hardpoints.front_pushrod_mount": "upright"})
+    arm = corner_template("front", {**ROCK, "hardpoints.front_pushrod_mount": "lower_arm"})
+    assert template_drift(up, up) == []
+    d = template_drift(up, arm)
+    assert d and all("pushrod" in x.lower() for x in d), d

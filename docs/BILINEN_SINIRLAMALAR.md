@@ -66,3 +66,6 @@
   hesap modüllerine (gereksinimler, bağlantı yükleri) girmez; onlar yerleşik köşe çözücüsünü kullanır. Serbestlik
   analizi statik konumda yapılır; tekil konumlar (ölü nokta) süpürmede "kapanmadı" olarak görünür. Mekanizmanın 3B
   çizimi yok (3B görünüm yerleşik köşe modelini çizer).
+- Bknz dizini kod meta verisinden türetilir: dokümanlardaki kararlar (K-xxx) ve doğrulama notları düğüm değildir.
+  Çıktıların bir kısmının açıklaması kısa olduğu için Bknz'de çıktı kimliğiyle görünürler (DENETIM.md, bulgu 7).
+- Kayıtlı mekanizma şablondan saptığında yalnız uyarılır; otomatik güncellenmez (bilinçli düzenleme olabilir).

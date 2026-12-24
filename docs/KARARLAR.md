@@ -341,3 +341,20 @@ gösterimde 1,5005 g görünür.
    rotil 2e7 N/m, rot ve pushrod Ø16×1 4130 boru EA/L (E = 205 GPa). Yay-damper sertliği VEP'in hesapladığı
    `roll_stiffness.spring_rate` (kaynak: hesaplanmış). Kremayer rijit kalır.
 6. Sertlikler mekanizma tanımında saklanır (kayıt = revizyon). Gate kilitlerine bağlı değildir.
+
+## K-026 · Sistem denetimi ve Bknz (2026-12-24)
+1. Denetim sonucu [DENETIM.md](DENETIM.md). Yeniden yazım yapılmadı: doğrulanmış çekirdek korunup sessiz hata
+   üreten iki açık kapatıldı (hesaplanan yay sertliğinin eskimesi, kayıtlı mekanizmanın şablondan sapması).
+2. **Bknz dizini** (`vep_core.xref`): parametre, modül, çıktı, gereksinim, gate ve mekanizma düğümleri; ilişkiler
+   elle tutulmaz, kodun meta verisinden türetilir (modül girdi/çıktıları, gereksinimin `uses`, `levers`, `gate`,
+   `related_gates` alanları, gate parametreleri, sert nokta → mekanizma). Her ilişki iki uçtan görünür. Dizin yalnız
+   koda bağlıdır, proje verisine değil; motor başına bir kez kurulur.
+3. Arayüz: her parametre, gereksinim, modül, çıktı, gate ve mekanizmada "Bknz." düğmesi; sağda panel (güncel
+   değer ya da durum, ilişki grupları, geri, "Sayfasına git"); üst çubukta "Ara" ve Ctrl+K (Türkçe harf duyarsız,
+   kelime başı eşleşmesi önde; Enter panelde açar, Shift+Enter sayfaya gider).
+4. İki kinematik çekirdek korunur: yerleşik köşe çözücüsü gereksinim, öneri ve taramalarda; joint çözücüsü
+   mekanizma tanımı, yük ve esneklikte. Eşdeğerlik CI'da test edilir; kayıtlı tanım şablondan saparsa uyarılır.
+5. `Stiffness.axial_ref`: hesaplanan sertlik çıktı kimliğiyle saklanır ve analiz anında okunur; elle girilen değer
+   ya da "hesaplanmış" dışı kaynak bağı koparır.
+6. Rapora "Köşe mekanizmaları" bölümü: tanım (kayıtlı/şablon), serbestlik, gereksiz kısıt, hata ve şablondan fark;
+   sertlik tanımlıysa üç yük durumunda Δtoe ve Δkamber. Bu bölüm analiz kaydının dışındadır ve öyle yazılır.

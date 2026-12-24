@@ -5,6 +5,7 @@
 import { AlertTriangle, CheckCircle2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { Bknz } from '../components/Bknz';
 import { LineChart } from '../components/CurvesCard';
 import { Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
 import type { MechLoadsReq, MechSweepReq } from '../lib/api';
@@ -118,6 +119,7 @@ export default function MechanismPage({ route }: { route: Route }) {
             {draft && ' · kaydedilmemiş düzenleme var'}
           </div>
         </div>
+        <Bknz id={`mech:${axle}`} />
         {draft && (
           <Button variant="ghost" onClick={() => (setDraft(null), setCheck(null))}>
             Düzenlemeyi bırak
@@ -135,6 +137,24 @@ export default function MechanismPage({ route }: { route: Route }) {
         )}
       </div>
       {err && <div className="rounded-lg bg-fail-soft px-3 py-2 text-sm text-fail">{err}</div>}
+      {!draft && (view.drift?.length ?? 0) > 0 && (
+        <div className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn" role="status">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <b className="font-medium">Kayıtlı tanım güncel şablondan farklı.</b> Bilinçli düzenleme olabilir; ama sert
+              nokta ya da pushrod bağlantısı sonradan değiştiyse buradaki sonuçlar gereksinim kontrollerindeki yerleşik
+              hesapla çelişir.
+              <ul className="mt-1 list-disc pl-5 text-xs">
+                {view.drift!.slice(0, 8).map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+                {view.drift!.length > 8 && <li>… {view.drift!.length - 8} fark daha</li>}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
 
       <DofCard view={shown} pending={!!draft && !check} />
 
@@ -1097,6 +1117,8 @@ function ComplianceCard({
       const upd = (cur: Stiffness | null | undefined): Stiffness | null => {
         if (patch === null) return null;
         const next = { source: 'estimated' as Source, note: '', ...(cur ?? {}), ...patch };
+        // elle girilen değer hesaplanan kaynağa bağlı kalmasın
+        if ('axial' in patch || (patch.source && patch.source !== 'calculated')) next.axial_ref = null;
         return SFIELDS.some((f) => next[f.k] != null) ? next : null;
       };
       return kind === 'joint'
@@ -1170,6 +1192,11 @@ function ComplianceCard({
                         nf((r.s[f.k] as number) * f.f, 4)
                       ) : (
                         <span className="text-fg-3">—</span>
+                      )}
+                      {f.k === 'axial' && r.s?.axial_ref && (
+                        <div className="text-[10px] text-fg-3" title="Her analizde bu VEP çıktısından güncellenir">
+                          ↻ {r.s.axial_ref}
+                        </div>
                       )}
                     </td>
                   ))}

@@ -1,6 +1,7 @@
 import { ArrowRight, CircleDashed, CircleDot, Lock, LockOpen, Pencil, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
+import { Bknz } from '../components/Bknz';
 import HardpointsCard from '../components/HardpointsCard';
 import { Badge, Button, Card, CardHeader, cn, Dialog, Empty, Field, Input, Mono, StatusBadge } from '../components/ui';
 import { fmtValue, STATUS_ORDER } from '../lib/format';
@@ -110,6 +111,7 @@ function GateDetail({ g, all }: { g: GateRow; all: GateRow[] }) {
             <span className="font-mono text-sm font-semibold">{g.id}</span>
             <h2 className="text-lg font-semibold">{g.full}</h2>
             <Badge tone={s.tone}>{s.label}</Badge>
+            <Bknz id={`gate:${g.id}`} className="ml-auto" />
           </div>
           <p className="text-sm leading-relaxed text-fg-2">{g.why}</p>
           {prereq.length > 0 && (

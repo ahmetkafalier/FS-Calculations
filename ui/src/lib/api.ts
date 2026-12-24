@@ -4,6 +4,7 @@ import type {
   GatesView,
   Poses,
   Mechanism,
+  Xref,
   MechCompliance,
   MechLoads,
   MechSweep,
@@ -69,6 +70,8 @@ export interface Backend {
   gates(scenario: string): Promise<GatesView>;
   /** 3B görünüm verisi; ``overrides`` (SI) bekleyen değişiklikleri kaydetmeden önizler. */
   poses(scenario: string, overrides: Record<string, number | number[] | string>): Promise<Poses>;
+  /** Bknz dizini: varlıklar arası ilişkiler (K-026). */
+  xref(): Promise<Xref>;
   mechanism(axle: string, scenario: string): Promise<MechView>;
   mechanismCheck(axle: string, scenario: string, mechanism: Mechanism): Promise<MechView>;
   mechanismSweep(axle: string, scenario: string, req: MechSweepReq): Promise<MechSweep>;
@@ -167,6 +170,7 @@ export function liveBackend(project: string): Backend {
     mode: 'live',
     project,
     summary: () => fetch(`view/summary?${pq}`).then((r) => json<Summary>(r)),
+    xref: () => fetch('view/xref').then((r) => json<Xref>(r)),
     scenarios: () => fetch(`view/scenarios?${pq}`).then((r) => json<ScenarioRow[]>(r)),
     parameters: (units, scenario) =>
       fetch(`view/parameters?${pq}&units=${units}&scenario=${encodeURIComponent(scenario)}`).then((r) =>
@@ -244,6 +248,11 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
     mode: 'snapshot',
     project: pick('fs_engineering').summary.name,
     summary: async () => pick('fs_engineering').summary,
+    xref: async () => {
+      const x = pick('fs_engineering').xref;
+      if (!x) throw new Error('Bu önizlemede Bknz dizini yok');
+      return x;
+    },
     scenarios: async () => pick('fs_engineering').scenarios ?? [],
     parameters: async (u) => pick(u).parameters,
     revisions: async (u) => pick(u).revisions,

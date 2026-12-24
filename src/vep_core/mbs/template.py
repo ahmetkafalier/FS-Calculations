@@ -288,7 +288,10 @@ PLACEHOLDER_NOTE = (
 
 
 def with_placeholder_stiffness(
-    mech: Mechanism, coords: Mapping[str, tuple[float, float, float]], spring_rate: float | None
+    mech: Mechanism,
+    coords: Mapping[str, tuple[float, float, float]],
+    spring_rate: float | None,
+    spring_ref: str | None = None,
 ) -> Mechanism:
     """Şablon kimlikli elemanlara yer tutucu sertlik ekler (var olanlara dokunmaz). ``spring_rate`` (N/m, yayda)
     verilirse yay-damper yay elemanına hesaplanan kaynağıyla yazılır."""
@@ -324,7 +327,10 @@ def with_placeholder_stiffness(
             sp = sp.model_copy(
                 update={
                     "stiffness": Stiffness(
-                        axial=spring_rate, source="calculated", note="VEP roll_stiffness.spring_rate (yayda)"
+                        axial=spring_rate,
+                        source="calculated",
+                        note="VEP roll_stiffness.spring_rate (yayda); her analizde güncel değerden alınır",
+                        axial_ref=spring_ref,
                     )
                 }
             )

@@ -1,6 +1,7 @@
 import { ChartNoAxesColumn, Lock, Pencil, RotateCcw, Search, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { Bknz } from '../components/Bknz';
 import HardpointsCard from '../components/HardpointsCard';
 import SweepDialog from '../components/SweepDialog';
 import { Badge, Button, Card, cn, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
@@ -160,7 +161,10 @@ export default function Parameters({ route }: { route: Route }) {
                           {p.name}
                           {p.gate && <span className="font-mono text-[10px] text-fg-3">{p.gate}</span>}
                         </div>
-                        <Mono>{p.id}</Mono>
+                        <div className="flex items-center gap-1">
+                          <Mono>{p.id}</Mono>
+                          <Bknz id={`param:${p.id}`} className="-my-0.5" />
+                        </div>
                         {p.note && <div className="mt-0.5 text-[11px] text-fg-3">{p.note}</div>}
                         {p.missing && (p.used_by?.length ?? 0) > 0 && (
                           <div className="mt-0.5 text-[11px] text-warn" title={p.used_by!.join(', ')}>

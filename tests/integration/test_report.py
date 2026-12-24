@@ -20,6 +20,7 @@ def test_report_sections_and_traceability(fs07c: ProjectSession, engine: Engine)
         "3. Gereksinimler",
         "Uygun aralıklar",
         "Hesap modülleri",
+        "Köşe mekanizmaları",
         "Parametreler",
         "Veri kaynakları ve doğrulama",
         "Revizyon geçmişi",
@@ -30,7 +31,8 @@ def test_report_sections_and_traceability(fs07c: ProjectSession, engine: Engine)
     assert "&lt;script&gt;x&lt;/script&gt;" in h and "<script>x</script>" not in h
     assert "Ölçülmüş parametre yok" in h and "Doğrulanmamış modüller" in h
     assert "51,5" in h or "51,6" in h  # LLTD için "hepsi geçiyor" alt sınırı
-    assert h.count("<h2") == 8
+    assert h.count("<h2") == 9
+    assert "Serbestlik" in h and "Kayıtlı tanımlarda sertlik yok" in h  # K-026
 
 
 def test_report_with_scenarios(fs07c: ProjectSession, engine: Engine) -> None:

@@ -533,3 +533,37 @@ def test_mechanism_compliance(client: TestClient, fs07c: ProjectSession) -> None
     assert abs(r["wheel_delta"]["toe"]) > 0 and abs(r["wheel_delta"]["center"][2]) < 1e-9
     assert {e["kind"] for e in r["elements"]} >= {"bushing", "link"}
     assert client.get("/view/mechanism", params={"project": "fs07c"}).json()["stored"] is False
+
+
+def test_xref_and_mechanism_drift(client: TestClient, fs07c: ProjectSession) -> None:
+    """K-026: Bknz dizini; kayıtlı mekanizma pushrod bağlantısı değişince şablondan sapma raporlar."""
+    x = client.get("/view/xref").json()
+    assert x["schema"] == "vep.xref/1" and x["nodes"]["gate:V5"]["page"] == "gates"
+    labels = {g["label"] for g in x["nodes"]["param:vehicle.track_front"]["rel"]}
+    assert {"Kullanan modüller", "Kilitleyen gate"} <= labels
+    from vep_core.project.placeholders import fill_placeholders
+
+    fill_placeholders(fs07c, "fs07c_rockers", "test", unlock=True)
+    v = client.get("/view/mechanism", params={"project": "fs07c"}).json()
+    assert v["drift"] == []  # kaydedilmemiş şablon
+    saved = client.post(
+        "/view/mechanism/save",
+        json={"project": "fs07c", "mechanism": v["template"], "reason": "test", "author": "t"},
+    )
+    assert saved.status_code == 200, saved.text
+    assert client.get("/view/mechanism", params={"project": "fs07c"}).json()["drift"] == []
+    pv = fs07c.resolve("base").get("hardpoints.front_pushrod_mount")
+    cur = pv.value if pv else "upright"
+    other = "upright" if cur != "upright" else "lower_arm"
+    r = client.post(
+        "/projects/fs07c/changes",
+        json={
+            "reason": "mount",
+            "author": "t",
+            "unlock": True,
+            "changes": [{"param_id": "hardpoints.front_pushrod_mount", "value": other, "source": "estimated"}],
+        },
+    )
+    assert r.status_code == 200, r.text
+    d = client.get("/view/mechanism", params={"project": "fs07c"}).json()["drift"]
+    assert d and "pushrod" in d[0], d
