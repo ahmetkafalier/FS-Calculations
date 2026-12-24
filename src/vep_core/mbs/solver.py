@@ -364,3 +364,153 @@ def sweep(
             out[k] = sys.state()
             k += direction
     return out
+
+
+@dataclass
+class LoadResult:
+    """Yük çözümü (K-024). Kuvvetler N, momentler N·m, taşıt ekseninde.
+
+    - joints: her joint için ``force`` ve ``moment``: j parçasının i parçasına uyguladığı kuvvet ve joint noktasında
+      moment; bağlantı çubuğunda ayrıca ``axial`` (+ çekme).
+    - springs: yay elemanlarının eksenel kuvveti (+ çekme).
+    - drivers: tutulan sürücülerin taşıdığı genelleştirilmiş kuvvet (kayar sürücüde eksen boyunca N).
+    """
+
+    joints: list[dict[str, Any]]
+    springs: list[dict[str, Any]]
+    drivers: list[dict[str, Any]]
+    residual: float
+    redundant: int
+    messages: list[str]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "joints": self.joints,
+            "springs": self.springs,
+            "drivers": self.drivers,
+            "residual": self.residual,
+            "redundant": self.redundant,
+            "messages": self.messages,
+        }
+
+
+def _loads(
+    sys: System,
+    position: Mapping[str, float],
+    forces: list[tuple[str, str, tuple[float, float, float]]],
+    held: list[str],
+) -> LoadResult:
+    """Statik denge: konum ``position`` sürücüleriyle çözülür; yay elemanları o konumdaki boylarında rijit, ``held``
+    sürücüler kısıt olarak kalır, diğer sürücüler kalkar. Jᵀλ = Q en küçük karelerle çözülür (Haug 1989, bölüm 6).
+
+    ``forces``: (parça, nokta, kuvvet N) — parçadaki noktaya uygulanan dış kuvvet.
+    """
+    if not sys.solve(position):
+        raise MechanismError("Yük çözümü için konum çözülemedi")
+    springs = sys.mech.springs
+    Ls = [float(np.linalg.norm(sys.pos(s.part_i, s.point_i) - sys.pos(s.part_j, s.point_j))) for s in springs]
+    keep = [e for e in sys.dd if e["d"].id in held]
+
+    def eqs(R: list[np.ndarray], r: list[np.ndarray]) -> np.ndarray:
+        f = sys._constraints(R, r)
+        for sp, L0 in zip(springs, Ls, strict=True):
+            xi = sys.pos(sp.part_i, sp.point_i, R, r)
+            xj = sys.pos(sp.part_j, sp.point_j, R, r)
+            f.append(float(np.linalg.norm(xi - xj)) - L0)
+        saved = sys.dd
+        sys.dd = keep
+        try:
+            f += sys._drivers(R, r, position)
+        finally:
+            sys.dd = saved
+        return np.asarray(f, dtype=float)
+
+    R0, r0 = sys.R, sys.r
+    n6 = 6 * sys.n
+    m = eqs(R0, r0).size
+    J = np.zeros((m, n6))
+    h = 1e-6
+    for c in range(n6):
+        dq = np.zeros(n6)
+        dq[c] = h
+        Rp, rp = sys._apply(R0, r0, dq)
+        Rm, rm = sys._apply(R0, r0, -dq)
+        J[:, c] = (eqs(Rp, rp) - eqs(Rm, rm)) / (2 * h)
+    # dış kuvvetlerin genelleştirilmiş karşılığı: δx = ω × (x − r) + δr → Q = [(x − r) × F; F]
+    Q = np.zeros(n6)
+    for part, point, F in forces:
+        if part == sys.ground:
+            continue
+        k = sys.idx[part]
+        x = sys.pos(part, point)
+        Fv = np.asarray(F, dtype=float)
+        Q[6 * k : 6 * k + 3] += np.cross(x - r0[k], Fv)
+        Q[6 * k + 3 : 6 * k + 6] += Fv
+    lam, *_ = np.linalg.lstsq(J.T, Q, rcond=None)
+    res = float(np.linalg.norm(J.T @ lam - Q))
+    sv = np.linalg.svd(J, compute_uv=False)
+    rank = int(np.sum(sv > 1e-9 * (sv[0] if sv.size else 1.0)))
+    msgs: list[str] = []
+    scale = max(1.0, float(np.linalg.norm(Q)))
+    if res > 1e-6 * scale:
+        msgs.append(
+            "Mekanizma bu yükü taşıyamıyor: yüke karşı koyan eleman yok (serbestlik kaldı). Tekerlek yolunu taşıyacak "
+            "bir yay elemanı (ör. yay-damper ya da pushrod) gerekli."
+        )
+    redundant = m - rank
+    if redundant:
+        msgs.append(
+            f"{redundant} gereksiz kısıt: joint reaksiyonları tek değil; gösterilen, en küçük normlu çözüm. "
+            "Gerçek paylaşım eleman esnekliğine bağlıdır."
+        )
+
+    def reaction(rows: slice, part_i: str, part_j: str, P: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """j'nin i'ye uyguladığı kuvvet ve P noktasında moment."""
+        sign, part = (1.0, part_i) if part_i != sys.ground else (-1.0, part_j)
+        k = sys.idx[part]
+        Qc = -J[rows, 6 * k : 6 * k + 6].T @ lam[rows]
+        Mo, F = Qc[:3], Qc[3:]
+        M = Mo - np.cross(P - r0[k], F)
+        return sign * F, sign * M
+
+    joints_out: list[dict[str, Any]] = []
+    row = 0
+    for j in sys.mech.joints:
+        n = JOINT_EQUATIONS[j.type]
+        rows = slice(row, row + n)
+        P = sys.pos(j.part_i, j.point)
+        Fj, M = reaction(rows, j.part_i, j.part_j, P)
+        e: dict[str, Any] = {
+            "id": j.id,
+            "name": j.name,
+            "type": j.type,
+            "part_i": j.part_i,
+            "part_j": j.part_j,
+            "force": Fj.tolist(),
+            "moment": M.tolist(),
+            "force_magnitude": float(np.linalg.norm(Fj)),
+        }
+        if j.type == "link":
+            e["axial"] = float(lam[row])
+        joints_out.append(e)
+        row += n
+    springs_out = []
+    for sp, L0 in zip(springs, Ls, strict=True):
+        springs_out.append({"id": sp.id, "name": sp.name, "axial": float(lam[row]), "length": L0})
+        row += 1
+    drivers_out = []
+    for e in keep:
+        drivers_out.append({"id": e["d"].id, "name": e["d"].name, "force": float(lam[row])})
+        row += 1
+    return LoadResult(joints_out, springs_out, drivers_out, res, redundant, msgs)
+
+
+def static_loads(
+    sys: System,
+    position: Mapping[str, float],
+    forces: list[tuple[str, str, tuple[float, float, float]]],
+    held: list[str] | None = None,
+) -> LoadResult:
+    """Genel giriş: konum sürücüleri, dış kuvvetler, kısıt olarak tutulacak sürücüler (varsayılan: hiçbiri)."""
+    sys.reset()
+    return _loads(sys, position, forces, list(held or []))

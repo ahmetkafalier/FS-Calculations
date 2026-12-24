@@ -400,6 +400,41 @@ def view_mechanism_sweep(req: MechanismSweepIn) -> dict[str, Any]:
         raise HTTPException(422, str(e)) from e
 
 
+class MechanismLoadsIn(BaseModel):
+    project: str
+    axle: str = "front"
+    scenario: str = "base"
+    mechanism: dict[str, Any] | None = None
+    case: str = Field("bump", description="cornering, braking, bump ya da custom")
+    force: list[float] | None = Field(None, description="custom için temas kuvveti (N), taşıt ekseninde")
+    wheel_travel: float = 0.0
+
+
+@app.post("/view/mechanism/loads")
+def view_mechanism_loads(req: MechanismLoadsIn) -> dict[str, Any]:
+    """Temas noktasına kuvvet uygulayıp joint, bağlantı çubuğu ve yay kuvvetlerini çözer (K-024)."""
+    from pydantic import ValidationError
+
+    from vep_core.mbs import MechanismError
+    from vep_core.mbs.views import mechanism_loads
+
+    s = _open(req.project)
+    if req.force is not None and len(req.force) != 3:
+        raise HTTPException(422, "Kuvvet üç bileşenli olmalı")
+    try:
+        return mechanism_loads(
+            s,
+            req.axle,
+            req.case,
+            force=tuple(req.force) if req.force else None,  # type: ignore[arg-type]
+            wheel_travel=req.wheel_travel,
+            scenario=req.scenario,
+            draft=req.mechanism,
+        )
+    except (MechanismError, ValidationError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
 class MechanismSaveIn(BaseModel):
     project: str
     axle: str = "front"

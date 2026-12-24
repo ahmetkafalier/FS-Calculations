@@ -26,6 +26,6 @@ gerekirse PostgreSQL.
 |---|---|---|
 | A | Parça, nokta, joint tanımı; serbestlik ve gereksiz kısıt analizi; şablon | ✓ |
 | B | Kinematik çözücü, sürücüler, süpürme, yerleşik çözücüyle eşdeğerlik | ✓ |
-| C | Quasi-static yükler (Lagrange çarpanları), 6×6 bağlantı yükü çözümüyle eşdeğerlik | sırada |
-| D | Burç ve yay esnekliği, compliance steer | sonra |
+| C | Quasi-static yükler (Lagrange çarpanları), 6×6 bağlantı yükü çözümüyle eşdeğerlik | ✓ (K-024) |
+| D | Burç ve yay esnekliği, compliance steer | sırada |
 | E | Dinamik | yapılmayacak (ADAMS'ın işi) |

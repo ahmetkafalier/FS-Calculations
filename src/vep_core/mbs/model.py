@@ -40,7 +40,7 @@ JOINT_NAMES: dict[str, str] = {
 NEEDS_AXIS = {"revolute", "universal", "cylindrical", "translational", "fixed"}
 
 
-WheelPoint = Literal["front_center", "front_spin", "rear_center", "rear_spin"]
+WheelPoint = Literal["front_center", "front_spin", "front_contact", "rear_center", "rear_spin", "rear_contact"]
 
 
 class Point(BaseModel):
@@ -49,8 +49,8 @@ class Point(BaseModel):
     - ``param``: sert nokta parametresi (vector3); parametre değişince nokta da değişir.
     - ``xyz``: sabit koordinat (m).
     - ``offset_from`` + ``offset``: başka bir noktaya eklenen vektör (ör. kremayer ekseni için yön noktası).
-    - ``wheel``: köşe geometrisinden türetilen teker merkezi ya da dönme ekseni noktası (statik kamber, iz, yüklü
-      yarıçap; ön/arka köşe çözücüsüyle aynı tanım).
+    - ``wheel``: köşe geometrisinden türetilen teker merkezi, dönme ekseni noktası ya da temas noktası (statik
+      kamber, iz, yüklü yarıçap; ön/arka köşe çözücüsüyle aynı tanım).
     """
 
     id: str
@@ -113,6 +113,21 @@ class Driver(BaseModel):
     step: float = 0.005
 
 
+class Spring(BaseModel):
+    """Yay elemanı (ör. yay-damper): iki parça arasında eksenel kuvvet taşır.
+
+    Kinematikte kısıt değildir (mekanizma serbestçe hareket eder, boyu ölçülür). Yük çözümünde o konumdaki boyunda
+    rijit kabul edilir ve tekerlek yolu sürücüsünün yerini alır; kuvveti yükü taşıyan yay kuvvetidir (K-024).
+    """
+
+    id: str
+    name: str
+    part_i: str
+    point_i: str
+    part_j: str
+    point_j: str
+
+
 class Wheel(BaseModel):
     """Tekerin bağlı olduğu parça, merkezi ve dönme ekseni (merkez → eksen noktası, sola doğru)."""
 
@@ -144,6 +159,7 @@ class Mechanism(BaseModel):
     drivers: list[Driver] = Field(default_factory=list)
     wheel: Wheel | None = None
     measures: list[Measure] = Field(default_factory=list)
+    springs: list[Spring] = Field(default_factory=list)
 
     model_config = {"populate_by_name": True}
 
@@ -214,6 +230,18 @@ class Mechanism(BaseModel):
                 errs.append(f"Teker: bilinmeyen parça {self.wheel.part}")
             pt("Teker", self.wheel.center)
             pt("Teker", self.wheel.spin_axis_point)
+        sids = [x.id for x in self.springs]
+        if len(set(sids)) != len(sids) or set(sids) & set(jids):
+            errs.append("Yay kimliği tekrarlanıyor ya da bir joint kimliğiyle aynı")
+        for sp in self.springs:
+            o = f"Yay {sp.id}"
+            for sp_part in (sp.part_i, sp.part_j):
+                if sp_part not in parts:
+                    errs.append(f"{o}: bilinmeyen parça {sp_part}")
+            if sp.part_i == sp.part_j:
+                errs.append(f"{o}: iki ucu aynı parçada")
+            pt(o, sp.point_i)
+            pt(o, sp.point_j)
         for m in self.measures:
             o = f"Ölçüm {m.id}"
             for pp in (m.part_i, m.part_j):
