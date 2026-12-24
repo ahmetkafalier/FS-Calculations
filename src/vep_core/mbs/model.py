@@ -76,6 +76,25 @@ class Part(BaseModel):
     ground: bool = Field(False, description="Şasi (sabit gövde); mekanizmada tam olarak bir tane")
 
 
+StiffSource = Literal["measured", "calculated", "estimated", "design_target", "imported", "placeholder"]
+
+
+class Stiffness(BaseModel):
+    """Esneklik analizinde jointi, çubuğu ya da yayı esnek yapan sertlikler (SI) ve kaynağı (K-025).
+
+    Eksenli jointlerde ``axial`` eksen boyunca, ``radial`` eksene dik öteleme; ``torsional`` eksen etrafında,
+    ``conical`` eksene dik dönme. Eksensiz (küresel) jointte ``radial`` her yönde öteleme sertliğidir. Bağlantı
+    çubuğu ve yayda yalnız ``axial`` kullanılır. Verilmeyen bileşen o yönde serbesttir.
+    """
+
+    radial: float | None = Field(None, gt=0, description="N/m")
+    axial: float | None = Field(None, gt=0, description="N/m")
+    conical: float | None = Field(None, gt=0, description="N·m/rad")
+    torsional: float | None = Field(None, gt=0, description="N·m/rad")
+    source: StiffSource = "placeholder"
+    note: str = ""
+
+
 class Joint(BaseModel):
     """İki parça arası joint. ``point`` jointin yeri; link için ``point`` i parçasında, ``point_j`` j parçasında.
 
@@ -92,6 +111,9 @@ class Joint(BaseModel):
     point_j: str | None = None
     axis: tuple[str, str] | None = None
     axis_j: tuple[str, str] | None = None
+    stiffness: Stiffness | None = Field(
+        None, description="Esneklik analizinde rijit kısıt yerine bu sertliklerle esnek eleman (K-025)"
+    )
 
 
 class Driver(BaseModel):
@@ -126,6 +148,7 @@ class Spring(BaseModel):
     point_i: str
     part_j: str
     point_j: str
+    stiffness: Stiffness | None = Field(None, description="axial: yay sertliği (N/m), esneklik analizinde")
 
 
 class Wheel(BaseModel):
@@ -230,6 +253,21 @@ class Mechanism(BaseModel):
                 errs.append(f"Teker: bilinmeyen parça {self.wheel.part}")
             pt("Teker", self.wheel.center)
             pt("Teker", self.wheel.spin_axis_point)
+        for j in self.joints:
+            st = j.stiffness
+            if st is None:
+                continue
+            o = f"Joint {j.id} sertliği"
+            if j.type == "link" and (
+                st.axial is None or any(v is not None for v in (st.radial, st.conical, st.torsional))
+            ):
+                errs.append(f"{o}: bağlantı çubuğunda yalnız eksenel sertlik (axial) verilir")
+            if j.type == "spherical" and (
+                st.radial is None or any(v is not None for v in (st.axial, st.conical, st.torsional))
+            ):
+                errs.append(f"{o}: küresel jointte yalnız radyal (her yönde) sertlik verilir")
+            if j.type != "link" and all(v is None for v in (st.radial, st.axial, st.conical, st.torsional)):
+                errs.append(f"{o}: en az bir bileşen gerekli")
         sids = [x.id for x in self.springs]
         if len(set(sids)) != len(sids) or set(sids) & set(jids):
             errs.append("Yay kimliği tekrarlanıyor ya da bir joint kimliğiyle aynı")

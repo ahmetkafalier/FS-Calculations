@@ -426,11 +426,66 @@ def view_mechanism_loads(req: MechanismLoadsIn) -> dict[str, Any]:
             s,
             req.axle,
             req.case,
-            force=tuple(req.force) if req.force else None,  # type: ignore[arg-type]
+            force=(req.force[0], req.force[1], req.force[2]) if req.force else None,
             wheel_travel=req.wheel_travel,
             scenario=req.scenario,
             draft=req.mechanism,
         )
+    except (MechanismError, ValidationError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class MechanismComplianceIn(BaseModel):
+    project: str
+    axle: str = "front"
+    scenario: str = "base"
+    mechanism: dict[str, Any] | None = None
+    case: str = Field("cornering", description="cornering, braking, bump ya da custom")
+    force: list[float] | None = None
+
+
+@app.post("/view/mechanism/compliance")
+def view_mechanism_compliance(req: MechanismComplianceIn) -> dict[str, Any]:
+    """Esneklik analizi: kriko ile tutulan tekerde yük altında toe, kamber, eleman esnemeleri (K-025)."""
+    from pydantic import ValidationError
+
+    from vep_core.mbs import MechanismError
+    from vep_core.mbs.views import mechanism_compliance
+
+    s = _open(req.project)
+    if req.force is not None and len(req.force) != 3:
+        raise HTTPException(422, "Kuvvet üç bileşenli olmalı")
+    try:
+        return mechanism_compliance(
+            s,
+            req.axle,
+            req.case,
+            force=(req.force[0], req.force[1], req.force[2]) if req.force else None,
+            scenario=req.scenario,
+            draft=req.mechanism,
+        )
+    except (MechanismError, ValidationError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
+class MechanismDraftOptIn(BaseModel):
+    project: str
+    axle: str = "front"
+    scenario: str = "base"
+    mechanism: dict[str, Any] | None = None
+
+
+@app.post("/view/mechanism/stiffness-placeholders")
+def view_mechanism_stiffness_placeholders(req: MechanismDraftOptIn) -> dict[str, Any]:
+    """Tanıma yer tutucu sertlikler eklenmiş hali (kaydetmez; arayüz taslak olarak alır)."""
+    from pydantic import ValidationError
+
+    from vep_core.mbs import MechanismError
+    from vep_core.mbs.views import stiffness_placeholders
+
+    s = _open(req.project)
+    try:
+        return stiffness_placeholders(s, req.axle, req.scenario, draft=req.mechanism)
     except (MechanismError, ValidationError) as e:
         raise HTTPException(422, str(e)) from e
 

@@ -58,7 +58,9 @@
   kurulup `uvicorn vep_api.asgi:app` ile, cPanel giriş noktası da WSGI çağrısıyla denendi. İlk gerçek kurulumda
   `docker build` çıktısına bak.
 - Önbellek bellek içi; süreç kapanınca sıfırlanır (kayıtlar diskte kalır).
-- Joint çözücüsü (K-023, K-024): kinematik ve quasi-static yükler var; burç esnekliği ve dinamik yok. Yükler
+- Joint çözücüsü (K-023…K-025): kinematik, quasi-static yükler ve esneklik var; dinamik yok. Esneklik doğrusal-elastik
+  ve statik konumda; burç sertliklerinde yük bağımlılığı (ilerleyen sertlik) ve sönüm yok. FS07C sertlikleri yer
+  tutucu: compliance steer sayıları ölçüm ya da katalog değerleri girilene kadar yalnız yöntem göstergesidir. Yükler
   yalnız statik konumda karşılaştırılır; tekerlek yolunda yük uygulanınca temas noktası upright'a bağlı kabul edilir.
   Döner jointin momenti iki burç arasındaki paylaşımı vermez. Kaydedilen mekanizma
   hesap modüllerine (gereksinimler, bağlantı yükleri) girmez; onlar yerleşik köşe çözücüsünü kullanır. Serbestlik

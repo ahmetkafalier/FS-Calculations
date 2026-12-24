@@ -7,12 +7,13 @@ değiştirebilir.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from typing import Any
 
 from ..modules.kinematics import CORNER_POINTS, HARDPOINTS, REAR_HARDPOINTS, _corner, _rear_corner, pushrod_mount
 from ..modules.rocker import ROCKER_POINTS
-from .model import Driver, Joint, Measure, Mechanism, Part, Point, Spring, Wheel
+from .model import Driver, Joint, Measure, Mechanism, Part, Point, Spring, Stiffness, Wheel
 from .solver import MechanismError
 
 AXLE_NAME = {"front": "Ön", "rear": "Arka"}
@@ -273,3 +274,59 @@ def resolve_coords(mech: Mechanism, values: Mapping[str, Any]) -> dict[str, tupl
             return out
         pending = rest
     raise MechanismError("Ofsetli noktalar döngüsel: " + ", ".join(p.id for p in pending))
+
+
+#: Yer tutucu sertliklerin türetilişi (K-025): gerçek değil, ölçüm ya da katalog değeriyle değiştirilmeli
+ROD_END_RADIAL = 1.0e7  # N/m, tek rod end + bağlantı kulağı
+ROD_END_AXIAL = 5.0e6  # N/m
+BALL_JOINT_RADIAL = 2.0e7  # N/m
+TUBE_EA = 205e9 * (math.pi / 4) * (0.016**2 - 0.014**2)  # N; Ø16×1 4130 boru
+PLACEHOLDER_NOTE = (
+    "YER TUTUCU: rod end + kulak 1e7 N/m radyal, 5e6 N/m eksenel (pivotta iki adet; konik = k·s²/2), rotil "
+    "2e7 N/m, çubuk Ø16×1 4130 boru EA/L (E = 205 GPa). Ölçüm ya da katalog değeriyle değiştir."
+)
+
+
+def with_placeholder_stiffness(
+    mech: Mechanism, coords: Mapping[str, tuple[float, float, float]], spring_rate: float | None
+) -> Mechanism:
+    """Şablon kimlikli elemanlara yer tutucu sertlik ekler (var olanlara dokunmaz). ``spring_rate`` (N/m, yayda)
+    verilirse yay-damper yay elemanına hesaplanan kaynağıyla yazılır."""
+
+    def dist(a: str, b: str) -> float:
+        return math.dist(coords[a], coords[b])
+
+    joints = []
+    for j in mech.joints:
+        st = j.stiffness
+        if st is None:
+            if (
+                j.type == "revolute"
+                and j.axis is not None
+                and j.id in ("lower_arm_pivot", "upper_arm_pivot", "rocker_pivot")
+            ):
+                span = dist(*j.axis) if j.id != "rocker_pivot" else 0.03
+                st = Stiffness(
+                    radial=2 * ROD_END_RADIAL,
+                    axial=2 * ROD_END_AXIAL,
+                    conical=ROD_END_RADIAL * span**2 / 2,
+                    note=PLACEHOLDER_NOTE
+                    + (" Rocker yatağı açıklığı 30 mm varsayıldı." if j.id == "rocker_pivot" else ""),
+                )
+            elif j.type == "spherical" and j.id in ("lower_ball_joint", "upper_ball_joint"):
+                st = Stiffness(radial=BALL_JOINT_RADIAL, note=PLACEHOLDER_NOTE)
+            elif j.type == "link" and j.point_j is not None:
+                st = Stiffness(axial=TUBE_EA / dist(j.point, j.point_j), note=PLACEHOLDER_NOTE)
+        joints.append(j.model_copy(update={"stiffness": st}))
+    springs = []
+    for sp in mech.springs:
+        if sp.stiffness is None and sp.id == "damper" and spring_rate:
+            sp = sp.model_copy(
+                update={
+                    "stiffness": Stiffness(
+                        axial=spring_rate, source="calculated", note="VEP roll_stiffness.spring_rate (yayda)"
+                    )
+                }
+            )
+        springs.append(sp)
+    return mech.model_copy(update={"joints": joints, "springs": springs})

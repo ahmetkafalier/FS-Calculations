@@ -185,6 +185,19 @@ canlı değişmesi, kaydetme ve grafikler denendi.
 FS07C demo projesinde (ws9) üç yük durumu ve iki aksta karşılaştırma farkları < 1e-6 N. API
 (`test_mechanism_loads`) ve arayüz (`mechanism.test.tsx`) testleri; Chrome'da yük tablosu denendi.
 
+## Esneklik (K-025)
+
+`tests/unit/test_mbs_compliance.py`:
+- Yaylı kaldıraç (rijit mafsal, yay k): yay kuvveti 3F, uç sehimi 9F/k (küçük açı; 1e-3 göreli).
+- Esnek döner mafsal: radyal ve eksenel öteleme F/k (1e-6 göreli); kuvvet çifti → konik dönme θ = M/k_c (1e-3).
+- FS07C yer tutucu sertliklerle viraj yanal kuvveti: Δtoe ve Δkamber yükle doğrusal (2 kat yük → 2 kat, %2),
+  sertliklerle ters orantılı (2 kat sertlik → yarı), teker merkezi düşeyde kıpırdamıyor (kriko), sertlikler 1e5 kat
+  artınca Δtoe 1e-4'ün altına iniyor.
+
+API (`test_mechanism_compliance`): sertliksiz tanımda açık hata, yer tutucu sertlik ucu kaydetmiyor, kremayer rijit
+kalıyor. Arayüz (`mechanism.test.tsx`): önizlemede hazır sonuç, canlıda yer tutucu ekleme taslağa giriyor, birimler
+N/mm. Chrome'da sertlik tablosu ve viraj sonucu denendi.
+
 ## Sunucu kurulumu (K-018)
 
 `test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,
