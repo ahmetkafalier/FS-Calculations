@@ -268,6 +268,7 @@ export interface Snapshot extends Evaluation {
   /** Mekanizma görünümleri ve varsayılan tekerlek yolu süpürmesi (K-023). */
   mechanism?: Record<string, MechView>;
   mechanism_sweeps?: Record<string, MechSweep>;
+  mechanism_loads?: Record<string, Record<string, MechLoads>>;
 }
 
 export interface PendingChange {
@@ -533,4 +534,28 @@ export interface MechSweep {
     damper_length: (number | null)[];
     max_diff: Record<string, number | null>;
   } | null;
+}
+
+export interface MechLoads {
+  case: string;
+  case_name: string;
+  contact_force: number[];
+  wheel_travel: number;
+  joints: {
+    id: string;
+    name: string;
+    type: JointType;
+    part_i: string;
+    part_j: string;
+    force: number[];
+    moment: number[];
+    force_magnitude: number;
+    axial?: number;
+  }[];
+  springs: { id: string; name: string; axial: number; length: number }[];
+  drivers: { id: string; name: string; force: number }[];
+  residual: number;
+  redundant: number;
+  messages: string[];
+  reference: { name: string; mechanism: number | null; builtin: number | null; diff: number | null }[] | null;
 }

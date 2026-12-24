@@ -7,12 +7,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { LineChart } from '../components/CurvesCard';
 import { Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
-import type { MechSweepReq } from '../lib/api';
+import type { MechLoadsReq, MechSweepReq } from '../lib/api';
 import { nf } from '../lib/format';
 import type { Route } from '../lib/router';
 import { go } from '../lib/router';
 import { storage, useStore } from '../lib/store';
-import type { JointType, MechJoint, Mechanism, MechSweep, MechView } from '../lib/types';
+import type { JointType, MechJoint, MechLoads, Mechanism, MechSweep, MechView } from '../lib/types';
 
 const AXLES = [
   ['front', 'Ön köşe'],
@@ -134,6 +134,7 @@ export default function MechanismPage({ route }: { route: Route }) {
         <PointsCard mech={mech} view={shown ?? view} hardpoints={view.hardpoint_params} editable={live} edit={edit} />
       </div>
       <SweepCard mech={mech} axle={axle} draft={draft} blocked={!shown || shown.errors.length > 0} />
+      <LoadsCard mech={mech} axle={axle} draft={draft} blocked={!shown || shown.errors.length > 0} />
 
       {saving && (
         <SaveDialog
@@ -752,6 +753,224 @@ function SweepCard({
               />
             ))}
           </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+const CASES: { id: MechLoadsReq['case']; name: string }[] = [
+  { id: 'cornering', name: 'Viraj' },
+  { id: 'braking', name: 'Fren' },
+  { id: 'bump', name: 'Tümsek' },
+  { id: 'custom', name: 'Özel' },
+];
+
+function Axial({ v }: { v: number }) {
+  if (Math.abs(v) < 1e-3) return <span className="text-fg-3">0</span>;
+  return (
+    <span className={v > 0 ? 'text-[#dc2626]' : 'text-[#2563eb]'}>
+      {v > 0 ? '+' : ''}
+      {nf(v, 4)}
+    </span>
+  );
+}
+
+/** Quasi-static yükler (K-024): temas noktasına kuvvet; joint reaksiyonları, bağlantı çubuğu ve yay kuvvetleri. */
+function LoadsCard({
+  mech,
+  axle,
+  draft,
+  blocked,
+}: {
+  mech: Mechanism;
+  axle: string;
+  draft: Mechanism | null;
+  blocked: boolean;
+}) {
+  const st = useStore();
+  const [kase, setKase] = useState<MechLoadsReq['case']>('bump');
+  const [F, setF] = useState(['0', '0', '1000']);
+  const [res, setRes] = useState<MechLoads | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = useCallback(
+    async (c: MechLoadsReq['case']) => {
+      if (!st.backend) return;
+      setBusy(true);
+      setErr(null);
+      try {
+        const req: MechLoadsReq = { case: c, mechanism: draft };
+        if (c === 'custom') req.force = F.map((x) => Number(x.replace(',', '.')));
+        setRes(await st.backend.mechanismLoads(axle, st.scenario, req));
+      } catch (e) {
+        setRes(null);
+        setErr((e as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [st.backend, st.scenario, axle, draft, F],
+  );
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current && !blocked) {
+      first.current = false;
+      void run('bump');
+    }
+  }, [blocked, run]);
+  const partName = (id: string) => mech.parts.find((p) => p.id === id)?.name ?? id;
+  return (
+    <Card>
+      <CardHeader
+        title="Yükler: joint reaksiyonları"
+        sub="Kuvvet teker temas noktasına, statik konumda uygulanır. Tekerlek yolunu yay elemanları taşır (o boyda rijit), kremayer yerinde tutulur. Kuvvet: j parçasının i parçasına uyguladığı; moment joint noktasında."
+        right={
+          res?.reference ? (
+            <Badge
+              tone={res.reference.every((r) => r.diff == null || Math.abs(r.diff) < 1e-3) ? 'pass' : 'warn'}
+            >
+              Yerleşik bağlantı yükleriyle{' '}
+              {res.reference.every((r) => r.diff == null || Math.abs(r.diff) < 1e-3) ? 'aynı' : 'farklı'}
+            </Badge>
+          ) : undefined
+        }
+      />
+      <div className="space-y-4 p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex overflow-hidden rounded-md border border-line" role="group" aria-label="Yük durumu">
+            {CASES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={kase === c.id}
+                onClick={() => {
+                  setKase(c.id);
+                  if (c.id !== 'custom') void run(c.id);
+                }}
+                className={'px-3 py-1.5 text-sm ' + (kase === c.id ? 'bg-accent text-white' : 'hover:bg-panel-2')}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+          {kase === 'custom' && (
+            <>
+              {(['Fx', 'Fy', 'Fz'] as const).map((n, k) => (
+                <Field key={n} label={`${n} [N]`}>
+                  <Input
+                    className="w-24"
+                    value={F[k]}
+                    onChange={(e) => setF(F.map((x, q) => (q === k ? e.target.value : x)))}
+                  />
+                </Field>
+              ))}
+              <Button variant="primary" disabled={busy || blocked} onClick={() => void run('custom')}>
+                Çöz
+              </Button>
+            </>
+          )}
+        </div>
+        {blocked && <p className="text-sm text-warn">Önce tanımdaki hataları düzelt.</p>}
+        {err && <p className="text-sm text-fail">{err}</p>}
+        {res && (
+          <>
+            <p className="text-sm text-fg-2">
+              {res.case_name}: temas kuvveti{' '}
+              <span className="num">({res.contact_force.map((v) => nf(v, 4)).join('; ')}) N</span> · x ileri, y sola, z
+              yukarı
+            </p>
+            {res.messages.map((m) => (
+              <p key={m} className="text-sm text-warn">
+                {m}
+              </p>
+            ))}
+            <div className="overflow-x-auto rounded-lg border border-line">
+              <table className="w-full text-sm">
+                <caption className="px-3 py-2 text-left text-xs text-fg-2">
+                  Jointler (kuvvet N, moment N·m; eksenel + çekme, − basma)
+                </caption>
+                <thead className="bg-panel-2 text-xs text-fg-2">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left font-medium">Joint</th>
+                    <th className="px-3 py-1.5 text-left font-medium">j → i</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Fx; Fy; Fz</th>
+                    <th className="px-3 py-1.5 text-right font-medium">|F|</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Eksenel</th>
+                    <th className="px-3 py-1.5 text-right font-medium">|M|</th>
+                  </tr>
+                </thead>
+                <tbody className="num">
+                  {res.joints.map((j) => {
+                    const M = Math.hypot(...j.moment);
+                    return (
+                      <tr key={j.id} className="border-t border-line">
+                        <td className="px-3 py-1.5">{j.name}</td>
+                        <td className="px-3 py-1.5 text-xs text-fg-2">
+                          {partName(j.part_j)} → {partName(j.part_i)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right text-fg-2">{j.force.map((v) => nf(v, 4)).join('; ')}</td>
+                        <td className="px-3 py-1.5 text-right">{nf(j.force_magnitude, 4)}</td>
+                        <td className="px-3 py-1.5 text-right">{j.axial != null ? <Axial v={j.axial} /> : '—'}</td>
+                        <td className="px-3 py-1.5 text-right">{M < 1e-6 ? <span className="text-fg-3">0</span> : nf(M, 4)}</td>
+                      </tr>
+                    );
+                  })}
+                  {res.springs.map((x) => (
+                    <tr key={x.id} className="border-t border-line bg-panel-2/40">
+                      <td className="px-3 py-1.5">{x.name}</td>
+                      <td className="px-3 py-1.5 text-xs text-fg-2">yay elemanı</td>
+                      <td className="px-3 py-1.5" />
+                      <td className="px-3 py-1.5 text-right">{nf(Math.abs(x.axial), 4)}</td>
+                      <td className="px-3 py-1.5 text-right">
+                        <Axial v={x.axial} />
+                      </td>
+                      <td className="px-3 py-1.5" />
+                    </tr>
+                  ))}
+                  {res.drivers.map((x) => (
+                    <tr key={x.id} className="border-t border-line bg-panel-2/40">
+                      <td className="px-3 py-1.5">{x.name}</td>
+                      <td className="px-3 py-1.5 text-xs text-fg-2">tutulan sürücü</td>
+                      <td className="px-3 py-1.5" />
+                      <td className="px-3 py-1.5 text-right">{nf(Math.abs(x.force), 4)}</td>
+                      <td className="px-3 py-1.5 text-right">
+                        <Axial v={x.force} />
+                      </td>
+                      <td className="px-3 py-1.5" />
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {res.reference && (
+              <div className="overflow-x-auto rounded-lg border border-line">
+                <table className="w-full text-sm">
+                  <caption className="px-3 py-2 text-left text-xs text-fg-2">
+                    Yerleşik bağlantı yükü çözümüyle karşılaştırma (N)
+                  </caption>
+                  <thead className="bg-panel-2 text-xs text-fg-2">
+                    <tr>
+                      <th className="px-3 py-1.5 text-left font-medium">Büyüklük</th>
+                      <th className="px-3 py-1.5 text-right font-medium">Joint çözücü</th>
+                      <th className="px-3 py-1.5 text-right font-medium">Yerleşik</th>
+                      <th className="px-3 py-1.5 text-right font-medium">Fark</th>
+                    </tr>
+                  </thead>
+                  <tbody className="num">
+                    {res.reference.map((r) => (
+                      <tr key={r.name} className="border-t border-line">
+                        <td className="px-3 py-1.5">{r.name}</td>
+                        <td className="px-3 py-1.5 text-right">{r.mechanism == null ? '—' : nf(r.mechanism, 5)}</td>
+                        <td className="px-3 py-1.5 text-right">{r.builtin == null ? '—' : nf(r.builtin, 5)}</td>
+                        <td className="px-3 py-1.5 text-right">{r.diff == null ? '—' : nf(r.diff, 2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
       </div>
     </Card>

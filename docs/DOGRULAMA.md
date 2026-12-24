@@ -171,6 +171,20 @@ API (`test_api.py::test_mechanism_template_sweep_and_save`): şablon, serbestlik
 revizyon üretmiyor, şablona dönüş. Arayüz (`mechanism.test.tsx`) ve Chrome'da joint tipi değişimiyle serbestliğin
 canlı değişmesi, kaydetme ve grafikler denendi.
 
+## Joint çözücüsünde yükler (K-024)
+
+`tests/unit/test_mbs_loads.py`:
+- Yaylı kaldıraç (kapalı çözüm): yay kuvveti −300 N (1e-9 göreli), mafsal reaksiyonu (0; 0; −200) N, moment 0.
+- Rocker'sız şablon, upright bağlantısı: ön ve arka köşede rot, pushrod, alt ve üst rotil bileşkeleri yerleşik 6×6
+  çözümüyle 1e-6 göreli içinde aynı; rotillerde moment 0.
+- Alt ve üst salıncak bağlantısı: rotil kuvvet vektörü, pushrod, rot ve salıncak pivot toplam reaksiyonu K-022
+  çözümüyle (`arm_reactions`) 1e-6 göreli içinde aynı.
+- Rocker'lı şablon: pushrod kuvveti aynı, yay-damper = rocker kuvvet oranı × pushrod (1e-6).
+- Yay elemanı kaldırılınca "yükü taşıyamıyor" uyarısı.
+
+FS07C demo projesinde (ws9) üç yük durumu ve iki aksta karşılaştırma farkları < 1e-6 N. API
+(`test_mechanism_loads`) ve arayüz (`mechanism.test.tsx`) testleri; Chrome'da yük tablosu denendi.
+
 ## Sunucu kurulumu (K-018)
 
 `test_auth.py`: şifresiz açık kurulum; şifre isteyen uçlar (401), yanlış/doğru şifre, sahte ve süresi geçmiş çerez,

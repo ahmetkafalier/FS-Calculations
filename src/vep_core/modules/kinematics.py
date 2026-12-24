@@ -725,11 +725,26 @@ CASES = (
     ("bump", "Tümsek (3 × statik yük)"),
 )
 
+#: Temas kuvveti bileşenleri (K-024): mekanizma yük çözümü aynı yük durumlarını kullanır
+CONTACT_AXES = (("x", "boyuna (+ ileri)"), ("y", "yanal (+ sola)"), ("z", "düşey (+ yukarı)"))
+
+
+def contact_ports(module_id: str) -> tuple[PortSpec, ...]:
+    return tuple(
+        PortSpec(
+            id=f"{module_id}.{c}_contact_f{a}",
+            dimension=D.FORCE,
+            description=f"{cn}: temas noktasında yerden tekere kuvvet, {an}",
+        )
+        for c, cn in CASES
+        for a, an in CONTACT_AXES
+    )
+
 
 class LinkLoads(CalculationModule):
     spec = ModuleSpec(
         id="link_loads",
-        version="1.1.0",
+        version="1.2.0",
         title="Ön süspansiyon bağlantı ve rotil yükleri (statik)",
         description=(
             "Temas noktasındaki kuvvetten altı iki kuvvet elemanının (dört salıncak kolu, rot, pushrod) eksenel "
@@ -764,7 +779,8 @@ class LinkLoads(CalculationModule):
             PortSpec(id=f"link_loads.{c}_{bj}", dimension=D.FORCE, description=f"{cn}: {bn} bileşke kuvveti")
             for c, cn in CASES
             for bj, bn in (("lower_ball_joint", "alt rotil"), ("upper_ball_joint", "üst rotil"))
-        ),
+        )
+        + contact_ports("link_loads"),
         equations=(
             Equation(
                 id="equilibrium",
@@ -814,6 +830,8 @@ class LinkLoads(CalculationModule):
                     "Bağlantı sistemi tekil: iki eleman aynı doğrultuda ya da sert noktalar upright'ı taşımıyor."
                 )
             f, lbj, ubj = r
+            for a, v in zip("xyz", F, strict=True):
+                out[f"link_loads.{c}_contact_f{a}"] = v
             for m, v in zip(MEMBERS, f, strict=True):
                 out[f"link_loads.{c}_{m}"] = v
             out[f"link_loads.{c}_lower_ball_joint"] = lbj
@@ -931,7 +949,7 @@ class RearLinkLoads(CalculationModule):
 
     spec = ModuleSpec(
         id="rear_link_loads",
-        version="1.1.0",
+        version="1.2.0",
         title="Arka süspansiyon bağlantı ve rotil yükleri (statik)",
         description=(
             "Arka temas noktasındaki kuvvetten altı iki kuvvet elemanının (dört salıncak kolu, toe link, pushrod) "
@@ -984,7 +1002,8 @@ class RearLinkLoads(CalculationModule):
                 dimension=D.FORCE,
                 description="Azami frende arka teker fren kuvveti",
             ),
-        ),
+        )
+        + contact_ports("rear_link_loads"),
         equations=(
             Equation(
                 id="equilibrium",
@@ -1069,6 +1088,8 @@ class RearLinkLoads(CalculationModule):
                     "Arka bağlantı sistemi tekil: iki eleman aynı doğrultuda ya da sert noktalar upright'ı taşımıyor."
                 )
             f, lbj, ubj = r
+            for a, v in zip("xyz", F, strict=True):
+                out[f"rear_link_loads.{c}_contact_f{a}"] = v
             for m, v in zip(REAR_MEMBERS, f, strict=True):
                 out[f"rear_link_loads.{c}_{m}"] = v
             out[f"rear_link_loads.{c}_lower_ball_joint"] = lbj

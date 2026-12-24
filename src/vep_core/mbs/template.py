@@ -12,7 +12,7 @@ from typing import Any
 
 from ..modules.kinematics import CORNER_POINTS, HARDPOINTS, REAR_HARDPOINTS, _corner, _rear_corner, pushrod_mount
 from ..modules.rocker import ROCKER_POINTS
-from .model import Driver, Joint, Measure, Mechanism, Part, Point, Wheel
+from .model import Driver, Joint, Measure, Mechanism, Part, Point, Spring, Wheel
 from .solver import MechanismError
 
 AXLE_NAME = {"front": "Ön", "rear": "Arka"}
@@ -56,6 +56,7 @@ def corner_template(axle: str, values: Mapping[str, Any]) -> Mechanism:
     points += [
         Point(id="wheel_center", name="Teker merkezi", wheel=f"{axle}_center", note="statik kamber, iz, yüklü yarıçap"),
         Point(id="wheel_spin", name="Teker dönme ekseni noktası", wheel=f"{axle}_spin"),
+        Point(id="contact_patch", name="Teker temas noktası", wheel=f"{axle}_contact"),
     ]
     has_rocker = all(f"hardpoints.{axle}_{n}" in values for n in ROCKER_POINTS)
     if has_rocker:
@@ -156,8 +157,9 @@ def corner_template(axle: str, values: Mapping[str, Any]) -> Mechanism:
         )
     )
     measures: list[Measure] = []
+    mount = pushrod_mount(values, axle)
+    springs: list[Spring] = []
     if has_rocker:
-        mount = pushrod_mount(values, axle)
         parts.append(Part(id="rocker", name="Rocker"))
         joints += [
             Joint(
@@ -190,6 +192,28 @@ def corner_template(axle: str, values: Mapping[str, Any]) -> Mechanism:
                 point_j="damper_chassis",
             )
         )
+        springs.append(
+            Spring(
+                id="damper",
+                name="Yay-damper",
+                part_i="rocker",
+                point_i="damper_rocker",
+                part_j="chassis",
+                point_j="damper_chassis",
+            )
+        )
+    else:
+        # rocker yok: pushrod iç ucu şasiye dayanır (yerleşik 6×6 modeli); pushrod yük çözümünde yükü taşır
+        springs.append(
+            Spring(
+                id="pushrod",
+                name="Pushrod (şasiye dayalı)",
+                part_i=MOUNT_PART[mount],
+                point_i="pushrod_outer",
+                part_j="chassis",
+                point_j="pushrod_inner",
+            )
+        )
     return Mechanism(
         id=f"{axle}_corner",
         name=f"{A} köşe (çift salıncak{', pushrod, rocker' if has_rocker else ''})",
@@ -200,6 +224,7 @@ def corner_template(axle: str, values: Mapping[str, Any]) -> Mechanism:
         drivers=drivers,
         wheel=Wheel(part="upright", center="wheel_center", spin_axis_point="wheel_spin"),
         measures=measures,
+        springs=springs,
     )
 
 
@@ -233,6 +258,9 @@ def resolve_coords(mech: Mechanism, values: Mapping[str, Any]) -> dict[str, tupl
                 W = (k.W0[0] + k.x0, k.W0[1], k.W0[2])
                 if what == "center":
                     out[p.id] = W
+                elif what == "contact":
+                    C = k.contact()
+                    out[p.id] = (C[0] + k.x0, C[1], C[2])
                 else:
                     out[p.id] = (W[0] + 0.1 * k.S0[0], W[1] + 0.1 * k.S0[1], W[2] + 0.1 * k.S0[2])
             elif p.offset_from in out:

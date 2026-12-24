@@ -500,3 +500,18 @@ def test_mechanism_template_sweep_and_save(client: TestClient, fs07c: ProjectSes
         ).status_code
         == 422
     )
+
+
+def test_mechanism_loads(client: TestClient, fs07c: ProjectSession) -> None:
+    """K-024: yerleşik yük durumu ile şablonun yük çözümü, yerleşik 6×6 ile aynı; özel kuvvet; eksik veri 422."""
+    r = client.post("/view/mechanism/loads", json={"project": "fs07c", "axle": "front", "case": "bump"}).json()
+    assert r["messages"] == [] and r["contact_force"][2] > 0
+    for row in r["reference"]:
+        assert row["diff"] == pytest.approx(0, abs=1e-3), row
+    assert [s["id"] for s in r["springs"]] == ["pushrod"]  # rocker yok: pushrod şasiye dayalı
+    assert r["drivers"][0]["id"] == "rack_travel"
+    c = client.post("/view/mechanism/loads", json={"project": "fs07c", "case": "custom", "force": [0, 0, 1000]}).json()
+    assert c["reference"] is None and c["springs"][0]["axial"] < 0  # düşey yük pushrod'u basar
+    assert client.post("/view/mechanism/loads", json={"project": "fs07c", "case": "custom"}).status_code == 422
+    rear = client.post("/view/mechanism/loads", json={"project": "fs07c", "axle": "rear", "case": "bump"})
+    assert rear.status_code == 422  # bu projede arka sert noktalar yok

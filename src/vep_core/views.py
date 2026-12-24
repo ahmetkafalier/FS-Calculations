@@ -863,10 +863,11 @@ def _attach_link_loads(
 def _mechanism_snapshot(s: ProjectSession, scenario: str) -> dict[str, Any]:
     """Önizleme için mekanizma görünümleri ve şablon tekerlek yolu süpürmesi (K-023)."""
     from .mbs import MechanismError
-    from .mbs.views import mechanism_sweep, mechanism_view
+    from .mbs.views import mechanism_loads, mechanism_sweep, mechanism_view
 
     views: dict[str, Any] = {}
     sweeps: dict[str, Any] = {}
+    loads: dict[str, dict[str, Any]] = {}
     for axle in ("front", "rear"):
         try:
             v = mechanism_view(s, axle, scenario)
@@ -876,4 +877,7 @@ def _mechanism_snapshot(s: ProjectSession, scenario: str) -> dict[str, Any]:
         if not v["errors"] and any(d["id"] == "wheel_travel" for d in v["mechanism"]["drivers"]):
             with contextlib.suppress(MechanismError, ValueError):
                 sweeps[axle] = mechanism_sweep(s, axle, "wheel_travel", -0.03, 0.03, 0.0025, scenario=scenario)
-    return {"mechanism": views, "mechanism_sweeps": sweeps}
+            for case in ("cornering", "braking", "bump"):
+                with contextlib.suppress(MechanismError, ValueError):
+                    loads.setdefault(axle, {})[case] = mechanism_loads(s, axle, case, scenario=scenario)
+    return {"mechanism": views, "mechanism_sweeps": sweeps, "mechanism_loads": loads}

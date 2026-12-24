@@ -199,3 +199,94 @@ def mechanism_summary(st: Mapping[str, Any]) -> str:
     if not w:
         return ""
     return f"toe {math.degrees(w['toe']):.4f}°, kamber {math.degrees(w['camber']):.4f}°"
+
+
+CASE_NAMES = {"cornering": "Viraj (dış teker)", "braking": "Azami fren", "bump": "Tümsek (3 × statik)"}
+
+
+def mechanism_loads(
+    s: ProjectSession,
+    axle: str,
+    case: str,
+    *,
+    force: tuple[float, float, float] | None = None,
+    wheel_travel: float = 0.0,
+    scenario: str = "base",
+    draft: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Temas noktasına kuvvet uygulayıp joint reaksiyonlarını çözer (K-024).
+
+    ``case`` yerleşik yük durumlarından biri (temas kuvveti ``link_loads`` / ``rear_link_loads`` modülünden) ya da
+    ``custom`` (``force`` verilir). Kremayer (varsa) yerinde tutulur; tekerlek yolu yay elemanlarına devredilir.
+    Mekanizma şablonsa ve konum statikse yerleşik bağlantı yükleriyle karşılaştırma verilir.
+    """
+    from ..modules import default_engine
+    from .solver import static_loads
+
+    mid = "link_loads" if axle == "front" else "rear_link_loads"
+    ref: dict[str, float] | None = None
+    if case == "custom":
+        if force is None:
+            raise MechanismError("Özel yük durumu için kuvvet gerekli")
+        F = (float(force[0]), float(force[1]), float(force[2]))
+    elif case in CASE_NAMES:
+        rec = default_engine().run(s.resolve(scenario), modules=[mid], asset_resolver=s.asset_path)
+        run = next((r for r in rec.runs if r.module_id == mid), None)
+        if run is None or run.status.value not in ("success", "warning"):
+            why = "; ".join(d.message for d in run.diagnostics) if run else ""
+            raise MechanismError(f"Yerleşik yük durumu hesaplanamadı ({mid}){': ' + why if why else ''}")
+        o = run.outputs
+        F = (o[f"{mid}.{case}_contact_fx"], o[f"{mid}.{case}_contact_fy"], o[f"{mid}.{case}_contact_fz"])
+        ref = {k.split(".", 1)[1].removeprefix(f"{case}_"): v for k, v in o.items() if k.startswith(f"{mid}.{case}_")}
+    else:
+        raise MechanismError(f"Bilinmeyen yük durumu: {case}")
+    vals = _values(s, scenario)
+    mech = Mechanism.model_validate(draft) if draft is not None else mechanism_for(s, axle, scenario)[0]
+    if mech.wheel is None:
+        raise MechanismError("Mekanizmada teker tanımlı değil")
+    if "contact_patch" not in {p.id for p in mech.points}:
+        raise MechanismError("Temas noktası (contact_patch) yok: yük teker temas noktasına uygulanır")
+    sys = System(mech, resolve_coords(mech, vals))
+    pos: dict[str, float] = {}
+    held: list[str] = []
+    for d in mech.drivers:
+        if d.kind == "point_coord" and d.point == mech.wheel.center and d.axis == "z":
+            pos[d.id] = wheel_travel
+        else:
+            pos[d.id] = 0.0
+            held.append(d.id)
+    r = static_loads(sys, pos, [(mech.wheel.part, "contact_patch", F)], held)
+    out: dict[str, Any] = {
+        "case": case,
+        "case_name": CASE_NAMES.get(case, "Özel"),
+        "contact_force": list(F),
+        "wheel_travel": wheel_travel,
+        **r.as_dict(),
+        "reference": None,
+    }
+    if ref is not None and abs(wheel_travel) < 1e-12:
+        J = {j["id"]: j for j in r.joints}
+        S = {x["id"]: x for x in r.springs}
+        pairs: list[tuple[str, float | None, float | None]] = [
+            (
+                "Rot / toe link",
+                J["tie_rod"].get("axial") if "tie_rod" in J else None,
+                ref.get("tie_rod", ref.get("toe_link")),
+            ),
+            ("Pushrod", (J.get("pushrod") or S.get("pushrod") or {}).get("axial"), ref.get("pushrod")),
+            (
+                "Alt rotil (bileşke)",
+                J["lower_ball_joint"]["force_magnitude"] if "lower_ball_joint" in J else None,
+                ref.get("lower_ball_joint"),
+            ),
+            (
+                "Üst rotil (bileşke)",
+                J["upper_ball_joint"]["force_magnitude"] if "upper_ball_joint" in J else None,
+                ref.get("upper_ball_joint"),
+            ),
+        ]
+        out["reference"] = [
+            {"name": n, "mechanism": a, "builtin": b, "diff": None if a is None or b is None else a - b}
+            for n, a, b in pairs
+        ]
+    return out

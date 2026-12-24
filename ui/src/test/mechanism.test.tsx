@@ -33,6 +33,15 @@ describe('mekanizma sayfası (K-023)', () => {
     expect(screen.queryByRole('button', { name: 'Joint ekle' })).toBeNull();
     expect(screen.getByText('pushrod')).toBeInTheDocument();
     expect(await screen.findByText(/Yerleşik çözücüden fark/)).toBeInTheDocument();
+    // yükler (K-024): varsayılan tümsek; yerleşik bağlantı yükleriyle aynı
+    const loads = (await screen.findByText('Yükler: joint reaksiyonları')).closest('div.rounded-xl, section, [class*="rounded"]')!;
+    expect(await screen.findByText(/Yerleşik bağlantı yükleriyle aynı/)).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: /Jointler/ });
+    expect(within(table).getByText('Yay-damper')).toBeInTheDocument();
+    expect(within(table).getByText('Pushrod')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Viraj' }));
+    expect(await screen.findByText(/Viraj \(dış teker\): temas kuvveti/)).toBeInTheDocument();
+    expect(loads).toBeTruthy();
   });
 
   it('joint düzenlemesi taslak olarak sunucuda denetlenir, kaydetme sebep ister', async () => {

@@ -306,3 +306,19 @@ gösterimde 1,5005 g görünür.
    oranları (−dM/ds, merkezi fark h = 0,5 mm; yay-damper için hareket oranı). Sürücü şablondaki tekerlek yoluysa
    yerleşik çözücüyle en büyük fark verilir.
 8. Kapsam dışı (şimdilik): yük çözümü (Lagrange çarpanları; C aşaması), burç esnekliği (D), dinamik (E, yapılmayacak).
+
+## K-024 · Joint çözücüsünde quasi-static yükler (2026-12-24)
+1. Statik denge Lagrange çarpanlarıyla: Jᵀλ = Q (Haug 1989, bölüm 6). J kısıt Jacobian'ı (merkezi fark),
+   Q dış kuvvetlerin genelleştirilmiş karşılığı; gövde artımlarıyla (ω, δr) δx = ω × (x − r) + δr olduğundan
+   Q = [(x − r) × F; F]. En küçük karelerle çözülür; kalıntı büyükse "yükü taşıyamıyor", rank eksikse "gereksiz
+   kısıt: reaksiyonlar tek değil (en küçük norm)" uyarısı.
+2. Yeni eleman: **yay** (`springs`). Kinematikte kısıt değildir; yük çözümünde o konumdaki boyunda rijit kabul
+   edilir ve tekerlek yolu sürücüsünün yerini alır. Kremayer gibi diğer sürücüler kısıt olarak tutulur; taşıdıkları
+   kuvvet (kremayer kuvveti) verilir. Şablonda rocker varsa yay-damper yay elemanıdır; rocker yoksa pushrod şasiye
+   dayalı yay elemanıdır (yerleşik 6×6 modelinin karşılığı).
+3. Çıktılar: her joint için j parçasının i parçasına uyguladığı kuvvet ve joint noktasında moment (döner jointte
+   eksene dik moment, iki burcun kuvvet çiftinin toplamıdır); bağlantı çubuğu ve yaylarda eksenel kuvvet (+ çekme).
+4. Yük durumları yerleşik modüllerden: `link_loads` ve `rear_link_loads` 1.2.0 her yük durumunun temas kuvvetini
+   (x, y, z) çıktı olarak verir; diğer çıktılar değişmedi. Özel kuvvet de girilebilir. Kuvvet teker temas noktasına
+   (köşe çözücüsüyle aynı tanım, türetilmiş nokta `contact_patch`) statik konumda uygulanır.
+5. Şablon ve statik konumda yerleşik bağlantı yükleriyle karşılaştırma verilir (rot, pushrod, rotil bileşkeleri).
