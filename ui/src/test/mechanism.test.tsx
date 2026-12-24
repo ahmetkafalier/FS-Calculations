@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import App from '../App';
 import { snapshotBackend, type Backend } from '../lib/api';
+import { nf } from '../lib/format';
 import { StoreProvider } from '../lib/store';
 import type { MechView, Snapshot } from '../lib/types';
 import snap from './fs07c_snapshot.json';
@@ -39,7 +40,7 @@ describe('mekanizma sayfası (K-023)', () => {
     const table = screen.getByRole('table', { name: /Jointler/ });
     expect(within(table).getByText('Yay-damper')).toBeInTheDocument();
     expect(within(table).getByText('Pushrod')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Viraj' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Yük durumu' })).getByRole('button', { name: 'Viraj' }));
     expect(await screen.findByText(/Viraj \(dış teker\): temas kuvveti/)).toBeInTheDocument();
     expect(loads).toBeTruthy();
   });
@@ -79,5 +80,39 @@ describe('mekanizma sayfası (K-023)', () => {
     fireEvent.click(ok);
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect((save.mock.calls[0] as unknown as unknown[])[2]).toBe('Rotil deneme');
+  });
+
+  it('esneklik: önizlemede yer tutucu sertliklerle sonuç; canlıda yer tutucu ekleme taslağa girer', async () => {
+    window.location.hash = '#/mechanism?axle=front';
+    render(
+      <StoreProvider backend={snapshotBackend({ fs_engineering: SNAP })}>
+        <App />
+      </StoreProvider>,
+    );
+    await screen.findByText('Esneklik (compliance)');
+    const r = SNAP.mechanism_compliance!.front.results.cornering;
+    const toe = (r.wheel_delta.toe! * 180) / Math.PI;
+    expect(await screen.findByText(`${nf(toe, 3)}°`)).toBeInTheDocument();
+    expect(screen.getAllByText('Yer tutucu sertlik').length).toBeGreaterThan(0);
+    cleanup();
+
+    const base = snapshotBackend({ fs_engineering: SNAP });
+    const withStiff = SNAP.mechanism_compliance!.front.mechanism;
+    const ph = vi.fn(async () => withStiff);
+    const check = vi.fn(async () => ({ ...SNAP.mechanism!.front, draft: true, mechanism: withStiff }));
+    const backend: Backend = { ...base, mode: 'live', mechanismStiffnessPlaceholders: ph, mechanismCheck: check };
+    render(
+      <StoreProvider backend={backend}>
+        <App />
+      </StoreProvider>,
+    );
+    await screen.findByText('Esneklik (compliance)');
+    fireEvent.click(screen.getByRole('button', { name: 'Yer tutucu sertlik ekle' }));
+    await waitFor(() => expect(ph).toHaveBeenCalled());
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    expect(await screen.findByText(/kaydedilmemiş düzenleme var/)).toBeInTheDocument();
+    // radyal sertlik N/mm gösterilir: 2e7 N/m = 20000 N/mm
+    const inp = screen.getByLabelText('Alt salıncak – şasi Radyal') as HTMLInputElement;
+    expect(inp.value).toBe('20000');
   });
 });

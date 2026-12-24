@@ -290,3 +290,83 @@ def mechanism_loads(
             for n, a, b in pairs
         ]
     return out
+
+
+def _case_force(s: ProjectSession, axle: str, case: str, force: Any, scenario: str) -> tuple[float, float, float]:
+    """Yerleşik yük durumunun temas kuvveti ya da özel kuvvet."""
+    from ..modules import default_engine
+
+    if case == "custom":
+        if force is None:
+            raise MechanismError("Özel yük durumu için kuvvet gerekli")
+        return (float(force[0]), float(force[1]), float(force[2]))
+    if case not in CASE_NAMES:
+        raise MechanismError(f"Bilinmeyen yük durumu: {case}")
+    mid = "link_loads" if axle == "front" else "rear_link_loads"
+    rec = default_engine().run(s.resolve(scenario), modules=[mid], asset_resolver=s.asset_path)
+    run = next((r for r in rec.runs if r.module_id == mid), None)
+    if run is None or run.status.value not in ("success", "warning"):
+        why = "; ".join(d.message for d in run.diagnostics) if run else ""
+        raise MechanismError(f"Yerleşik yük durumu hesaplanamadı ({mid}){': ' + why if why else ''}")
+    o = run.outputs
+    return (o[f"{mid}.{case}_contact_fx"], o[f"{mid}.{case}_contact_fy"], o[f"{mid}.{case}_contact_fz"])
+
+
+def stiffness_placeholders(
+    s: ProjectSession, axle: str, scenario: str = "base", draft: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """Mekanizmaya (taslak, kaydedilmez) yer tutucu sertlikleri ekler; yay sertliği VEP'in hesapladığı değer (K-025)."""
+    from ..modules import default_engine
+    from .template import with_placeholder_stiffness
+
+    vals = _values(s, scenario)
+    mech = Mechanism.model_validate(draft) if draft is not None else mechanism_for(s, axle, scenario)[0]
+    coords = resolve_coords(mech, vals)
+    rate = None
+    rec = default_engine().run(s.resolve(scenario), modules=["roll_stiffness"], asset_resolver=s.asset_path)
+    run = next((r for r in rec.runs if r.module_id == "roll_stiffness"), None)
+    if run is not None and run.status.value in ("success", "warning"):
+        rate = run.outputs.get(f"roll_stiffness.spring_rate_{axle}")
+    out = with_placeholder_stiffness(mech, coords, rate)
+    return out.model_dump(mode="json", by_alias=True)
+
+
+def mechanism_compliance(
+    s: ProjectSession,
+    axle: str,
+    case: str,
+    *,
+    force: tuple[float, float, float] | None = None,
+    scenario: str = "base",
+    draft: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Esneklik analizi (K-025): teker merkezi yüksekliği ve kremayer tutulur (kriko), temas noktasına kuvvet;
+    burç, çubuk ve yay esnemesiyle toe, kamber ve teker merkezi değişimi, eleman sehim ve kuvvetleri."""
+    from .compliance import compliance
+
+    F = _case_force(s, axle, case, force, scenario)
+    vals = _values(s, scenario)
+    mech = Mechanism.model_validate(draft) if draft is not None else mechanism_for(s, axle, scenario)[0]
+    if mech.wheel is None or "contact_patch" not in {p.id for p in mech.points}:
+        raise MechanismError("Teker ve temas noktası (contact_patch) gerekli")
+    sys = System(mech, resolve_coords(mech, vals))
+    pos = {d.id: 0.0 for d in mech.drivers}
+    held = [d.id for d in mech.drivers]
+    r = compliance(sys, pos, [(mech.wheel.part, "contact_patch", F)], held).as_dict()
+    stiff = [
+        {"id": j.id, "name": j.name, "kind": "joint", "type": j.type, **j.stiffness.model_dump()}
+        for j in mech.joints
+        if j.stiffness is not None
+    ] + [
+        {"id": x.id, "name": x.name, "kind": "spring", "type": "spring", **x.stiffness.model_dump()}
+        for x in mech.springs
+        if x.stiffness is not None
+    ]
+    return {
+        "case": case,
+        "case_name": CASE_NAMES.get(case, "Özel"),
+        "contact_force": list(F),
+        "stiffness": stiff,
+        "placeholder": any(x["source"] == "placeholder" for x in stiff),
+        **r,
+    }

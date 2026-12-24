@@ -322,3 +322,22 @@ gösterimde 1,5005 g görünür.
    (x, y, z) çıktı olarak verir; diğer çıktılar değişmedi. Özel kuvvet de girilebilir. Kuvvet teker temas noktasına
    (köşe çözücüsüyle aynı tanım, türetilmiş nokta `contact_patch`) statik konumda uygulanır.
 5. Şablon ve statik konumda yerleşik bağlantı yükleriyle karşılaştırma verilir (rot, pushrod, rotil bileşkeleri).
+
+## K-025 · Esneklik (compliance) analizi (2026-12-24)
+1. Kurulum ADAMS/Car statik yük testine benzer: rijit konum çözülür; tekerlek yolu (teker merkezi yüksekliği =
+   kriko) ve kremayer kısıt olarak tutulur; temas noktasına kuvvet uygulanır. Sonuç, uygulanan yüke karşı **ek**
+   esnemedir (esnek elemanların referansı rijit konum, orada kuvvetleri sıfır).
+2. Sertlik tanımı (`Stiffness`, her değer kaynak ve notla): eksenli jointte radyal, eksenel (N/m), konik ve burulma
+   (N·m/rad); küresel jointte radyal (her yönde); bağlantı çubuğu ve yayda eksenel. Verilmeyen bileşen serbesttir;
+   sertliği olmayan joint rijit, sertliği olmayan yay serbest kalır.
+3. Çözüm: dış + esnek kuvvetler − Jᵀλ = 0, kalan rijit kısıtlar Φ = 0; KKT-Newton. Esnek kuvvetlerin türevi
+   merkezi farkla; kısıt satırları sertlik büyüklüğüne ölçeklenir (çok sert elemanlarda sayısal kayıp olmasın);
+   kısıt kuvvetlerinin geometrik sertliği ihmal (yakınsama doğrusal, sonuç kalıntı ölçütüyle denetlenir:
+   yükün 1e-7'si + sertlik × 1e-14 m).
+4. Çıktılar: teker toe ve kamber değişimi (ve |F| başına), teker merkezi yer değiştirmesi, esnek elemanların sehim
+   ve kuvvetleri (dönme yalnız sertliği olan bileşenlerde), rijit joint reaksiyonları, kriko ve kremayer kuvvetleri.
+5. Yer tutucu sertlikler (gerçek değil, kırmızı etiketli): rod end + kulak 1e7 N/m radyal, 5e6 N/m eksenel (salıncak
+   pivotunda iki adet: radyal 2e7, eksenel 1e7, konik k·s²/2, s pivot açıklığı; rocker yatağı açıklığı 30 mm),
+   rotil 2e7 N/m, rot ve pushrod Ø16×1 4130 boru EA/L (E = 205 GPa). Yay-damper sertliği VEP'in hesapladığı
+   `roll_stiffness.spring_rate` (kaynak: hesaplanmış). Kremayer rijit kalır.
+6. Sertlikler mekanizma tanımında saklanır (kayıt = revizyon). Gate kilitlerine bağlı değildir.

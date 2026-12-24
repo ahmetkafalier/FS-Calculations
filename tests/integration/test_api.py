@@ -515,3 +515,21 @@ def test_mechanism_loads(client: TestClient, fs07c: ProjectSession) -> None:
     assert client.post("/view/mechanism/loads", json={"project": "fs07c", "case": "custom"}).status_code == 422
     rear = client.post("/view/mechanism/loads", json={"project": "fs07c", "axle": "rear", "case": "bump"})
     assert rear.status_code == 422  # bu projede arka sert noktalar yok
+
+
+def test_mechanism_compliance(client: TestClient, fs07c: ProjectSession) -> None:
+    """K-025: sertliksiz tanımda açık hata; yer tutucu sertliklerle esneklik analizi; taslak kaydedilmez."""
+    no = client.post("/view/mechanism/compliance", json={"project": "fs07c", "case": "cornering"})
+    assert no.status_code == 422 and "Sertliği tanımlı eleman yok" in no.json()["detail"]
+    m = client.post("/view/mechanism/stiffness-placeholders", json={"project": "fs07c"}).json()
+    st = {j["id"]: j["stiffness"] for j in m["joints"]}
+    assert st["lower_arm_pivot"]["radial"] == 2e7 and st["lower_arm_pivot"]["source"] == "placeholder"
+    assert st["rack_slide"] is None  # kremayer rijit kalır
+    assert st["tie_rod"]["axial"] > 1e7
+    r = client.post("/view/mechanism/compliance", json={"project": "fs07c", "case": "cornering", "mechanism": m}).json()
+    assert r["placeholder"] is True
+    # bu projede rocker yok: şablondaki pushrod yay elemanının sertliği yok → serbest kabul edildi uyarısı
+    assert r["messages"] == ["Yay elemanlarının sertliği yok: esneklik analizinde serbest kabul edildi"]
+    assert abs(r["wheel_delta"]["toe"]) > 0 and abs(r["wheel_delta"]["center"][2]) < 1e-9
+    assert {e["kind"] for e in r["elements"]} >= {"bushing", "link"}
+    assert client.get("/view/mechanism", params={"project": "fs07c"}).json()["stored"] is False

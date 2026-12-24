@@ -269,6 +269,8 @@ export interface Snapshot extends Evaluation {
   mechanism?: Record<string, MechView>;
   mechanism_sweeps?: Record<string, MechSweep>;
   mechanism_loads?: Record<string, Record<string, MechLoads>>;
+  /** Önizleme: yer tutucu sertlikli taslak ve yük durumlarında esneklik sonuçları (K-025). */
+  mechanism_compliance?: Record<string, { mechanism: Mechanism; results: Record<string, MechCompliance> }>;
 }
 
 export interface PendingChange {
@@ -456,6 +458,7 @@ export interface MechJoint {
   point_j?: string | null;
   axis?: [string, string] | null;
   axis_j?: [string, string] | null;
+  stiffness?: Stiffness | null;
 }
 export interface MechDriver {
   id: string;
@@ -489,6 +492,7 @@ export interface Mechanism {
   drivers: MechDriver[];
   wheel: { part: string; center: string; spin_axis_point: string } | null;
   measures: MechMeasure[];
+  springs?: { id: string; name: string; part_i: string; point_i: string; part_j: string; point_j: string; stiffness?: Stiffness | null }[];
 }
 export interface MechAnalysis {
   bodies: number;
@@ -558,4 +562,38 @@ export interface MechLoads {
   redundant: number;
   messages: string[];
   reference: { name: string; mechanism: number | null; builtin: number | null; diff: number | null }[] | null;
+}
+
+export interface Stiffness {
+  radial?: number | null;
+  axial?: number | null;
+  conical?: number | null;
+  torsional?: number | null;
+  source: Source;
+  note?: string;
+}
+
+export interface MechCompliance {
+  case: string;
+  case_name: string;
+  contact_force: number[];
+  stiffness: ({ id: string; name: string; kind: 'joint' | 'spring'; type: string } & Stiffness)[];
+  placeholder: boolean;
+  wheel_delta: { toe?: number; camber?: number; center?: number[] };
+  elements: {
+    id: string;
+    name: string;
+    kind: 'bushing' | 'link' | 'spring';
+    axial?: number;
+    deflection: number | number[];
+    deflection_magnitude?: number;
+    force_magnitude?: number;
+    moment_magnitude?: number;
+    rotation?: number[];
+  }[];
+  reactions: { id: string; name: string; force_magnitude: number }[];
+  drivers: { id: string; name: string; force: number }[];
+  iterations: number;
+  residual: number;
+  messages: string[];
 }

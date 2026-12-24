@@ -8,11 +8,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LineChart } from '../components/CurvesCard';
 import { Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, Mono, Select } from '../components/ui';
 import type { MechLoadsReq, MechSweepReq } from '../lib/api';
-import { nf } from '../lib/format';
+import { nf, SOURCE } from '../lib/format';
 import type { Route } from '../lib/router';
 import { go } from '../lib/router';
 import { storage, useStore } from '../lib/store';
-import type { JointType, MechJoint, MechLoads, Mechanism, MechSweep, MechView } from '../lib/types';
+import type {
+  JointType,
+  MechCompliance,
+  MechJoint,
+  MechLoads,
+  Mechanism,
+  MechSweep,
+  MechView,
+  Source,
+  Stiffness,
+} from '../lib/types';
 
 const AXLES = [
   ['front', 'Ön köşe'],
@@ -135,6 +145,15 @@ export default function MechanismPage({ route }: { route: Route }) {
       </div>
       <SweepCard mech={mech} axle={axle} draft={draft} blocked={!shown || shown.errors.length > 0} />
       <LoadsCard mech={mech} axle={axle} draft={draft} blocked={!shown || shown.errors.length > 0} />
+      <ComplianceCard
+        mech={mech}
+        axle={axle}
+        draft={draft}
+        editable={live}
+        edit={edit}
+        setDraft={setDraft}
+        blocked={!shown || shown.errors.length > 0}
+      />
 
       {saving && (
         <SaveDialog
@@ -970,6 +989,306 @@ function LoadsCard({
                 </table>
               </div>
             )}
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** Sertlik alanları: SI ↔ gösterim (N/mm, N·m/°). */
+const SFIELDS = [
+  { k: 'radial', label: 'Radyal', unit: 'N/mm', f: 1e-3 },
+  { k: 'axial', label: 'Eksenel', unit: 'N/mm', f: 1e-3 },
+  { k: 'conical', label: 'Konik', unit: 'N·m/°', f: Math.PI / 180 },
+  { k: 'torsional', label: 'Burulma', unit: 'N·m/°', f: Math.PI / 180 },
+] as const;
+type SKey = (typeof SFIELDS)[number]['k'];
+
+/** Hangi sertlik bileşenleri bu elemana uygulanır. */
+function allowed(type: string): SKey[] {
+  if (type === 'link' || type === 'spring') return ['axial'];
+  if (type === 'spherical') return ['radial'];
+  return ['radial', 'axial', 'conical', 'torsional'];
+}
+
+function StiffInput({ v, f, onChange, label }: { v: number | null | undefined; f: number; onChange: (x: number | null) => void; label: string }) {
+  const show = (x: number | null | undefined) => (x == null ? '' : String(Number((x * f).toPrecision(4))).replace('.', ','));
+  const [txt, setTxt] = useState(show(v));
+  useEffect(() => setTxt(show(v)), [v, f]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Input
+      className="w-24 text-right"
+      aria-label={label}
+      value={txt}
+      placeholder="—"
+      onChange={(e) => setTxt(e.target.value)}
+      onBlur={() => {
+        const t = txt.trim().replace(',', '.');
+        if (!t) return onChange(null);
+        const n = Number(t);
+        if (Number.isFinite(n) && n > 0) onChange(n / f);
+        else setTxt(show(v));
+      }}
+    />
+  );
+}
+
+/** Esneklik (K-025): sertlikler ve yük altında toe/kamber değişimi. Teker merkezi yüksekliği ve kremayer tutulur. */
+function ComplianceCard({
+  mech,
+  axle,
+  draft,
+  editable,
+  edit,
+  setDraft,
+  blocked,
+}: {
+  mech: Mechanism;
+  axle: string;
+  draft: Mechanism | null;
+  editable: boolean;
+  edit: (f: (m: Mechanism) => Mechanism) => void;
+  setDraft: (m: Mechanism) => void;
+  blocked: boolean;
+}) {
+  const st = useStore();
+  const [kase, setKase] = useState<MechLoadsReq['case']>('cornering');
+  const [F, setF] = useState(['0', '-1000', '0']);
+  const [res, setRes] = useState<MechCompliance | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const preview = st.backend?.mode !== 'live';
+  const hasStiff =
+    mech.joints.some((j) => j.stiffness) || (mech.springs ?? []).some((s) => s.stiffness);
+  const run = useCallback(
+    async (c: MechLoadsReq['case']) => {
+      if (!st.backend) return;
+      setBusy(true);
+      setErr(null);
+      try {
+        const req: MechLoadsReq = { case: c, mechanism: draft };
+        if (c === 'custom') req.force = F.map((x) => Number(x.replace(',', '.')));
+        setRes(await st.backend.mechanismCompliance(axle, st.scenario, req));
+      } catch (e) {
+        setRes(null);
+        setErr((e as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [st.backend, st.scenario, axle, draft, F],
+  );
+  // önizlemede hazır sonuç; canlıda sertlik varsa açılışta viraj
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current && !blocked && (hasStiff || preview)) {
+      first.current = false;
+      void run('cornering');
+    }
+  }, [blocked, hasStiff, preview, run]);
+  const rows: { id: string; name: string; type: string; kind: 'joint' | 'spring'; s: Stiffness | null | undefined }[] = [
+    ...mech.joints.filter((j) => j.type !== 'translational').map((j) => ({ id: j.id, name: j.name, type: j.type, kind: 'joint' as const, s: j.stiffness })),
+    ...(mech.springs ?? []).map((x) => ({ id: x.id, name: x.name, type: 'spring', kind: 'spring' as const, s: x.stiffness })),
+  ];
+  const shownRows = preview && !hasStiff && res ? res.stiffness.map((x) => ({ id: x.id, name: x.name, type: x.type, kind: x.kind, s: x as Stiffness })) : rows;
+  const setS = (id: string, kind: 'joint' | 'spring', patch: Partial<Stiffness> | null) =>
+    edit((m) => {
+      const upd = (cur: Stiffness | null | undefined): Stiffness | null => {
+        if (patch === null) return null;
+        const next = { source: 'estimated' as Source, note: '', ...(cur ?? {}), ...patch };
+        return SFIELDS.some((f) => next[f.k] != null) ? next : null;
+      };
+      return kind === 'joint'
+        ? { ...m, joints: m.joints.map((j) => (j.id === id ? { ...j, stiffness: upd(j.stiffness) } : j)) }
+        : { ...m, springs: (m.springs ?? []).map((x) => (x.id === id ? { ...x, stiffness: upd(x.stiffness) } : x)) };
+    });
+  const w = res?.wheel_delta;
+  const Fmag = res ? Math.hypot(...res.contact_force) / 1000 : 0;
+  return (
+    <Card>
+      <CardHeader
+        title="Esneklik (compliance)"
+        sub="Teker merkezi yüksekliği ve kremayer tutulur (kriko). Sertliği girilmiş jointler, çubuklar ve yaylar esner; boş alan: joint rijit, yay serbest. Sonuç, uygulanan yüke karşı ek esnemedir."
+        right={
+          <div className="flex items-center gap-2">
+            {(res?.placeholder || rows.some((r) => r.s?.source === 'placeholder')) && <Badge tone="fail">Yer tutucu sertlik</Badge>}
+            {editable && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    setDraft(await st.backend!.mechanismStiffnessPlaceholders(axle, st.scenario, draft ?? mech));
+                  } catch (e) {
+                    setErr((e as Error).message);
+                  }
+                }}
+              >
+                Yer tutucu sertlik ekle
+              </Button>
+            )}
+          </div>
+        }
+      />
+      <div className="space-y-4 p-4">
+        <div className="overflow-x-auto rounded-lg border border-line">
+          <table className="w-full text-sm">
+            <caption className="px-3 py-2 text-left text-xs text-fg-2">
+              Sertlikler {preview && !hasStiff ? '(önizleme: yer tutucu sertlikli taslak)' : ''}
+            </caption>
+            <thead className="bg-panel-2 text-xs text-fg-2">
+              <tr>
+                <th className="px-3 py-1.5 text-left font-medium">Eleman</th>
+                {SFIELDS.map((f) => (
+                  <th key={f.k} className="px-3 py-1.5 text-right font-medium">
+                    {f.label} [{f.unit}]
+                  </th>
+                ))}
+                <th className="px-3 py-1.5 text-left font-medium">Kaynak</th>
+              </tr>
+            </thead>
+            <tbody className="num">
+              {shownRows.map((r) => (
+                <tr key={r.id} className="border-t border-line">
+                  <td className="px-3 py-1.5">
+                    {r.name}
+                    <span className="ml-1 text-xs text-fg-3">{r.type === 'spring' ? 'yay' : r.type}</span>
+                  </td>
+                  {SFIELDS.map((f) => (
+                    <td key={f.k} className="px-3 py-1 text-right">
+                      {!allowed(r.type).includes(f.k) ? (
+                        <span className="text-fg-3"> </span>
+                      ) : editable ? (
+                        <StiffInput
+                          v={r.s?.[f.k]}
+                          f={f.f}
+                          label={`${r.name} ${f.label}`}
+                          onChange={(x) => setS(r.id, r.kind, { [f.k]: x })}
+                        />
+                      ) : r.s?.[f.k] != null ? (
+                        nf((r.s[f.k] as number) * f.f, 4)
+                      ) : (
+                        <span className="text-fg-3">—</span>
+                      )}
+                    </td>
+                  ))}
+                  <td className="px-3 py-1 text-xs">
+                    {r.s ? (
+                      editable ? (
+                        <Select
+                          value={r.s.source}
+                          aria-label={`${r.name} kaynak`}
+                          onChange={(e) => setS(r.id, r.kind, { source: e.target.value as Source })}
+                        >
+                          {Object.entries(SOURCE).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </Select>
+                      ) : (
+                        <Badge tone={r.s.source === 'placeholder' ? 'fail' : 'muted'}>{SOURCE[r.s.source]}</Badge>
+                      )
+                    ) : (
+                      <span className="text-fg-3">{r.type === 'spring' ? 'serbest' : 'rijit'}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!hasStiff && !preview && (
+          <p className="text-sm text-fg-2">Sertlik girilmedi. "Yer tutucu sertlik ekle" ile başlayıp değerleri değiştirebilirsin.</p>
+        )}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex overflow-hidden rounded-md border border-line" role="group" aria-label="Esneklik yük durumu">
+            {CASES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={kase === c.id}
+                onClick={() => {
+                  setKase(c.id);
+                  if (c.id !== 'custom') void run(c.id);
+                }}
+                className={'px-3 py-1.5 text-sm ' + (kase === c.id ? 'bg-accent text-white' : 'hover:bg-panel-2')}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+          {kase === 'custom' && (
+            <>
+              {(['Fx', 'Fy', 'Fz'] as const).map((n, k) => (
+                <Field key={n} label={`${n} [N]`}>
+                  <Input className="w-24" value={F[k]} onChange={(e) => setF(F.map((x, q) => (q === k ? e.target.value : x)))} />
+                </Field>
+              ))}
+              <Button variant="primary" disabled={busy || blocked} onClick={() => void run('custom')}>
+                Çöz
+              </Button>
+            </>
+          )}
+        </div>
+        {err && <p className="text-sm text-fail">{err}</p>}
+        {res && w && (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {(
+                [
+                  ['Δ toe', `${nf(deg(w.toe) ?? 0, 3)}°`, Fmag ? `${nf((deg(w.toe) ?? 0) / Fmag, 3)} °/kN` : ''],
+                  ['Δ kamber', `${nf(deg(w.camber) ?? 0, 3)}°`, Fmag ? `${nf((deg(w.camber) ?? 0) / Fmag, 3)} °/kN` : ''],
+                  ['Teker merkezi Δx', `${nf(mm(w.center?.[0] ?? 0), 3)} mm`, ''],
+                  ['Teker merkezi Δy', `${nf(mm(w.center?.[1] ?? 0), 3)} mm`, ''],
+                ] as const
+              ).map(([k, v, s]) => (
+                <div key={k} className="rounded-lg bg-panel-2 px-3 py-2">
+                  <div className="text-xs text-fg-2">{k}</div>
+                  <div className="num text-lg font-medium">{v}</div>
+                  {s && <div className="num text-xs text-fg-3">{s} (|F| başına)</div>}
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-fg-2">
+              {res.case_name}: temas kuvveti ({res.contact_force.map((v) => nf(v, 4)).join('; ')}) N · + toe-out, + kamber üst dışa ·{' '}
+              {res.iterations} Newton adımı
+            </p>
+            {res.messages.map((m) => (
+              <p key={m} className="text-sm text-warn">
+                {m}
+              </p>
+            ))}
+            <div className="overflow-x-auto rounded-lg border border-line">
+              <table className="w-full text-sm">
+                <caption className="px-3 py-2 text-left text-xs text-fg-2">Esnek elemanlar: sehim ve kuvvet</caption>
+                <thead className="bg-panel-2 text-xs text-fg-2">
+                  <tr>
+                    <th className="px-3 py-1.5 text-left font-medium">Eleman</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Sehim [mm]</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Kuvvet [N]</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Dönme [°]</th>
+                  </tr>
+                </thead>
+                <tbody className="num">
+                  {res.elements.map((e) => (
+                    <tr key={e.id} className="border-t border-line">
+                      <td className="px-3 py-1.5">{e.name}</td>
+                      <td className="px-3 py-1.5 text-right">
+                        {nf(mm(typeof e.deflection === 'number' ? e.deflection : (e.deflection_magnitude ?? 0)), 3)}
+                      </td>
+                      <td className="px-3 py-1.5 text-right">
+                        {e.axial != null ? <Axial v={e.axial} /> : nf(e.force_magnitude ?? 0, 4)}
+                      </td>
+                      <td className="px-3 py-1.5 text-right">
+                        {e.rotation ? nf(deg(Math.hypot(...e.rotation)) ?? 0, 3) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </div>

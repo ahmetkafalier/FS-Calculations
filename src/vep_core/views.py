@@ -863,11 +863,18 @@ def _attach_link_loads(
 def _mechanism_snapshot(s: ProjectSession, scenario: str) -> dict[str, Any]:
     """Önizleme için mekanizma görünümleri ve şablon tekerlek yolu süpürmesi (K-023)."""
     from .mbs import MechanismError
-    from .mbs.views import mechanism_loads, mechanism_sweep, mechanism_view
+    from .mbs.views import (
+        mechanism_compliance,
+        mechanism_loads,
+        mechanism_sweep,
+        mechanism_view,
+        stiffness_placeholders,
+    )
 
     views: dict[str, Any] = {}
     sweeps: dict[str, Any] = {}
     loads: dict[str, dict[str, Any]] = {}
+    compliance: dict[str, Any] = {}
     for axle in ("front", "rear"):
         try:
             v = mechanism_view(s, axle, scenario)
@@ -880,4 +887,19 @@ def _mechanism_snapshot(s: ProjectSession, scenario: str) -> dict[str, Any]:
             for case in ("cornering", "braking", "bump"):
                 with contextlib.suppress(MechanismError, ValueError):
                     loads.setdefault(axle, {})[case] = mechanism_loads(s, axle, case, scenario=scenario)
-    return {"mechanism": views, "mechanism_sweeps": sweeps, "mechanism_loads": loads}
+            # esneklik: kayıtlı tanım sertlik içermiyorsa yer tutucu sertlikli taslakla (K-025)
+            with contextlib.suppress(MechanismError, ValueError):
+                m = v["mechanism"]
+                if not any(j.get("stiffness") for j in m["joints"]):
+                    m = stiffness_placeholders(s, axle, scenario)
+                res = {
+                    c: mechanism_compliance(s, axle, c, scenario=scenario, draft=m)
+                    for c in ("cornering", "braking", "bump")
+                }
+                compliance[axle] = {"mechanism": m, "results": res}
+    return {
+        "mechanism": views,
+        "mechanism_sweeps": sweeps,
+        "mechanism_loads": loads,
+        "mechanism_compliance": compliance,
+    }

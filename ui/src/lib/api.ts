@@ -4,6 +4,7 @@ import type {
   GatesView,
   Poses,
   Mechanism,
+  MechCompliance,
   MechLoads,
   MechSweep,
   MechView,
@@ -72,6 +73,8 @@ export interface Backend {
   mechanismCheck(axle: string, scenario: string, mechanism: Mechanism): Promise<MechView>;
   mechanismSweep(axle: string, scenario: string, req: MechSweepReq): Promise<MechSweep>;
   mechanismLoads(axle: string, scenario: string, req: MechLoadsReq): Promise<MechLoads>;
+  mechanismCompliance(axle: string, scenario: string, req: MechLoadsReq): Promise<MechCompliance>;
+  mechanismStiffnessPlaceholders(axle: string, scenario: string, mechanism: Mechanism | null): Promise<Mechanism>;
   mechanismSave(
     axle: string,
     mechanism: Mechanism | null,
@@ -196,6 +199,12 @@ export function liveBackend(project: string): Backend {
       post('view/mechanism/sweep', { project, axle, scenario, ...req }).then((r) => json<MechSweep>(r)),
     mechanismLoads: (axle, scenario, req) =>
       post('view/mechanism/loads', { project, axle, scenario, ...req }).then((r) => json<MechLoads>(r)),
+    mechanismCompliance: (axle, scenario, req) =>
+      post('view/mechanism/compliance', { project, axle, scenario, ...req }).then((r) => json<MechCompliance>(r)),
+    mechanismStiffnessPlaceholders: (axle, scenario, mechanism) =>
+      post('view/mechanism/stiffness-placeholders', { project, axle, scenario, mechanism }).then((r) =>
+        json<Mechanism>(r),
+      ),
     mechanismSave: (axle, mechanism, reason, author, base_revision) =>
       post('view/mechanism/save', { project, axle, mechanism, reason, author, base_revision }).then((r) =>
         json<{ changed: boolean; revision: number; view: MechView }>(r),
@@ -292,6 +301,16 @@ export function snapshotBackend(snaps: Partial<Record<Units, Snapshot>>): Backen
     },
     mechanismSave: async () => {
       throw new Error(READ_ONLY);
+    },
+    mechanismCompliance: async (axle, _scenario, req) => {
+      const x = pick('fs_engineering').mechanism_compliance?.[axle]?.results[req.case];
+      if (!x) throw new Error('Önizlemede yalnız yer tutucu sertliklerle hazır yük durumları var.');
+      return x;
+    },
+    mechanismStiffnessPlaceholders: async (axle) => {
+      const x = pick('fs_engineering').mechanism_compliance?.[axle]?.mechanism;
+      if (!x) throw new Error('Önizlemede yer tutucu sertlik verisi yok.');
+      return x;
     },
     mechanismLoads: async (axle, _scenario, req) => {
       const x = pick('fs_engineering').mechanism_loads?.[axle]?.[req.case];

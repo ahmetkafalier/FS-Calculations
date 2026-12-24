@@ -158,31 +158,36 @@ class System:
     def _constraints(self, R: list[np.ndarray], r: list[np.ndarray]) -> list[float]:
         out: list[float] = []
         for d in self.jd:
-            j = d["j"]
-            Ri, ri = self._Rr(j.part_i, R, r)
-            Rj, rj = self._Rr(j.part_j, R, r)
-            if j.type == "link":
-                xi = Ri @ self.X[j.point] + ri
-                xj = Rj @ self.X[j.point_j] + rj
-                out.append(float(np.linalg.norm(xi - xj)) - d["L0"])
-                continue
+            out.extend(self._joint_eqs(d, R, r))
+        return out
+
+    def _joint_eqs(self, d: dict[str, Any], R: list[np.ndarray], r: list[np.ndarray]) -> list[float]:
+        """Bir jointin kısıt denklemleri (JOINT_EQUATIONS sırasıyla)."""
+        j = d["j"]
+        Ri, ri = self._Rr(j.part_i, R, r)
+        Rj, rj = self._Rr(j.part_j, R, r)
+        if j.type == "link":
             xi = Ri @ self.X[j.point] + ri
-            xj = Rj @ self.X[j.point] + rj
-            t = j.type
-            if t in ("spherical", "revolute", "universal", "fixed"):
-                out.extend((xi - xj).tolist())
-            if t in ("revolute", "cylindrical", "translational", "fixed"):
-                ai = Ri @ d["a"]
-                out.append(float(ai @ (Rj @ d["b1"])))
-                out.append(float(ai @ (Rj @ d["b2"])))
-            if t in ("cylindrical", "translational"):
-                dx = xi - xj
-                out.append(float(dx @ (Rj @ d["b1"])))
-                out.append(float(dx @ (Rj @ d["b2"])))
-            if t in ("translational", "fixed"):
-                out.append(float((Ri @ d["b1"]) @ (Rj @ d["b2"])))
-            if t == "universal":
-                out.append(float((Ri @ d["a"]) @ (Rj @ d["c"])))
+            xj = Rj @ self.X[j.point_j] + rj
+            return [float(np.linalg.norm(xi - xj)) - d["L0"]]
+        out: list[float] = []
+        xi = Ri @ self.X[j.point] + ri
+        xj = Rj @ self.X[j.point] + rj
+        t = j.type
+        if t in ("spherical", "revolute", "universal", "fixed"):
+            out.extend((xi - xj).tolist())
+        if t in ("revolute", "cylindrical", "translational", "fixed"):
+            ai = Ri @ d["a"]
+            out.append(float(ai @ (Rj @ d["b1"])))
+            out.append(float(ai @ (Rj @ d["b2"])))
+        if t in ("cylindrical", "translational"):
+            dx = xi - xj
+            out.append(float(dx @ (Rj @ d["b1"])))
+            out.append(float(dx @ (Rj @ d["b2"])))
+        if t in ("translational", "fixed"):
+            out.append(float((Ri @ d["b1"]) @ (Rj @ d["b2"])))
+        if t == "universal":
+            out.append(float((Ri @ d["a"]) @ (Rj @ d["c"])))
         return out
 
     def _drivers(self, R: list[np.ndarray], r: list[np.ndarray], s: Mapping[str, float]) -> list[float]:
