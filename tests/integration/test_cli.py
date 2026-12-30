@@ -2,10 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import REF, TIR
+from tests.conftest import REF, TIR, needs_tir
 from vep_core.cli import main
 
 
+@needs_tir
 def test_cli_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     folder = tmp_path / "p"
     assert (

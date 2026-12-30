@@ -66,7 +66,7 @@ durur, güncellemede silinmez.
 
 ## İlk veri
 
-Giriş yap → **Projeler** → "Gate VD'den içe aktar" (Gate VD proje JSON'u + paketteki Pirelli .tir) ya da
+Giriş yap → **Projeler** → "Gate VD'den içe aktar" (Gate VD proje JSON'u + kendi .tir dosyan; depoda lastik verisi yok) ya da
 "Yeni proje". Yerel bilgisayardaki bir proje klasörü de doğrudan çalışma alanına kopyalanabilir.
 
 ## Yedekleme

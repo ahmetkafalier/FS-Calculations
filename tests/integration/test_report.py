@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import REF, TIR
+from tests.conftest import REF, TIR, needs_tir
 from vep_core.calc import Engine
 from vep_core.cli import main
 from vep_core.params import DataSource
@@ -45,6 +45,7 @@ def test_report_with_scenarios(fs07c: ProjectSession, engine: Engine) -> None:
         build_report(fs07c, engine, scenario="yok", sweeps=())
 
 
+@needs_tir
 def test_report_cli_and_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     folder = tmp_path / "p"
     assert (

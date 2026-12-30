@@ -4,12 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import REF, TIR
+from tests.conftest import REF, TIR, needs_tir
 from vep_core.params import DataSource
 from vep_core.project import ProjectSession
 from vep_core.project.importers import GATEVD_G, import_gatevd
 
 
+@needs_tir
 def test_full_project_import_is_lossless(tmp_path: Path) -> None:
     s, rep = import_gatevd(REF / "gatevd_fs07c_project.json", tmp_path / "p", name="FS07C", author="t", tire_file=TIR)
     assert rep.warnings == []

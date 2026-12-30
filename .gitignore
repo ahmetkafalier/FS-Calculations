@@ -9,3 +9,7 @@ dist/
 deploy/.env
 .venv/
 calisma_alani/
+
+# Üreticiye ait gizli lastik verisi: depoya girmez
+*.tir
+*.TIR

@@ -44,7 +44,7 @@ python -m pip install -e ".[api,dev]"     # Python ≥ 3.12
 ```bash
 # Gate VD'den dışa aktarılmış projeyi içe aktar
 vep import-gatevd tests/reference/gatevd_fs07c_project.json ~/projeler/fs07c \
-    --name FS07C --author "Ahmet" --tire src/vep_core/data/tires/pirelli_185_40R13_9Z0481_MF61.tir
+    --name FS07C --author "Ahmet" --tire /yol/lastik.tir
 
 vep params ~/projeler/fs07c                 # parametreler, kaynakları ve revizyonları
 vep analyze ~/projeler/fs07c                # bütün modüller; sonuç runs/ altına kaydedilir

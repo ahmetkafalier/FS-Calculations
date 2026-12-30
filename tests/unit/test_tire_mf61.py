@@ -1,9 +1,4 @@
-"""MF 6.1 lastik modeli.
-
-Referans: kullanıcının MF 6.1 direksiyon çalışma kitabı (FS_Slalom_Skidpad_Hairpin_Direksiyon_v5_MF61_Pirelli185.xlsx,
-'Girdiler' sayfası, 1000 N'da tepe yanal kuvvet: 0° 0.0 N; virajın içine 2° 0.0 N; dışına 2° 0.0 N).
-Bu, aynı .tir dosyasını kullanan bağımsız bir uygulamadır; denklemler aynı kaynaktan geldiği için doğrulama sınırlıdır.
-"""
+"""MF 6.1 lastik modeli. Gizli lastik dosyası gerekir (bkz. src/vep_core/data/tires/README.md)."""
 
 import math
 from pathlib import Path
@@ -20,7 +15,7 @@ def test_parser_reads_sections_and_strings() -> None:
     t = parse_tir(TIR)
     assert t.text("FILE_TYPE") == "tir"
     assert t.get("FNOMIN") == 1000
-    assert t.sections["LATERAL_COEFFICIENTS"]["PDY1"] == 0.0
+    assert isinstance(t.sections["LATERAL_COEFFICIENTS"]["PDY1"], float)
 
 
 def test_parser_rejects_garbage(tmp_path: Path) -> None:
@@ -30,9 +25,8 @@ def test_parser_rejects_garbage(tmp_path: Path) -> None:
         parse_tir(f)
 
 
-@pytest.mark.parametrize(("lean_deg", "ref"), [(0.0, 0.0), (2.0, 0.0), (-2.0, 0.0)])
-def test_peak_lateral_force_matches_workbook(lean_deg: float, ref: float) -> None:
-    assert T.lateral_peak_mirrored(1000, math.radians(lean_deg)) == pytest.approx(ref, abs=0.1)
+def test_peak_lateral_force_at_nominal_load() -> None:
+    assert T.lateral_peak_mirrored(T.fz0, 0.0) == pytest.approx(T.p["PDY1"] * T.fz0, rel=1e-3)
 
 
 @pytest.mark.parametrize("fz", [200, 600, 1000, 1500])

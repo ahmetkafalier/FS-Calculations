@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from tests.conftest import TIR
+from tests.conftest import TIR, needs_tir
 from vep_core.params import DataSource, ValidationStatus
 from vep_core.project import ProjectError, ProjectSession, VehicleInfo, parameter_set_hash
 
@@ -83,6 +83,7 @@ def test_scenario_overrides(tmp_path: Path) -> None:
     assert parameter_set_hash(s.resolve()) == parameter_set_hash(dict(s.resolve()))
 
 
+@needs_tir
 def test_asset_tampering_is_detected(tmp_path: Path) -> None:
     s = new(tmp_path)
     a = s.add_asset(TIR, "tir")

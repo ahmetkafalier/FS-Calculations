@@ -11,10 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import REF, TIR
+from tests.conftest import REF, TIR, needs_tir
 from vep_core.modules import default_engine
 from vep_core.project.importers import import_gatevd
 from vep_core.requirements import REQUIREMENTS, VEP_EXTENSIONS, Status, evaluate
+
+pytestmark = needs_tir
 
 CASES = json.loads((REF / "gatevd_fs07c_checks.json").read_text(encoding="utf-8"))["cases"]
 SEV = {"ok": Status.PASS, "warn": Status.WARN, "fail": Status.FAIL, "info": Status.INFO}
